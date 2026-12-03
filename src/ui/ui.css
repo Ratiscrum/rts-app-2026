@@ -1316,6 +1316,65 @@ canvas:focus-visible {
   color: var(--souvenir);
 }
 
+/* Comment jouer, À propos */
+
+.ui-fenetre-lecture .ui-fenetre-corps {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ui-fenetre-lecture p {
+  text-wrap: pretty;
+}
+
+.ui-aide-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: aide;
+}
+
+.ui-aide-liste li {
+  position: relative;
+  padding-left: 40px;
+  counter-increment: aide;
+  text-wrap: pretty;
+}
+
+.ui-aide-liste li::before {
+  content: counter(aide);
+  position: absolute;
+  top: -1px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid color-mix(in srgb, var(--reussite) 60%, transparent);
+  color: var(--reussite);
+  font-family: var(--police-titre);
+  font-variant-numeric: lining-nums;
+}
+
+.ui-apropos-titre {
+  color: var(--reussite);
+  font-family: var(--police-titre);
+  font-size: 18px;
+}
+
+.ui-apropos-sous-titre {
+  margin: 4px 0 0;
+  color: var(--texteDoux);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
 /* Téléphone : les grandes fenêtres prennent tout l'écran ; les petites se calent en haut, au-dessus du clavier virtuel. */
 @media (max-width: 599px) {
   .ui-fenetre {

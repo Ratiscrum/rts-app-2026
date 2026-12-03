@@ -61,7 +61,7 @@ Possible dès `SOUVENIRS_POUR_INAUGURER` souvenirs retrouvés. Invitation : `inv
 ## Interface 2D (`src/ui`)
 
 - **Mobile d'abord**, portrait 360 px minimum, paysage supporté, zones de sécurité (`env(safe-area-inset-*)`), aucun survol nécessaire, cibles ≥ 44 px, texte courant ≥ 16 px.
-- **Éléments** : barre haute (progression « Souvenirs 3 / 40 », bouton plan, menu), œuvre retenue en bas (avec ✕ pour la lâcher), bouton carnet, feuille du bas pour le cartel et le carnet, annonces en haut, plan en surimpression (salles, salle courante, salles où grésille un fantôme ; toucher une salle pour y aller), fenêtres d'inauguration, d'invitation et de confirmation.
+- **Éléments** : barre haute (progression « Souvenirs 3 / 40 », bouton plan, menu « Comment jouer », « À propos », « Recommencer » ; en visite, sans « Recommencer »), œuvre retenue en bas (avec ✕ pour la lâcher), bouton carnet, feuille du bas pour le cartel et le carnet, annonces en haut, plan en surimpression (salles, salle courante, salles où grésille un fantôme ; toucher une salle pour y aller), fenêtres d'inauguration, d'invitation et de confirmation.
 - **Cartel** : emoji, titre, année, texte ; pour une réussite, ses étiquettes et un lien « Source » ; pour un fantôme, titre et mots masqués par des ▒ de la longueur du mot.
 - **Typographie** : Fraunces (titres) et Atkinson Hyperlegible (texte), auto-hébergées via `@fontsource`. Couleurs : variables CSS tirées de `palette.ts`.
 - **Accessibilité** : tout se joue au clavier et au lecteur d'écran via le carnet et le plan ; focus visible et piégé dans les fenêtres, Échap ferme ; annonces dans une région `aria-live` ; contraste AA ; `prefers-reduced-motion` respecté.

@@ -81,7 +81,9 @@ export const creerInterface: CreerInterface = (conteneur) => {
   const boutonPlan = bouton('ui-bouton-icone', [icone('plan')], { 'aria-label': 'Plan du musée', 'aria-haspopup': 'dialog' });
   const boutonMenu = bouton('ui-bouton-icone', [icone('menu')], { 'aria-label': 'Menu', 'aria-haspopup': 'true', 'aria-expanded': 'false', 'aria-controls': 'ui-menu' });
   const itemRecommencer = bouton('ui-menu-item', [icone('recommencer'), 'Recommencer une partie'], { role: 'menuitem' });
-  const menu = el('div', { class: 'ui-menu', id: 'ui-menu', role: 'menu', 'aria-label': 'Menu', hidden: true }, itemRecommencer);
+  const itemAide = bouton('ui-menu-item', [icone('aide'), 'Comment jouer'], { role: 'menuitem', 'aria-haspopup': 'dialog' });
+  const itemAPropos = bouton('ui-menu-item', [icone('apropos'), 'À propos'], { role: 'menuitem', 'aria-haspopup': 'dialog' });
+  const menu = el('div', { class: 'ui-menu', id: 'ui-menu', role: 'menu', 'aria-label': 'Menu', hidden: true }, itemAide, itemAPropos, itemRecommencer);
   const barre = el(
     'header',
     { class: 'ui-barre' },
@@ -93,10 +95,18 @@ export const creerInterface: CreerInterface = (conteneur) => {
   function ouvrirMenu(ouvert: boolean): void {
     menu.hidden = !ouvert;
     boutonMenu.setAttribute('aria-expanded', String(ouvert));
-    if (ouvert) itemRecommencer.focus();
+    if (ouvert) itemAide.focus();
   }
   boutonMenu.addEventListener('click', () => ouvrirMenu(menu.hidden !== false));
   menu.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End') {
+      e.preventDefault();
+      const items = [...menu.querySelectorAll<HTMLElement>('.ui-menu-item:not([hidden])')];
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      const n = items.length;
+      const cible = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : (i + (e.key === 'ArrowDown' ? 1 : -1) + n) % n;
+      items[cible]?.focus();
+    }
     if (e.key === 'Escape') {
       e.stopPropagation();
       ouvrirMenu(false);
@@ -105,6 +115,30 @@ export const creerInterface: CreerInterface = (conteneur) => {
   });
   document.addEventListener('pointerdown', (e) => {
     if (!menu.hidden && !(e.target instanceof Node && (menu.contains(e.target) || boutonMenu.contains(e.target)))) ouvrirMenu(false);
+  });
+  itemAide.addEventListener('click', () => {
+    ouvrirMenu(false);
+    fenetreTexte('ui-fenetre-aide', 'Comment jouer', [
+      el(
+        'ol',
+        { class: 'ui-aide-liste' },
+        el('li', {}, fr('Touchez une œuvre pour la retenir, puis une autre pour les relier. Le carnet permet les mêmes gestes sans viser.')),
+        el('li', {}, fr('Une bonne paire fait retrouver un fantôme : le souvenir se matérialise et une salle naît.')),
+        el('li', {}, fr('Une paire sans lien donne un indice : un fantôme grésille et un mot de son cartel se révèle.')),
+        el('li', {}, fr('Dès 5 souvenirs retrouvés, inaugurez votre musée et partagez l’invitation.')),
+      ),
+      el('p', { class: 'ui-fenetre-texte' }, fr('Glissez pour regarder autour de vous, touchez le sol ou une porte pour avancer. Au clavier : les flèches.')),
+    ]);
+  });
+  itemAPropos.addEventListener('click', () => {
+    ouvrirMenu(false);
+    fenetreTexte('ui-fenetre-apropos', 'À propos', [
+      el('p', {}, el('em', { class: 'ui-apropos-titre' }, 'Le musée des souvenirs'), fr(' a été créé pendant La Nuit de l’Info 2026, sur le sujet « le musée des réussites de l’Humanité ».')),
+      el('p', {}, fr('Les réussites de 2006 à 2026 sont des faits réels et sourcés : chaque cartel a son lien « Source ». Les souvenirs de 2027 à 2046 sont une fiction optimiste.')),
+      el('p', {}, fr('Aucune donnée ne quitte votre appareil : la partie est gardée dans ce navigateur, et l’invitation contient tout le musée.')),
+      el('h3', { class: 'ui-apropos-sous-titre' }, 'Crédits'),
+      el('p', { class: 'ui-fenetre-texte' }, fr('Polices Fraunces et Atkinson Hyperlegible (SIL Open Font License) ; three.js (licence MIT).')),
+    ]);
   });
   itemRecommencer.addEventListener('click', async () => {
     ouvrirMenu(false);
@@ -331,6 +365,20 @@ export const creerInterface: CreerInterface = (conteneur) => {
       'Un fantôme grésille',
     );
     corps.append(el('div', { class: 'ui-plan-cadre' }, carte), legende, liste);
+  }
+
+  /** Fenêtre de lecture (aide, à propos) : contenu libre, une croix et un bouton « Fermer ». */
+  function fenetreTexte(classe: string, titre: string, contenu: Node[]): void {
+    const { dialog, corps } = fenetre(`ui-fenetre-lecture ${classe}`, titre);
+    const croix = bouton('ui-bouton-icone ui-fenetre-fermer', [icone('fermer')], { 'aria-label': 'Fermer' });
+    const fermer = bouton('ui-bouton ui-bouton-plein', ['Fermer']);
+    croix.addEventListener('click', () => dialog.close());
+    fermer.addEventListener('click', () => dialog.close());
+    dialog.prepend(croix);
+    corps.append(...contenu, el('div', { class: 'ui-fenetre-actions' }, fermer));
+    dialog.addEventListener('close', () => boutonMenu.focus({ preventScroll: true }));
+    ouvrirFenetre(dialog);
+    fermer.focus({ preventScroll: true });
   }
 
   function ouvrirPlan(): void {
@@ -713,7 +761,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
       bandeau.replaceChildren(el('span', { class: 'ui-surtitre' }, 'Vous visitez'), el('span', { class: 'ui-bandeau-nom' }, fr(`« ${nomMusee} »`)));
       boutonInaugurer.hidden = true;
       boutonCreer.hidden = false;
-      menu.parentElement!.hidden = true;
+      itemRecommencer.hidden = true;
       racine.classList.add('en-visite');
       dire(`Vous visitez « ${nomMusee} ».`);
     },

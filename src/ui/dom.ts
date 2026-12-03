@@ -34,6 +34,8 @@ const TRACES = {
   partager: 'M12 3v12 M7.5 7.5 12 3l4.5 4.5 M5 13v7h14v-7',
   externe: 'M14 4h6v6 M20 4l-9 9 M18 14v6H4V6h6',
   recommencer: 'M4 12a8 8 0 1 0 2.4-5.7 M4 4v4.5h4.5',
+  aide: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M9.6 9.3a2.5 2.5 0 0 1 4.8.9c0 1.7-2.4 2.1-2.4 3.6 M12 17h.01',
+  apropos: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z M12 11v6 M12 7.5h.01',
 } as const;
 
 export type NomIcone = keyof typeof TRACES;

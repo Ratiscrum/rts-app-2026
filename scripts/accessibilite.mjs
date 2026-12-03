@@ -82,6 +82,15 @@ try {
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.waitForTimeout(300);
   await analyser(page, 'menu ouvert');
+  for (const nom of ['Comment jouer', 'À propos']) {
+    await page.getByRole('menuitem', { name: nom }).click();
+    await page.waitForTimeout(400);
+    await analyser(page, `fenêtre « ${nom} »`);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.waitForTimeout(200);
+  }
   await page.getByRole('menuitem', { name: /Recommencer/ }).click();
   await page.waitForTimeout(500);
   await analyser(page, 'confirmation « Recommencer »');

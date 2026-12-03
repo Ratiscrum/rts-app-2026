@@ -200,8 +200,13 @@ switch (etat) {
     ui.modeVisite('Le musée de la Nuit de l’Info');
     retenir('smartphone');
     break;
+  case 'aide':
+  case 'apropos':
+    cliquer('[aria-controls="ui-menu"]');
+    cliquer(`.ui-menu-item:nth-child(${etat === 'aide' ? 1 : 2})`);
+    break;
   case 'confirmation':
     cliquer('[aria-controls="ui-menu"]');
-    cliquer('.ui-menu-item');
+    cliquer('.ui-menu-item:last-child');
     break;
 }

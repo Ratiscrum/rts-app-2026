@@ -137,6 +137,7 @@ const allerPuis = async (id: Id, f: () => Promise<void> | void) => {
 
 let retenue: Id | null = null;
 let feuille = false;
+let guide: Id | null = null;
 // Simule la feuille du cartel : un panneau opaque sur la moitié basse de l'écran.
 const voileFeuille = document.createElement('div');
 Object.assign(voileFeuille.style, { position: 'fixed', left: '0', right: '0', bottom: '0', height: '50%', background: 'rgba(27, 35, 66, 0.96)', borderTop: '1px solid #ffc861', display: 'none', pointerEvents: 'none' });
@@ -214,6 +215,28 @@ const actions: Record<string, [string, () => Promise<void> | void]> = {
       await scene.ajouterSalle(s2, etatVisuel, oeuvre);
       noter('ajouterSalle(s2) terminé');
       ajouterBoutonsSalles();
+    },
+  ],
+  montrer: [
+    'Montrer la nouvelle salle s2',
+    async () => {
+      if (plan.salles.some((s) => s.id === 's2')) return;
+      const s2 = salleS2();
+      const hall = plan.salles[0]!;
+      hall.ouvertures.push({ cellule: { x: 0, z: 0 }, direction: 'n', versSalle: 's2' });
+      plan.salles.push(s2);
+      await scene.montrerNouvelleSalle(s2, etatVisuel, oeuvre);
+      noter('montrerNouvelleSalle(s2) terminé');
+      ajouterBoutonsSalles();
+    },
+  ],
+  entrer: ['Entrer dans s1', () => scene.entrerDans('s1').then(() => noter('entrerDans(s1) terminé'))],
+  guider: [
+    'Guider vers l’Accord / éteindre',
+    () => {
+      guide = guide ? null : 'accord-de-paris';
+      scene.guider(guide);
+      noter(`guider(${guide})`);
     },
   ],
   monter: ['Remonter le plan', () => scene.monter(plan, etatVisuel, oeuvre)],

@@ -82,7 +82,6 @@ export const motSymbole = (taille) => `<div style="display:flex;align-items:cent
 ${img(`${pub}/ratiscope-embleme.svg`, taille)}
 <div style="font-family:'Fraunces Variable',Georgia,serif;paint-order:stroke fill;-webkit-text-stroke:${taille * 0.03}px #14101f;stroke-linejoin:round">
 <div style="font-weight:700;font-size:${taille * 0.44}px;line-height:1;letter-spacing:-0.01em;font-variation-settings:'opsz' 144"><span style="color:#ffc861">Rati</span><span style="color:#7ee8ff">scope</span></div>
-<div style="font-weight:500;font-size:${taille * 0.1}px;color:#eef1ff;-webkit-text-stroke:${taille * 0.008}px #14101f;margin-top:${taille * 0.04}px;letter-spacing:0.04em">le musée des souvenirs</div>
 </div></div>`;
 await rendre(page(`<div style="padding:30px 40px">${motSymbole(340)}</div>`), 1200, 400, `${pub}/ratiscope-logo.png`);
 

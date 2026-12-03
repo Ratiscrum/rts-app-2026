@@ -1,10 +1,11 @@
 /**
  * Démo de l'interface 2D sur un faux musée. `?etat=` ouvre directement un état pour les captures :
- * intro, carnet, plan, cartel-reussite, cartel-souvenir, cartel-fantome, retrouve, indice, annonces,
- * tutoriel, tutoriel-fin, nom, invitation, visite, confirmation, aide, apropos.
+ * intro, intro-phrase, carnet, plan, fiche-reussite, fiche-souvenir, fiche-fantome, retrouve, indice, annonces,
+ * tutoriel, tutoriel-fin, nom, page, visite, confirmation, aide, apropos.
  */
 import { creerInterface } from '../src/ui';
-import type { ActionsCartel, EtatVisuel, Id, Oeuvre, Plan, Salle, SectionCarnet, Souvenir } from '../src/contracts';
+import { TEXTES_JEU } from '../src/textes';
+import type { ActionsFiche, EtatVisuel, Id, Oeuvre, Plan, Salle, SectionCarnet, Souvenir } from '../src/contracts';
 import { DONNEES_EXEMPLE, PLAN_EXEMPLE, etatVisuelExemple, motsVisiblesExemple, oeuvreExemple } from '../src/fixtures/exemple';
 
 const ui = creerInterface(document.querySelector<HTMLElement>('#ui')!);
@@ -70,7 +71,7 @@ let retenue: Id | null = null;
 const decouvertes = new Set<Id>();
 let courante = 'hall';
 let retrouves = 1;
-let inaugure = false;
+let nomMusee: string | null = null;
 
 function etat(id: Id): EtatVisuel {
   if (FICTIFS.some((o) => o.id === id)) return 'fantome';
@@ -88,6 +89,7 @@ function sections(): SectionCarnet[] {
     ouvertePar: s.souvenir ? oeuvre(s.souvenir) : null,
     fantomes: s.socles.filter((so) => etat(so.oeuvre) === 'fantome').map((so) => oeuvre(so.oeuvre)),
     trouvees: s.socles.filter((so) => etat(so.oeuvre) === 'trouvee').map((so) => oeuvre(so.oeuvre)),
+    ombres: s.socles.filter((so) => etat(so.oeuvre) === 'ombre').map((so) => oeuvre(so.oeuvre)),
   }));
 }
 
@@ -102,14 +104,14 @@ function retenir(id: Id | null): void {
   majTout();
 }
 
-function cartel(id: Id): void {
+function fiche(id: Id): void {
   const e = etat(id);
-  const actions: ActionsCartel = {};
+  const actions: ActionsFiche = {};
   if (e === 'trouvee') {
     if (retenue !== id) actions.retenir = () => (noter(`retenir → ${id}`), retenir(id));
     if (retenue && retenue !== id) actions.relier = () => relier(retenue!, id);
   }
-  ui.afficherCartel(oeuvre(id), e, e === 'fantome' && oeuvreExemple(id) ? motsVisiblesExemple(id) : null, actions);
+  ui.afficherFiche(oeuvre(id), e, e === 'fantome' && oeuvreExemple(id) ? motsVisiblesExemple(id) : null, actions);
 }
 
 function relier(a: Id, b: Id): void {
@@ -124,7 +126,7 @@ async function annonceRetrouve(): Promise<void> {
   await ui.afficherSouvenirRetrouve(oeuvreExemple('traducteur-universel'));
   noter('afficherSouvenirRetrouve → Continuer');
   ui.annoncer({ genre: 'salle', salle: PLAN.salles[1]!, ouvertePar: oeuvreExemple('traducteur-universel') });
-  ui.majProgression(retrouves, retrouves >= 5, inaugure);
+  ui.majProgression(retrouves, retrouves >= 5, nomMusee);
 }
 
 /** Piste de précision 1, 2 ou 3 ; `garder` ajoute « Gardez … : ». */
@@ -137,7 +139,7 @@ function annonceIndice(precision: 1 | 2 | 3 = 3, garder = false): void {
   });
 }
 
-ui.surSelectionCarnet((id) => (noter(`surSelectionCarnet → ${id}`), retenue && retenue !== id && etat(id) === 'trouvee' ? relier(retenue, id) : cartel(id)));
+ui.surSelectionCarnet((id) => (noter(`surSelectionCarnet → ${id}`), fiche(id)));
 ui.surLacher(() => (noter('surLacher'), retenir(null)));
 ui.surAllerSalle((s) => {
   noter(`surAllerSalle → ${s}`);
@@ -152,25 +154,37 @@ ui.surInaugurer(async () => {
   noter('surInaugurer');
   const nom = await ui.demanderNom();
   noter(`demanderNom → ${nom === null ? 'null' : `« ${nom} »`}`);
-  if (nom) invitation(nom);
+  if (!nom) return;
+  nomMusee = nom;
+  ui.majProgression(retrouves, true, nomMusee);
+  pageMusee();
 });
 ui.surCreerMonMusee(() => noter('surCreerMonMusee'));
 ui.surRecommencer(() => noter('surRecommencer'));
-ui.surFermetureCartel((id) => noter(`surFermetureCartel → ${id}`));
+ui.surFermetureFiche((id) => noter(`surFermetureFiche → ${id}`));
 ui.surFinTutoriel(() => (noter('surFinTutoriel'), ui.tutoriel(null)));
-ui.surTutoriel((actif) => (noter(`surTutoriel → ${actif}`), !actif && ui.tutoriel(null)));
+ui.surPasserTutoriel(() => (noter('surPasserTutoriel'), cancelAnimationFrame(suivi), ui.tutoriel(null)));
+ui.surRevoirIntro(() => (noter('surRevoirIntro'), void ui.intro().then(() => tutoriel(false))));
+ui.surOuvrirPageMusee(() => (noter('surOuvrirPageMusee'), pageMusee()));
 ui.surSon((actif) => noter(`surSon → ${actif}`));
-ui.surAllerOeuvre((id) => (noter(`surAllerOeuvre → ${id}`), cartel(id)));
+ui.surAllerOeuvre((id) => (noter(`surAllerOeuvre → ${id}`), fiche(id)));
 ui.surFeuilleBasse((f) => noter(`surFeuilleBasse → ${f}`));
 
-function invitation(nom = 'Le musée de la Nuit'): void {
-  ui.afficherInvitation(
-    `${location.origin}${location.pathname}#invitation=eyJ2IjoxLCJnIjo0MiwiciI6W1sidHJhZHVjdGV1ci11bml2ZXJzZWwiLCJoYWxsIl1dLCJuIjoiTGUgbXVzw6llIn0`,
-    `${nom}\nInauguré le 3 décembre 2026, ce musée a retrouvé 5 souvenirs en 6 salles.\nTout a commencé par « Le traducteur universel ».`,
-  );
+function pageMusee(nom = nomMusee ?? 'Le musée de la Nuit'): void {
+  ui.afficherPageMusee({
+    nom,
+    plan: PLAN,
+    etats: etats(),
+    duree: 432,
+    souvenirsRetrouves: [oeuvreExemple('traducteur-universel')],
+    reussitesDecouvertes: 3,
+    restants: { souvenirs: 3, reussites: 1 },
+    plaque: `${nom}\nInauguré le 3 décembre 2026, ce musée a retrouvé 5 souvenirs en 6 salles.\nTout a commencé par « Le traducteur universel ».`,
+    invitation: `${location.origin}${location.pathname}#invitation=eyJ2IjoxLCJnIjo0MiwiciI6W1sidHJhZHVjdGV1ci11bml2ZXJzZWwiLCJoYWxsIl1dLCJuIjoiTGUgbXVzw6llIn0`,
+  });
 }
 
-ui.majProgression(retrouves, false, false);
+ui.majProgression(retrouves, false, null);
 ui.majTemps(432);
 majTout();
 ui.majPosition({ x: 6, z: 8, cap: Math.PI });
@@ -196,7 +210,7 @@ function tutoriel(finale: boolean): void {
   const image = (): void => {
     const r = socle.getBoundingClientRect();
     ui.tutoriel({
-      texte: finale ? 'Votre premier souvenir est revenu, et une salle avec lui. Les étiquettes des fantômes disent quoi relier ; le plan vous mène partout.' : 'Touchez le smartphone pour l’examiner, puis « Relier ».',
+      texte: finale ? TEXTES_JEU.tutoriel.fin : TEXTES_JEU.tutoriel.premiere('le smartphone'),
       cible: finale ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 },
       finale,
     });
@@ -211,15 +225,15 @@ groupe('Déroulé', [
   ['Tutoriel', () => tutoriel(false)],
   ['Tutoriel (fin)', () => (cancelAnimationFrame(suivi), tutoriel(true))],
   ['Promenade', promener],
-  ['5 souvenirs', () => ((retrouves = 5), ui.majProgression(5, true, false))],
-  ['Inauguré (8)', () => ((inaugure = true), (retrouves = 8), ui.majProgression(8, true, true))],
+  ['5 souvenirs', () => ((retrouves = 5), ui.majProgression(5, true, null))],
+  ['Inauguré (8)', () => ((nomMusee = 'Le musée de la Nuit'), (retrouves = 8), ui.majProgression(8, true, nomMusee))],
   ['modeVisite()', () => ui.modeVisite('Le musée de la Nuit')],
 ]);
 groupe('Cartel', [
-  ['Réussite', () => cartel('smartphone')],
-  ['Souvenir', () => cartel('traducteur-universel')],
-  ['Fantôme', () => cartel('eau-douce-pour-tous')],
-  ['Fermer', () => ui.fermerCartel()],
+  ['Réussite', () => fiche('smartphone')],
+  ['Souvenir', () => fiche('traducteur-universel')],
+  ['Fantôme', () => fiche('eau-douce-pour-tous')],
+  ['Fermer', () => ui.fermerFiche()],
 ]);
 groupe('Retenue', [
   ['Retenir smartphone', () => retenir('smartphone')],
@@ -238,7 +252,7 @@ groupe('Annonces', [
 ]);
 groupe('Fenêtres', [
   ['demanderNom()', () => void ui.demanderNom().then((n) => noter(`demanderNom → ${n}`))],
-  ['afficherInvitation()', () => invitation()],
+  ['afficherPageMusee()', () => pageMusee()],
 ]);
 
 // ───────── États directs pour les captures ─────────
@@ -252,7 +266,9 @@ switch (etatDemande) {
     break;
   case 'intro-phrase':
     void ui.intro();
-    window.setTimeout(() => document.querySelector('.ui-intro')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), 100);
+    // Une flèche lance le compte à rebours, la seconde le saute jusqu'à la première phrase.
+    window.setTimeout(() => cliquer('.ui-intro-suivant'), 50);
+    window.setTimeout(() => cliquer('.ui-intro-suivant'), 120);
     break;
   case 'carnet':
     retenir('ia-generative');
@@ -262,22 +278,22 @@ switch (etatDemande) {
     cliquer('.ui-miniplan');
     annonceIndice();
     break;
-  case 'cartel-reussite':
+  case 'fiche-reussite':
     retenir('ia-generative');
-    cartel('smartphone');
+    fiche('smartphone');
     break;
-  case 'cartel-souvenir':
-    cartel('traducteur-universel');
+  case 'fiche-souvenir':
+    fiche('traducteur-universel');
     break;
-  case 'cartel-fantome':
-    cartel('eau-douce-pour-tous');
+  case 'fiche-fantome':
+    fiche('eau-douce-pour-tous');
     break;
   case 'retrouve':
     void annonceRetrouve();
     break;
   case 'salle':
     ui.annoncer({ genre: 'salle', salle: PLAN.salles[1]!, ouvertePar: oeuvreExemple('traducteur-universel') });
-    ui.majProgression(8, true, true);
+    ui.majProgression(8, true, 'Le musée de la Nuit');
     break;
   case 'indice':
   case 'annonces':
@@ -285,7 +301,7 @@ switch (etatDemande) {
     ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.', persistante: true });
     if (etatDemande === 'annonces') ui.annoncer({ genre: 'decouverte', oeuvre: oeuvreExemple('accord-de-paris') });
     annonceIndice(etatDemande === 'indice' ? 3 : 1, etatDemande === 'indice');
-    ui.majProgression(5, true, false);
+    ui.majProgression(5, true, null);
     break;
   case 'tutoriel':
     tutoriel(false);
@@ -296,8 +312,8 @@ switch (etatDemande) {
   case 'nom':
     void ui.demanderNom();
     break;
-  case 'invitation':
-    invitation();
+  case 'page':
+    pageMusee();
     break;
   case 'visite':
     ui.modeVisite('Le musée de la Nuit de l’Info');

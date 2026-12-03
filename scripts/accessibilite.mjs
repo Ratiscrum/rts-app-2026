@@ -46,18 +46,36 @@ async function partieSimulee(objectif) {
   return partie.etat();
 }
 
+/** Les titres du premier lien : la recette du hall de cette partie (lu dans le carnet), puis une paire sans recette (indice). */
+async function premiersLiens(page) {
+  const { DONNEES } = await serveur.ssrLoadModule('/src/data/index.ts');
+  // Le hall change d'une partie à l'autre : ses œuvres trouvées et son souvenir flou sont dans la première section du carnet.
+  const titres = await page.evaluate(() => [...document.querySelectorAll('.ui-carnet-section:first-child .ui-carnet-item-reussite .ui-carnet-nom')].map((n) => n.firstChild?.textContent ?? ''));
+  const norme = (t) => t.replace(/[\u00a0\u202f]/g, ' ');
+  const reussites = DONNEES.oeuvres.filter((o) => titres.some((t) => norme(t) === norme(o.titre))).map((o) => o.id);
+  const recetteHall = DONNEES.recettes.find((r) => reussites.includes(r.a) && reussites.includes(r.b));
+  const hallPartie = { reussites, fantome: recetteHall?.donne };
+  const titre = (id) => DONNEES.oeuvres.find((o) => o.id === id).titre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hall = hallPartie.reussites;
+  const recette = DONNEES.recettes.find((r) => r.donne === hallPartie.fantome && hall.includes(r.a) && hall.includes(r.b));
+  const estRecette = (a, b) => DONNEES.recettes.some((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a));
+  const paires = hall.flatMap((a) => hall.map((b) => [a, b])).filter(([a, b]) => a !== b && !estRecette(a, b));
+  const rate = paires[0];
+  return { bonne: [titre(recette.a), titre(recette.b)], rate: [titre(rate[0]), titre(rate[1])] };
+}
+
 const ouvrirCarnet = (page) => page.getByRole('button', { name: /^Carnet/ }).first().click();
 const choisir = async (page, titre) => {
   if ((await page.locator('#ui-carnet[data-ouverte="oui"]').count()) === 0) await ouvrirCarnet(page);
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: new RegExp(titre) }).first().click();
 };
-/** Le second toucher relie aussitôt ; si le cartel propose « Relier à … », on le prend. */
+/** Relier en deux temps : la seconde œuvre s'ouvre dans sa fiche, avec « Relier à … ». */
 const relierAvec = async (page, titre) => {
   await choisir(page, titre);
   await page.waitForTimeout(400);
   const bouton = page.getByRole('button', { name: /^Relier à/ });
-  if (await bouton.isVisible().catch(() => false)) await bouton.click();
+  await bouton.click({ timeout: 5000 });
 };
 
 try {
@@ -67,27 +85,32 @@ try {
   page.on('pageerror', (e) => erreurs.push(e.message));
   await page.goto(base, { waitUntil: 'load' });
   await analyser(page, 'intro');
-  await page.getByRole('button', { name: 'Passer' }).click({ timeout: 15000 });
-  await page.waitForTimeout(800);
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click({ timeout: 15000 });
+  await analyser(page, 'intro : compte à rebours');
+  await page.getByRole('button', { name: 'Passer', exact: true }).click();
+  await page.waitForTimeout(4000);
   await analyser(page, 'hall après l’intro');
+  const liens = await premiersLiens(page);
   await ouvrirCarnet(page);
   await page.waitForTimeout(500);
   await analyser(page, 'carnet ouvert');
-  await page.getByRole('button', { name: /Le smartphone tactile/ }).first().click();
+  await page.getByRole('button', { name: new RegExp(liens.bonne[0]) }).first().click();
   await page.waitForTimeout(500);
-  await analyser(page, 'cartel d’une réussite');
+  await analyser(page, 'fiche d’une réussite');
   await page.getByRole('button', { name: 'Relier', exact: true }).click();
   await page.waitForTimeout(500);
   await analyser(page, 'œuvre retenue');
-  await relierAvec(page, 'L’IA générative grand public');
+  await relierAvec(page, liens.bonne[1]);
   await page.getByRole('button', { name: 'Continuer' }).waitFor({ timeout: 15000 });
   await page.waitForTimeout(2500);
   await analyser(page, 'souvenir retrouvé (récit)');
   await page.getByRole('button', { name: 'Continuer' }).click();
-  await page.waitForTimeout(800);
-  await choisir(page, 'Le smartphone tactile');
+  await page.waitForTimeout(3000);
+  const compris = page.getByRole('button', { name: 'Compris' });
+  if (await compris.isVisible()) await compris.click();
+  await choisir(page, liens.rate[0]);
   await page.getByRole('button', { name: 'Relier', exact: true }).click();
-  await relierAvec(page, 'Le solaire bon marché');
+  await relierAvec(page, liens.rate[1]);
   await page.getByText('Indice', { exact: true }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(800);
   await analyser(page, 'indice (toast)');
@@ -130,7 +153,7 @@ try {
   await champ.waitFor({ timeout: 10000 });
   const invitation = await champ.inputValue();
   await page2.waitForTimeout(500);
-  await analyser(page2, 'fenêtre d’invitation');
+  await analyser(page2, 'page du musée');
   await contexte2.close();
 
   const contexte3 = await navigateur.newContext(mobile);
@@ -143,10 +166,10 @@ try {
   await contexte3.close();
 
   // États difficiles à atteindre dans le jeu : la page de démo de l'interface les montre, en 360 px puis sur ordinateur.
-  const etatsDemo = ['cartel-fantome', 'cartel-souvenir', 'carnet', 'plan', 'tutoriel', 'tutoriel-fin', 'retrouve', 'salle', 'annonces', 'intro-phrase'];
+  const etatsDemo = ['fiche-fantome', 'fiche-souvenir', 'carnet', 'plan', 'tutoriel', 'tutoriel-fin', 'retrouve', 'salle', 'annonces', 'intro-phrase', 'page'];
   for (const [format, options] of [['360 px', { ...mobile, viewport: { width: 360, height: 740 } }], ['ordinateur', { viewport: { width: 1280, height: 800 } }]]) {
     const contexte4 = await navigateur.newContext(options);
-    for (const etatDemo of format === 'ordinateur' ? ['base', 'plan', 'carnet', 'cartel-reussite'] : etatsDemo) {
+    for (const etatDemo of format === 'ordinateur' ? ['base', 'plan', 'carnet', 'fiche-reussite', 'page'] : etatsDemo) {
       const page4 = await contexte4.newPage();
       page4.on('pageerror', (e) => erreurs.push(e.message));
       await page4.goto(`${base}demo/ui.html${etatDemo === 'base' ? '' : `?etat=${etatDemo}`}`, { waitUntil: 'load' });

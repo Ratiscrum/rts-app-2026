@@ -49,20 +49,3 @@ export function ecrirePreference(nom: string, valeur: string | null): void {
     // Préférence perdue si le stockage est bloqué : le jeu garde son comportement par défaut.
   }
 }
-
-/** Valeur gardée le temps de la visite (onglet), par exemple « tutoriel déjà vu ». */
-export function lireSession(nom: string): string | null {
-  try {
-    return sessionStorage.getItem(`${PREFIXE}${nom}`);
-  } catch {
-    return null;
-  }
-}
-
-export function ecrireSession(nom: string, valeur: string): void {
-  try {
-    sessionStorage.setItem(`${PREFIXE}${nom}`, valeur);
-  } catch {
-    // Sans stockage de session, le tutoriel peut se rejouer après « Recommencer » : sans gravité.
-  }
-}

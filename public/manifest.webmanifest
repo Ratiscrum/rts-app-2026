@@ -1,5 +1,5 @@
 {
-  "name": "Ratiscope, le musée des souvenirs",
+  "name": "Ratiscope",
   "short_name": "Ratiscope",
   "description": "Revenu du monde de 2046, bâtissez le musée de ses innovations avant que vos souvenirs ne s’effacent.",
   "lang": "fr",
@@ -9,7 +9,15 @@
   "background_color": "#070b1a",
   "theme_color": "#070b1a",
   "icons": [
-    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png" }
+    {
+      "src": "icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
   ]
 }

@@ -1,9 +1,11 @@
 import { aleatoire, choisir, deriver, melanger, nouvelleGraine } from '../aleatoire';
+import type { Aleatoire } from '../aleatoire';
 import { SOUVENIRS_POUR_INAUGURER } from '../contracts';
 import type {
   EtatPartie,
   EtatVisuel,
   Etiquette,
+  Hall,
   Id,
   JeuDeDonnees,
   LireInvitation,
@@ -23,12 +25,13 @@ import { nouveauPlan } from '../plan';
 import { acces, choisirContenu, estDisponible, fantomes as fantomesPresents } from './contenu';
 import type { EtatContenu } from './contenu';
 import { indexer } from './donnees';
+import { hallValide, tirerHall } from './hall';
 import { decoderTexte, encoderTexte } from './invitation';
 import { rediger } from './plaque';
 
 /** Longueur maximale du nom d'un musée, en caractères. */
 export const LONGUEUR_NOM = 40;
-export const NOM_PAR_DEFAUT = 'Le musée des souvenirs';
+export const NOM_PAR_DEFAUT = 'Musée sans nom';
 const VERSION_INVITATION = 1;
 /** Mots du cartel d'un fantôme révélés par chaque indice. */
 export const MOTS_PAR_INDICE = 2;
@@ -59,7 +62,10 @@ export function normaliserNom(nom: string): string {
 function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
   const index = indexer(donnees);
   const graine = depart.graine >>> 0;
-  const enCours = nouveauPlan(donnees.hall);
+  // Sauvegarde ancienne : le hall du jeu de données, avec le même plan qu'avant.
+  if (depart.hall !== undefined && !hallValide(donnees, depart.hall)) throw new Error('Sauvegarde : hall invalide');
+  const hall: Hall = depart.hall ?? donnees.hall;
+  const enCours = nouveauPlan(hall);
   const plan: Plan = enCours.plan;
   /** Œuvre → salle où elle est posée. */
   const placement = new Map<Id, string>();
@@ -109,7 +115,7 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
   for (const r of depart.retrouves) {
     if (index.parId.get(r.souvenir)?.nature === 'souvenir' && !retrouvesSet.has(r.souvenir)) retrouver(r.souvenir, r.depuis);
   }
-  for (const id of donnees.hall.reussites) ajouterAuCarnet(id);
+  for (const id of hall.reussites) ajouterAuCarnet(id);
   for (const id of depart.carnet) {
     if (retrouvesSet.has(id) || (index.parId.get(id)?.nature === 'reussite' && placement.has(id))) ajouterAuCarnet(id);
   }
@@ -189,13 +195,15 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
       mot,
       etiquettesCommunes,
       proche: max >= 10,
-      piste: piste(fantome, lien, cle, Math.min(nombre, 3) as 1 | 2 | 3),
+      piste: piste(fantome, lien, aleatoire(deriver(graine, 'piste', cle)), Math.min(nombre, 3) as 1 | 2 | 3),
     };
   }
 
-  /** Piste vers une œuvre qui complète une recette du fantôme, de préférence une recette qui contient a ou b. */
-  function piste(fantome: Id, lien: Id[], cle: string, precision: 1 | 2 | 3): Piste {
-    const rng = aleatoire(deriver(graine, 'piste', cle));
+  /**
+   * Piste vers une œuvre qui complète une recette du fantôme, de préférence une recette qui contient a ou b.
+   * `versOmbre` : de préférence une œuvre encore dans l'ombre (le joueur bloqué ne l'a pas encore vue).
+   */
+  function piste(fantome: Id, lien: Id[], rng: Aleatoire, precision: 1 | 2 | 3, versOmbre = false): Piste {
     const contexte = etatContenu();
     const recettes = index.parSouvenir.get(fantome) ?? [];
     // Repli (le non-blocage le rend inutile) : des recettes aux ingrédients placés, puis toutes.
@@ -204,10 +212,14 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
       recettes.filter((r) => placement.has(r.a) && placement.has(r.b)),
       recettes,
     ].find((liste) => liste.length) as Recette[];
-    const avecLien = utilisables.filter((r) => lien.includes(r.a) || lien.includes(r.b));
-    const recette = choisir(rng, avecLien.length ? avecLien : utilisables);
+    const dansOmbre = (id: Id): boolean => etatVisuel(id) === 'ombre';
+    const preferees = utilisables.filter((r) => (versOmbre ? dansOmbre(r.a) || dansOmbre(r.b) : lien.includes(r.a) || lien.includes(r.b)));
+    const recette = choisir(rng, preferees.length ? preferees : utilisables);
     const garder = lien.includes(recette.a) ? recette.a : lien.includes(recette.b) ? recette.b : null;
-    const manquante = garder === null ? choisir(rng, [recette.a, recette.b]) : garder === recette.a ? recette.b : recette.a;
+    const ingredients = [recette.a, recette.b];
+    const eteints = ingredients.filter(dansOmbre);
+    const manquante =
+      garder !== null ? (garder === recette.a ? recette.b : recette.a) : choisir(rng, versOmbre && eteints.length ? eteints : ingredients);
     const etiquettes = oeuvre(manquante).etiquettes;
     const partagees = etiquettes.filter((e) => oeuvre(fantome).etiquettes.includes(e));
     const id = choisir(rng, partagees.length ? partagees : etiquettes);
@@ -233,6 +245,7 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
       indices: { ...indices },
       nom,
       duree,
+      hall: { reussites: [...hall.reussites], fantome: hall.fantome },
     }),
 
     plan: () => plan,
@@ -272,7 +285,26 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
     inaugurer(nouveauNom) {
       if (!partie.peutInaugurer()) throw new Error(`Inauguration possible dès ${SOUVENIRS_POUR_INAUGURER} souvenirs retrouvés`);
       nom = normaliserNom(nouveauNom);
-      return encoderInvitation(graine, retrouves, nom, duree);
+      return encoderInvitation(graine, hall, retrouves, nom, duree);
+    },
+
+    hall: () => ({ reussites: [...hall.reussites], fantome: hall.fantome }),
+
+    invitation: () => (nom === null ? null : encoderInvitation(graine, hall, retrouves, nom, duree)),
+
+    suggestion() {
+      const presents = fantomesDuPlan();
+      if (!presents.length) return null;
+      const contexte = etatContenu();
+      const faisables = presents.filter((id) => acces(contexte, id).cout === 0);
+      const versOmbre = faisables.filter((id) =>
+        (index.parSouvenir.get(id) ?? []).some(
+          (r) => estDisponible(contexte, r.a) && estDisponible(contexte, r.b) && (etatVisuel(r.a) === 'ombre' || etatVisuel(r.b) === 'ombre'),
+        ),
+      );
+      const candidats = versOmbre.length ? versOmbre : faisables.length ? faisables : presents;
+      const rng = aleatoire(deriver(graine, 'suggestion', retrouves.length));
+      return piste(choisir(rng, candidats), [], rng, 3, true);
     },
 
     plaque() {
@@ -292,13 +324,17 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
   return partie;
 }
 
-function encoderInvitation(graine: number, retrouves: Retrouve[], nom: string, duree: number): string {
-  const json = JSON.stringify({ v: VERSION_INVITATION, g: graine, r: retrouves.map((r) => [r.souvenir, r.depuis]), n: nom, d: Math.round(duree) });
+function encoderInvitation(graine: number, hall: Hall, retrouves: Retrouve[], nom: string, duree: number): string {
+  const h = [...hall.reussites, hall.fantome];
+  const json = JSON.stringify({ v: VERSION_INVITATION, g: graine, h, r: retrouves.map((r) => [r.souvenir, r.depuis]), n: nom, d: Math.round(duree) });
   return `invitation=${encoderTexte(json)}`;
 }
 
-export const nouvellePartie: NouvellePartie = (donnees, graine) =>
-  creerPartie(donnees, { version: 1, graine: graine ?? nouvelleGraine(), retrouves: [], carnet: [], revelations: {}, indices: {}, nom: null, duree: 0 });
+export const nouvellePartie: NouvellePartie = (donnees, graineDonnee) => {
+  const graine = (graineDonnee ?? nouvelleGraine()) >>> 0;
+  const hall = tirerHall(donnees, graine);
+  return creerPartie(donnees, { version: 1, graine, retrouves: [], carnet: [], revelations: {}, indices: {}, nom: null, duree: 0, hall });
+};
 
 export const reprendrePartie: ReprendrePartie = (donnees, etat) => creerPartie(donnees, etat);
 
@@ -314,10 +350,18 @@ export const lireInvitation: LireInvitation = (donnees, fragment) => {
     return null;
   }
   if (typeof brut !== 'object' || brut === null) return null;
-  const { v, g, r, n, d } = brut as Record<string, unknown>;
+  const { v, g, r, n, d, h } = brut as Record<string, unknown>;
   if (v !== VERSION_INVITATION) return null;
   if (typeof g !== 'number' || !Number.isInteger(g) || g < 0 || g > 0xffffffff) return null;
   if (typeof n !== 'string' || !Array.isArray(r)) return null;
+  // Hall facultatif (invitations anciennes : celui du jeu de données).
+  let hall: Hall = donnees.hall;
+  if (h !== undefined) {
+    if (!Array.isArray(h) || h.length !== 4) return null;
+    const lu = { reussites: h.slice(0, 3), fantome: h[3] };
+    if (!hallValide(donnees, lu)) return null;
+    hall = lu;
+  }
 
   const parId = new Map(donnees.oeuvres.map((o) => [o.id, o] as const));
   const retrouves: Retrouve[] = [];
@@ -334,11 +378,11 @@ export const lireInvitation: LireInvitation = (donnees, fragment) => {
 
   // Durée facultative : une valeur illisible vaut 0 sans rendre l'invitation invalide.
   const duree = Math.floor(normaliserDuree(d));
-  const visite = creerPartie(donnees, { version: 1, graine: g, retrouves, carnet: [], revelations: {}, indices: {}, nom: n, duree });
+  const visite = creerPartie(donnees, { version: 1, graine: g, retrouves, carnet: [], revelations: {}, indices: {}, nom: n, duree, hall });
   const retrouvesSet = new Set(retrouves.map((x) => x.souvenir));
   const carnet = visite
     .plan()
     .salles.flatMap((s) => s.socles.map((socle) => socle.oeuvre))
     .filter((id) => parId.get(id)?.nature === 'reussite' || retrouvesSet.has(id));
-  return { version: 1, graine: g, retrouves, carnet, revelations: {}, indices: {}, nom: normaliserNom(n), duree };
+  return { version: 1, graine: g, retrouves, carnet, revelations: {}, indices: {}, nom: normaliserNom(n), duree, hall };
 };

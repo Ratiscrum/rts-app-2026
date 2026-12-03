@@ -285,6 +285,8 @@ export interface Materiaux {
   cone: Record<'reussite' | 'souvenir' | 'indice', THREE.ShaderMaterial>;
   flaque: Record<'reussite' | 'souvenir', THREE.MeshBasicMaterial>;
   veille: THREE.MeshBasicMaterial;
+  /** Points du chemin de lumière qui guide vers une œuvre. */
+  chemin: THREE.MeshBasicMaterial;
   etoiles: THREE.ShaderMaterial;
   poussiere: THREE.ShaderMaterial;
   lueur: Record<'reussite' | 'souvenir' | 'indice', THREE.MeshBasicMaterial>;
@@ -351,6 +353,7 @@ export function creerMateriaux(anisotropie: number): Materiaux {
     ombre: shader(VERTEX_NORMALE, FRAGMENT_OMBRE, { uBase: { value: couleur('#05070f') }, uBord: { value: couleur(PALETTE.fantome, 0.32) } }, { fog: true, clipping: true }),
     cone: { reussite: coneDe(PALETTE.lumiere, 0.32), souvenir: coneDe(PALETTE.souvenir, 0.3), indice: coneDe(PALETTE.indice, 0.28) },
     flaque: { reussite: flaqueDe(PALETTE.lumiere), souvenir: flaqueDe(PALETTE.souvenir) },
+    chemin: new THREE.MeshBasicMaterial({ color: couleur(PALETTE.souvenir, 1.2), transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
     veille: new THREE.MeshBasicMaterial({ map: halo, color: couleur(PALETTE.fantome, 1.0), transparent: true, opacity: 0.7, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }),
     etoiles: pointsDe(VERTEX_ETOILES, '#dfe6ff'),
     poussiere: pointsDe(VERTEX_POUSSIERE, PALETTE.souvenir),

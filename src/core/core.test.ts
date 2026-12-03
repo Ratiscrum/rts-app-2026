@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SOUVENIRS_POUR_INAUGURER } from '../contracts';
-import type { EtatPartie, Id, JeuDeDonnees, Partie } from '../contracts';
+import type { EtatPartie, Hall, Id, JeuDeDonnees, Partie } from '../contracts';
 import { DONNEES } from '../data';
 import { valider } from '../data/validation';
 import { DONNEES_EXEMPLE } from '../fixtures/exemple';
@@ -11,11 +11,17 @@ import { indexer } from './donnees';
 import { DUREE_MAX, LONGUEUR_NOM, lireInvitation, motsDuCartel, nouvellePartie, reprendrePartie } from './index';
 import { formaterDuree } from './plaque';
 import { depuisBase64url, encoderTexte, versBase64url } from './invitation';
+import { hallValide, tirerHall } from './hall';
 import { jeuSynthetique } from './jeu-synthetique';
 import { simulerPartie } from './simulation';
 import type { Coup } from './simulation';
 
 const SYNTHETIQUE = jeuSynthetique(1);
+
+/** Partie neuve au hall fixé (celui du jeu de données par défaut), pour des tests qui en dépendent. */
+function partieAvecHall(d: JeuDeDonnees, graine: number, hall: Hall = d.hall): Partie {
+  return reprendrePartie(d, { version: 1, graine, retrouves: [], carnet: [], revelations: {}, indices: {}, nom: null, duree: 0, hall });
+}
 
 function etatContenu(partie: Partie): EtatContenu {
   const placees = new Set(partie.plan().salles.flatMap((s) => s.socles.map((so) => so.oeuvre)));
@@ -174,6 +180,28 @@ function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inatte
 
     // Invariant : jamais de blocage.
     expect(invariantTenu(etatContenu(p)), `blocage, ${contexte}`).toBe(true);
+
+    // Suggestion : vers une œuvre placée qui complète une recette faisable d'un fantôme présent, sans rien compter.
+    const avantSuggestion = p.etat();
+    const suggestion = p.suggestion();
+    expect(p.etat()).toEqual(avantSuggestion);
+    const maintenant = etatContenu(p);
+    if (maintenant.retrouves.size === index.souvenirs.length) expect(suggestion).toBeNull();
+    else {
+      expect(suggestion, contexte).not.toBeNull();
+      if (!suggestion) return;
+      expect(suggestion).toMatchObject({ precision: 3, garder: null, eteinte: p.etatVisuel(suggestion.oeuvre) === 'ombre' });
+      expect(p.plan().salles.find((s) => s.id === suggestion.salle)?.socles.some((so) => so.oeuvre === suggestion.oeuvre), contexte).toBe(true);
+      const utile = [...maintenant.placees].some(
+        (f) =>
+          index.parId.get(f)?.nature === 'souvenir' &&
+          !maintenant.retrouves.has(f) &&
+          (index.parSouvenir.get(f) ?? []).some(
+            (r) => [r.a, r.b].includes(suggestion.oeuvre) && estDisponible(maintenant, r.a) && estDisponible(maintenant, r.b),
+          ),
+      );
+      expect(utile, contexte).toBe(true);
+    }
     avantCoup = photographier(p);
   };
 
@@ -195,36 +223,76 @@ describe('simulation de parties entières', () => {
     expect(stats.indices).toBeGreaterThan(0);
     // Des fantômes mieux notés mais pas encore faisables ont été écartés au profit d'un fantôme faisable.
     expect(stats.faisablePrefere).toBeGreaterThan(0);
-  });
+  }, 60_000);
 
   it('chaînes plus profondes (6 niveaux), 50 graines', () => {
     const d = jeuSynthetique(77, { niveaux: [8, 8, 8, 6, 6, 4], recettes: 60 });
     expect(valider(d).erreurs).toEqual([]);
     for (let g = 0; g < 50; g++) jouerEtVerifier(d, g);
-  });
+  }, 60_000);
 
   it('sans aucune recette en plus des chaînes (une seule voie par souvenir), 50 graines', () => {
     const d = jeuSynthetique(5, { recettes: 0 });
     expect(valider(d).erreurs).toEqual([]);
     for (let g = 0; g < 50; g++) jouerEtVerifier(d, g);
-  });
+  }, 60_000);
 
   it('jeu d’exemple (fixtures), 50 graines', () => {
     for (let g = 0; g < 50; g++) jouerEtVerifier(DONNEES_EXEMPLE, g);
-  });
+  }, 60_000);
 
   it('vrai jeu de données, 200 graines, quel que soit son contenu valide', () => {
     if (valider(DONNEES).erreurs.length) return; // Le test de src/data le signale déjà.
     for (let g = 0; g < 200; g++) jouerEtVerifier(DONNEES, g);
+  }, 60_000);
+});
+
+describe('hall tiré au hasard', () => {
+  it.each([
+    ['synthétique', SYNTHETIQUE],
+    ['réel', DONNEES],
+  ] as const)('%s : 200 graines, halls variés et toujours faisables', (_, d) => {
+    const fantomes = new Set<Id>();
+    const parId = new Map(d.oeuvres.map((o) => [o.id, o] as const));
+    const departs = new Set(d.recettes.filter((r) => parId.get(r.a)?.nature === 'reussite' && parId.get(r.b)?.nature === 'reussite').map((r) => r.donne));
+    for (let g = 0; g < 200; g++) {
+      const p = nouvellePartie(d, g);
+      const hall = p.hall();
+      expect(hallValide(d, hall), `graine ${g}`).toBe(true);
+      expect(p.etat().hall).toEqual(hall);
+      expect(p.etat().carnet).toEqual(hall.reussites);
+      expect(p.plan().salles[0]!.socles.map((so) => so.oeuvre).sort()).toEqual([...hall.reussites, hall.fantome].sort());
+      expect(nouvellePartie(d, g).hall()).toEqual(hall);
+      fantomes.add(hall.fantome);
+    }
+    expect(fantomes.size).toBeGreaterThanOrEqual(Math.min(5, departs.size));
+  });
+
+  it('la troisième réussite partage de préférence une étiquette avec un souvenir accessible ensuite', () => {
+    const d = SYNTHETIQUE;
+    const parId = new Map(d.oeuvres.map((o) => [o.id, o] as const));
+    for (let g = 0; g < 100; g++) {
+      const hall = nouvellePartie(d, g).hall();
+      const paire = d.recettes.find((r) => r.donne === hall.fantome && hall.reussites.includes(r.a) && hall.reussites.includes(r.b))!;
+      const troisieme = hall.reussites.find((id) => id !== paire.a && id !== paire.b)!;
+      const accessibles = d.recettes
+        .filter((r) => r.donne !== hall.fantome && [r.a, r.b].every((id) => id === hall.fantome || parId.get(id)?.nature === 'reussite'))
+        .flatMap((r) => parId.get(r.donne)!.etiquettes);
+      if (accessibles.length) expect(parId.get(troisieme)!.etiquettes.some((e) => accessibles.includes(e))).toBe(true);
+    }
+  });
+
+  it('tirerHall se replie sur le hall du jeu de données sans recette entre deux réussites', () => {
+    expect(tirerHall({ ...SYNTHETIQUE, recettes: SYNTHETIQUE.recettes.filter((r) => !r.a.startsWith('reussite') || !r.b.startsWith('reussite')) }, 1)).toEqual(SYNTHETIQUE.hall);
   });
 });
 
 describe('début de partie', () => {
-  const p = nouvellePartie(SYNTHETIQUE, 42);
+  const p = partieAvecHall(SYNTHETIQUE, 42);
   const { hall } = SYNTHETIQUE;
 
   it('le carnet contient les 3 réussites du hall, le hall montre son fantôme', () => {
-    expect(p.etat()).toEqual({ version: 1, graine: 42, retrouves: [], carnet: [...hall.reussites], revelations: {}, indices: {}, nom: null, duree: 0 });
+    expect(p.etat()).toEqual({ version: 1, graine: 42, retrouves: [], carnet: [...hall.reussites], revelations: {}, indices: {}, nom: null, duree: 0, hall });
     expect(p.plan().salles).toHaveLength(1);
     expect(p.etatVisuel(hall.fantome)).toBe('fantome');
     for (const r of hall.reussites) expect(p.etatVisuel(r)).toBe('trouvee');
@@ -238,7 +306,7 @@ describe('début de partie', () => {
   });
 
   it('refuse un lien d’une œuvre avec elle-même ou hors du carnet', () => {
-    const q = nouvellePartie(SYNTHETIQUE, 1);
+    const q = partieAvecHall(SYNTHETIQUE, 1);
     expect(q.lier(hall.reussites[0], hall.reussites[0], 'hall')).toEqual({ genre: 'refuse', raison: 'meme-oeuvre' });
     expect(q.lier(hall.reussites[0], hall.fantome, 'hall')).toEqual({ genre: 'refuse', raison: 'hors-carnet' });
     expect(q.lier('inconnue', hall.reussites[0], 'hall')).toEqual({ genre: 'refuse', raison: 'hors-carnet' });
@@ -246,7 +314,7 @@ describe('début de partie', () => {
   });
 
   it('retrouve le fantôme du hall : une salle naît sur le hall, puis le même lien dit « déjà retrouvé »', () => {
-    const q = nouvellePartie(SYNTHETIQUE, 1);
+    const q = partieAvecHall(SYNTHETIQUE, 1);
     const r = q.lier(hall.reussites[1], hall.reussites[0], 'hall');
     expect(r.genre).toBe('retrouve');
     if (r.genre !== 'retrouve') return;
@@ -259,13 +327,13 @@ describe('début de partie', () => {
   });
 
   it('rattache au hall un lien fait depuis une salle inconnue', () => {
-    const q = nouvellePartie(SYNTHETIQUE, 1);
+    const q = partieAvecHall(SYNTHETIQUE, 1);
     q.lier(hall.reussites[0], hall.reussites[1], 'nulle-part');
     expect(q.etat().retrouves[0]?.depuis).toBe('hall');
   });
 
   it('découvrir : une réussite dans l’ombre rejoint le carnet une seule fois', () => {
-    const q = nouvellePartie(SYNTHETIQUE, 3);
+    const q = partieAvecHall(SYNTHETIQUE, 3);
     q.lier(hall.reussites[0], hall.reussites[1], 'hall');
     const s1 = q.plan().salles[1]!;
     const ombre = s1.socles.find((so) => so.role === 'reussite')!.oeuvre;
@@ -314,7 +382,7 @@ describe('indice', () => {
   });
 
   it('désigne le fantôme dont une recette contient un des deux ingrédients, puis les étiquettes communes départagent', () => {
-    const p = nouvellePartie(PETIT, 9);
+    const p = partieAvecHall(PETIT, 9);
     // Seul fantôme : f0 ; a + c n'est pas une recette.
     const r0 = p.lier('a', 'c', 'hall');
     expect(r0).toMatchObject({ genre: 'indice', fantome: 'f0', salle: 'hall' });
@@ -327,7 +395,7 @@ describe('indice', () => {
   });
 
   it('révèle deux mots de plus à chaque indice, jamais le titre, puis renvoie null quand tout est révélé', () => {
-    const p = nouvellePartie(PETIT, 9);
+    const p = partieAvecHall(PETIT, 9);
     const mots = motsDuCartel(p.oeuvre('f0').cartel);
     const longs = mots.filter((m) => [...m].length > 3);
     expect(p.motsVisibles('f0')).toEqual(mots.map((m) => ([...m].length <= 3 ? m : null)));
@@ -351,7 +419,7 @@ describe('indice', () => {
   });
 
   it('la piste mène à l’œuvre qui manque : « gardez » l’œuvre utile, précision 1, 2, 3 puis 3', () => {
-    const p = nouvellePartie(PETIT, 9);
+    const p = partieAvecHall(PETIT, 9);
     p.lier('a', 'b', 'hall');
     const s1 = p.plan().salles[1]!;
     expect(s1.socles.map((so) => so.oeuvre).sort()).toEqual(['d', 'e', 'f1', 'f2']);
@@ -373,7 +441,7 @@ describe('indice', () => {
   });
 
   it('sans œuvre utile dans le lien, la piste tire un ingrédient d’une recette faisable, toujours le même pour la même paire', () => {
-    const p = nouvellePartie(PETIT, 9);
+    const p = partieAvecHall(PETIT, 9);
     p.lier('a', 'b', 'hall');
     for (const id of ['d', 'e']) p.decouvrir(id);
     // a + b → f0 déjà retrouvé ; a + f0 ne sert à aucune recette de f1 ni f2.
@@ -389,7 +457,7 @@ describe('indice', () => {
 
   it('l’ordre de révélation dépend du fantôme et de la graine, pas de l’ordre des indices', () => {
     const ordre = (g: number) => {
-      const p = nouvellePartie(PETIT, g);
+      const p = partieAvecHall(PETIT, g);
       return [0, 1, 2, 3].map(() => {
         const r = p.lier('a', 'c', 'hall');
         return r.genre === 'indice' ? r.mot : null;
@@ -401,14 +469,14 @@ describe('indice', () => {
   });
 
   it('un souvenir retrouvé ou une réussite se lit en entier', () => {
-    const p = nouvellePartie(PETIT, 9);
+    const p = partieAvecHall(PETIT, 9);
     expect(p.motsVisibles('a')).toEqual(motsDuCartel(p.oeuvre('a').cartel));
     p.lier('a', 'b', 'hall');
     expect(p.motsVisibles('f0')).toEqual(motsDuCartel(p.oeuvre('f0').cartel));
   });
 
   it('musée complet : plus aucun fantôme ni souvenir à placer', () => {
-    const p = nouvellePartie(PETIT, 9);
+    const p = partieAvecHall(PETIT, 9);
     p.lier('a', 'b', 'hall');
     for (const so of p.plan().salles[1]!.socles) p.decouvrir(so.oeuvre);
     expect(p.lier('d', 'e', 's1').genre).toBe('retrouve');
@@ -455,6 +523,30 @@ describe('déterminisme et reprise', () => {
     expect(reprendrePartie(d, etat).etat().indices).toEqual(etat.indices);
     expect(reprendrePartie(d, { ...etat, indices: { 'souvenir-1': -2, inconnu: 3, 'reussite-1': 2 } }).etat().indices).toEqual({});
     expect(lireInvitation(d, partie.inaugurer('Indices'))?.indices).toEqual({});
+  });
+
+  it('une sauvegarde sans hall (ancienne) reprend le hall du jeu de données ; un hall invalide lève une erreur', () => {
+    const d = jeuSynthetique(3);
+    const { partie } = simulerPartie(d, 8, { retrouves: 6 });
+    const etat = partie.etat();
+    expect(etat.hall).not.toEqual(d.hall);
+    const { hall: _hall, ...ancienne } = etat;
+    const reprise = reprendrePartie(d, ancienne as EtatPartie);
+    expect(reprise.hall()).toEqual(d.hall);
+    expect(reprise.plan()).toEqual(reprendrePartie(d, { ...etat, hall: d.hall }).plan());
+    expect(reprendrePartie(d, etat).plan()).toEqual(partie.plan());
+    const [r0, r1, r2] = etat.hall!.reussites;
+    const autreFantome = d.oeuvres.find((o) => o.nature === 'souvenir' && o.id !== etat.hall!.fantome && !d.recettes.some((r) => r.donne === o.id && [r0, r1, r2].includes(r.a) && [r0, r1, r2].includes(r.b)))!.id;
+    for (const hall of [
+      { reussites: [r0, r0, r2], fantome: etat.hall!.fantome },
+      { reussites: [r0, r1, 'inconnue'], fantome: etat.hall!.fantome },
+      { reussites: [r0, r1, r2], fantome: autreFantome },
+      { reussites: [r0, r1], fantome: etat.hall!.fantome },
+      { reussites: [r0, r1, r2], fantome: r0 },
+      null,
+    ]) {
+      expect(() => reprendrePartie(d, { ...etat, hall: hall as unknown as Hall }), JSON.stringify(hall)).toThrow();
+    }
   });
 
   it('une reprise ignore ce que le jeu de données ne connaît plus', () => {
@@ -506,6 +598,40 @@ describe('inauguration, plaque et invitation', () => {
     expect(lireInvitation(d, `#${fragment}`)).toEqual(visite);
   });
 
+  it('l’invitation transporte le hall ; sans hall, celui du jeu de données ; un hall invalide donne null', () => {
+    const p = jouee();
+    const visite = lireInvitation(d, p.inaugurer('Hall'))!;
+    expect(visite.hall).toEqual(p.hall());
+    expect(reprendrePartie(d, visite).plan()).toEqual(p.plan());
+    const r = p.etat().retrouves.map((x) => [x.souvenir, x.depuis]);
+    const json = (o: Record<string, unknown>) => `invitation=${encoderTexte(JSON.stringify({ v: 1, g: 31, r, n: 'x', ...o }))}`;
+    expect(lireInvitation(d, json({}))?.hall).toEqual(d.hall);
+    const h = [...p.hall().reussites, p.hall().fantome];
+    expect(lireInvitation(d, json({ h }))?.hall).toEqual(p.hall());
+    for (const mauvais of [[h[0], h[0], h[2], h[3]], [h[0], h[1], h[2]], [h[0], h[1], h[2], 'inconnu'], [h[0], h[1], 'inconnue', h[3]], 'hall', { reussites: h.slice(0, 3), fantome: h[3] }, null]) {
+      expect(lireInvitation(d, json({ h: mauvais })), JSON.stringify(mauvais)).toBeNull();
+    }
+  });
+
+  it('invitation() : null avant l’inauguration, puis suit la progression', () => {
+    const d2 = jeuSynthetique(4);
+    const p = simulerPartie(d2, 12, { retrouves: 5 }).partie;
+    expect(p.invitation()).toBeNull();
+    const premiere = p.inaugurer('Suivi');
+    expect(p.invitation()).toBe(premiere);
+    // Le joueur continue : un souvenir de plus.
+    const retrouves = new Set(p.etat().retrouves.map((x) => x.souvenir));
+    for (const s of p.plan().salles) for (const so of s.socles) p.decouvrir(so.oeuvre);
+    const recette = d2.recettes.find((x) => p.etat().carnet.includes(x.a) && p.etat().carnet.includes(x.b) && !retrouves.has(x.donne))!;
+    expect(p.lier(recette.a, recette.b, 'hall').genre).toBe('retrouve');
+    const suivante = p.invitation()!;
+    expect(suivante).not.toBe(premiere);
+    expect(lireInvitation(d2, suivante)?.retrouves).toEqual(p.etat().retrouves);
+    p.compterTemps(90);
+    expect(lireInvitation(d2, p.invitation()!)?.duree).toBe(Math.round(p.etat().duree));
+    expect(reprendrePartie(d2, lireInvitation(d2, p.invitation()!)!).plan()).toEqual(p.plan());
+  });
+
   it('limite le nom à 40 caractères et donne un nom par défaut', () => {
     const p = jouee();
     const long = 'Un nom beaucoup trop long pour tenir sur la plaque du musée';
@@ -513,7 +639,7 @@ describe('inauguration, plaque et invitation', () => {
     expect(p.etat().nom).toBe(long.slice(0, LONGUEUR_NOM).trim());
     expect(visite?.nom).toBe(p.etat().nom);
     expect([...(lireInvitation(d, p.inaugurer('🏛️'.repeat(50)))?.nom ?? '')].length).toBeLessThanOrEqual(LONGUEUR_NOM);
-    expect(p.inaugurer('   ') && p.etat().nom).toBe('Le musée des souvenirs');
+    expect(p.inaugurer('   ') && p.etat().nom).toBe('Musée sans nom');
     const force = `invitation=${encoderTexte(JSON.stringify({ v: 1, g: 31, r: [], n: 'x'.repeat(200) }))}`;
     expect(lireInvitation(d, force)?.nom).toHaveLength(LONGUEUR_NOM);
   });
@@ -578,9 +704,9 @@ describe('inauguration, plaque et invitation', () => {
 
   it('plaque d’un musée sans nom, avec zéro puis un seul souvenir', () => {
     for (let g = 0; g < 10; g++) {
-      const p = nouvellePartie(d, g);
+      const p = partieAvecHall(d, g);
       const vide = p.plaque();
-      expect(vide).toContain('«\u202fLe musée des souvenirs\u202f»');
+      expect(vide).toContain('«\u202fMusée sans nom\u202f»');
       expect(vide).not.toMatch(/undefined|NaN|«\u202f\u202f»|souvenirs? retrouvé fut/);
       p.lier(d.hall.reussites[0], d.hall.reussites[1], 'hall');
       const un = p.plaque();

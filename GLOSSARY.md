@@ -5,7 +5,7 @@ Jeu web de La Nuit de l'Info 2026 : revenu du monde de 2046, le joueur bâtit, �
 ## Personnes
 
 **Joueur** :
-La personne qui bâtit son musée au fil d'une partie ; dans la fiction, un·e Nuitudiant·e qui a vu le monde de 2046 et rassemble ses souvenirs avant de les oublier.
+La personne qui bâtit son musée au fil d'une partie ; dans la fiction, un·e Nuitudiant·e revenu·e du monde de 2046 avec des souvenirs flous, qui bâtit ce musée pour montrer ce futur aux Nuitudiants.
 _Avoid_: utilisateur, visiteur
 
 **Visiteur** :
@@ -26,11 +26,15 @@ Une forme architecturale (couloir, rotonde, grand hall…) à partir de laquelle
 _Avoid_: module, gabarit
 
 **Hall d'entrée** :
-La salle de départ, la seule qui existe avant toute découverte.
+La salle de départ, la seule qui existe avant toute découverte ; son contenu est tiré au hasard à chaque partie.
+
+**Fiche** :
+Ce qui s'ouvre quand on touche une œuvre : son titre, son année, son texte, ses thèmes, et le bouton pour la relier.
+_Avoid_: cartel, carte, description
 
 **Cartel** :
-Le texte posé à côté d'une œuvre, qui la présente.
-_Avoid_: plaque, étiquette, légende, description
+La petite plaque posée sur le socle d'une œuvre, dans le musée ; le mot n'est jamais montré au joueur.
+_Avoid_: étiquette, légende
 
 **Récit** :
 Ce dont le joueur se souvient en retrouvant un souvenir, raconté à la première personne.
@@ -55,8 +59,8 @@ Une œuvre qui raconte une avancée imaginée entre 2027 et 2046, vue dans le mo
 _Avoid_: invention, création, souvenir du futur
 
 **Fantôme** :
-Un souvenir pas encore retrouvé : présent dans une salle, mais effacé.
-_Avoid_: souvenir brouillé, œuvre cachée
+Un souvenir pas encore retrouvé : présent dans une salle, mais flou. Pour le joueur : « souvenir flou ».
+_Avoid_: souvenir effacé, souvenir brouillé, œuvre cachée
 
 **Dans l'ombre** :
 Se dit d'une réussite que le joueur n'a pas encore découverte : visible en silhouette, éteinte.
@@ -102,7 +106,11 @@ Le temps passé dans le musée au cours d'une partie.
 _Avoid_: chrono, minuteur, timer
 
 **Inauguration** :
-La fin d'une partie, où le joueur nomme son musée.
+Le moment où, après 5 souvenirs retrouvés, le joueur nomme son musée ; la visite continue ensuite.
+
+**Page du musée** :
+Le récapitulatif d'un musée inauguré (nom, plan, temps de visite, souvenirs retrouvés, ce qui reste à trouver, invitation), que le joueur peut rouvrir à tout moment.
+_Avoid_: tableau de bord, dashboard, écran de fin
 
 **Invitation** :
 L'adresse qui permet à un visiteur de parcourir un musée.

@@ -56,7 +56,10 @@ export interface Etiquette {
   libelle: string;
 }
 
-/** Contenu du hall d'entrée : 3 réussites trouvées d'office et un fantôme qu'une recette entre deux d'entre elles fait retrouver. */
+/**
+ * Contenu du hall d'entrée : 3 réussites trouvées d'office et un fantôme qu'une recette entre deux d'entre elles fait
+ * retrouver. Chaque nouvelle partie tire le sien ; celui du jeu de données ne sert qu'aux sauvegardes anciennes.
+ */
 export interface Hall {
   reussites: [Id, Id, Id];
   fantome: Id;
@@ -164,6 +167,8 @@ export interface EtatPartie {
   nom: string | null;
   /** Temps de visite cumulé, en secondes (absent des sauvegardes anciennes : compter 0). */
   duree: number;
+  /** Hall tiré au début de la partie (absent des sauvegardes anciennes : celui du jeu de données). */
+  hall?: Hall;
 }
 
 /**
@@ -214,6 +219,28 @@ export interface Partie {
   plaque(): string;
   /** Ajoute du temps de visite (secondes, page visible). */
   compterTemps(secondes: number): void;
+  /** Le hall de cette partie. */
+  hall(): Hall;
+  /** Invitation à jour (fragment d'URL sans '#') si le musée est inauguré : elle suit la progression ; sinon null. */
+  invitation(): string | null;
+  /** Piste vers une œuvre à aller voir, pour guider un joueur bloqué (sans compter d'indice) ; null si le musée est complet. */
+  suggestion(): Piste | null;
+}
+
+/** Ce que montre la page du musée, après l'inauguration. */
+export interface PageMusee {
+  nom: string;
+  plan: Readonly<Plan>;
+  etats: Readonly<Record<Id, EtatVisuel>>;
+  /** Temps de visite, en secondes. */
+  duree: number;
+  souvenirsRetrouves: Oeuvre[];
+  reussitesDecouvertes: number;
+  /** Ce qui reste à trouver, en nombre seulement (rien n'est dévoilé). */
+  restants: { souvenirs: number; reussites: number };
+  plaque: string;
+  /** Adresse complète de l'invitation, à jour. */
+  invitation: string;
 }
 
 export const SOUVENIRS_POUR_INAUGURER = 5;
@@ -258,6 +285,15 @@ export interface Scene3D {
   monter(plan: Readonly<Plan>, etatVisuel: (id: Id) => EtatVisuel | null, oeuvre: (id: Id) => Oeuvre): void;
   /** Fait apparaître une nouvelle salle et sa porte, avec animation. */
   ajouterSalle(salle: Salle, etatVisuel: (id: Id) => EtatVisuel | null, oeuvre: (id: Id) => Oeuvre): Promise<void>;
+  /**
+   * Après « Continuer » sur un souvenir retrouvé : la caméra se place face à la porte de la salle parente qui mène à
+   * `salle`, puis la porte se déverrouille sous les yeux du joueur (environ 2 s). La caméra s'arrête là ; le joueur entre.
+   */
+  montrerNouvelleSalle(salle: Salle, etatVisuel: (id: Id) => EtatVisuel | null, oeuvre: (id: Id) => Oeuvre): Promise<void>;
+  /** Va au seuil de la salle, face à une œuvre, jamais face à un mur ; fondu si la salle n'est pas voisine. */
+  entrerDans(salle: string): Promise<void>;
+  /** Chemin de lumière discret au sol, de la position du joueur vers l'œuvre (en passant par les portes) ; null l'éteint. */
+  guider(id: Id | null): void;
   /** Change l'état d'une œuvre ; anime fantôme → trouvée (matérialisation) et ombre → trouvée (allumage). */
   majOeuvre(id: Id, etat: EtatVisuel, anime: boolean): Promise<void>;
   /** Fil de lumière entre deux œuvres ; `reussi` règle la fin de l'animation (fusion ou dissipation). */
@@ -308,37 +344,40 @@ export type Annonce =
   /** `persistante` : reste affichée jusqu'à l'annonce suivante (ligne d'aide) ; sinon s'efface après quelques secondes. */
   | { genre: 'info'; texte: string; persistante?: boolean };
 
-export interface ActionsCartel {
-  /** Bouton « Relier… » : l'œuvre devient l'œuvre retenue, le joueur choisit ensuite la deuxième. */
+export interface ActionsFiche {
+  /** Bouton « Relier » : l'œuvre devient l'œuvre retenue, le joueur choisit ensuite la deuxième. */
   retenir?: () => void;
-  /** Bouton « Relier avec … » (l'œuvre retenue). */
+  /** Bouton « Relier à « … » » (l'œuvre retenue). */
   relier?: () => void;
 }
 
-/** Une section du carnet : une salle, ses fantômes puis ses œuvres trouvées (jamais celles dans l'ombre). */
+/** Une section du carnet : une salle, ses fantômes, ses œuvres trouvées et ses œuvres encore dans l'ombre. */
 export interface SectionCarnet {
   salle: Salle;
   /** Le souvenir qui a ouvert la salle (« ouverte par … ») ; null pour le hall. */
   ouvertePar: Oeuvre | null;
   fantomes: Oeuvre[];
   trouvees: Oeuvre[];
+  /** Réussites encore dans l'ombre : listées comme les autres, titre caché, avec une animation qui invite à aller les voir. */
+  ombres: Oeuvre[];
 }
 
 /** Une étape du premier lien guidé. `cible` : où pointer à l'écran (pixels CSS), null pour une bulle sans flèche. */
 export interface EtapeTutoriel {
   texte: string;
   cible: { x: number; y: number } | null;
-  /** Dernière étape : bouton « Compris » et « Ne plus afficher le tutoriel ». */
+  /** Dernière étape : bouton « Compris ». */
   finale: boolean;
 }
 
 export interface Interface2D {
   /** Vocabulaire des étiquettes, pour afficher leurs libellés accentués. */
   definirEtiquettes(etiquettes: Etiquette[]): void;
-  /** Glitch « 2046 → 2026 » puis trois phrases de contexte, passables au toucher ou au clavier. */
+  /** Carte de titre puis phrases de contexte. Rien n'avance seul : chaque carte attend une flèche « → » ou un toucher ; « Passer » saute tout. */
   intro(): Promise<void>;
-  afficherCartel(oeuvre: Oeuvre, etat: EtatVisuel, mots: (string | null)[] | null, actions: ActionsCartel): void;
-  fermerCartel(): void;
+  /** La fiche d'une œuvre (« fiche » pour le joueur ; jamais « cartel »). */
+  afficherFiche(oeuvre: Oeuvre, etat: EtatVisuel, mots: (string | null)[] | null, actions: ActionsFiche): void;
+  fermerFiche(): void;
   /** Referme la feuille du carnet sur téléphone, pour que l'animation d'un lien reste visible ; le panneau d'ordinateur reste. */
   fermerCarnet(): void;
   /** Carnet rangé par salle, dans l'ordre d'ouverture ; toucher le titre d'une section appelle `surAllerSalle`. */
@@ -350,21 +389,23 @@ export interface Interface2D {
   majPlan(plan: Readonly<Plan>, salleCourante: string, etats: Readonly<Record<Id, EtatVisuel>>): void;
   /** Position et cap du joueur sur le plan (voir `Scene3D.surDeplacement`). */
   majPosition(position: { x: number; z: number; cap: number }): void;
-  /** Avant l'inauguration : « 3 / 5 souvenirs pour inaugurer » (SOUVENIRS_POUR_INAUGURER) ; ensuite « 8 souvenirs retrouvés », sans total. */
-  majProgression(retrouves: number, peutInaugurer: boolean, inaugure: boolean): void;
-  /** Souvenir retrouvé, montré sur l'œuvre : titre « Souvenir retrouvé » et récit dans la feuille du cartel ; résolue sur « Continuer ». */
+  /**
+   * En haut à gauche. Avant l'inauguration : l'objectif (« 3 / 5 souvenirs »). Ensuite : le nom du musée, un bouton qui
+   * appelle `surOuvrirPageMusee`.
+   */
+  majProgression(retrouves: number, peutInaugurer: boolean, nomMusee: string | null): void;
+  /** Souvenir retrouvé, montré sur l'œuvre : « Souvenir retrouvé » et récit dans la fiche ; résolue sur « Continuer ». */
   afficherSouvenirRetrouve(souvenir: Oeuvre): Promise<void>;
   /** Temps de visite affiché dans la barre haute. */
   majTemps(secondes: number): void;
   /** Bulle du premier lien guidé, fixe en bas de l'écran ; seul l'anneau suit `cible`. null la retire. Appelée à chaque image. */
   tutoriel(etape: EtapeTutoriel | null): void;
-  /** État de l'interrupteur « Afficher le tutoriel » du menu. */
-  definirTutoriel(actif: boolean): void;
   /** État du bouton son. */
   definirSon(actif: boolean): void;
   /** Demande le nom du musée ; null si le joueur annule. */
   demanderNom(): Promise<string | null>;
-  afficherInvitation(url: string, plaque: string): void;
+  /** Page du musée : récapitulatif après l'inauguration, rouvrable à tout moment ; « Continuer la visite » la ferme. */
+  afficherPageMusee(page: PageMusee): void;
   /** Bandeau du mode visite. */
   modeVisite(nomMusee: string): void;
   surSelectionCarnet(rappel: (id: Id) => void): void;
@@ -372,18 +413,22 @@ export interface Interface2D {
   surAllerSalle(rappel: (salle: string) => void): void;
   /** Toucher le point d'une œuvre sur le plan : aller devant elle et l'ouvrir (jamais de lien depuis le plan). */
   surAllerOeuvre(rappel: (id: Id) => void): void;
-  /** Part basse de l'écran (0 à 1) couverte par une feuille (cartel, souvenir retrouvé), à chaque ouverture, fermeture ou redimensionnement. */
+  /** Part basse de l'écran (0 à 1) couverte par une feuille (fiche, souvenir retrouvé), à chaque ouverture, fermeture ou redimensionnement. */
   surFeuilleBasse(rappel: (fraction: number) => void): void;
   surInaugurer(rappel: () => void): void;
   surCreerMonMusee(rappel: () => void): void;
   /** Le joueur confirme vouloir recommencer une partie (la confirmation se fait dans l'interface). */
   surRecommencer(rappel: () => void): void;
-  /** Le cartel ouvert pour `id` vient d'être fermé par le joueur (croix, Échap, toucher dehors). */
-  surFermetureCartel(rappel: (id: Id) => void): void;
+  /** La fiche ouverte pour `id` vient d'être fermée par le joueur (croix, Échap, toucher dehors). */
+  surFermetureFiche(rappel: (id: Id) => void): void;
   /** « Compris » sur la dernière bulle du tutoriel. */
   surFinTutoriel(rappel: () => void): void;
-  /** Interrupteur « Afficher le tutoriel » du menu, ou « Ne plus afficher le tutoriel » (false). */
-  surTutoriel(rappel: (actif: boolean) => void): void;
+  /** « Passer le tutoriel », après confirmation dans l'interface : pour cette partie seulement. */
+  surPasserTutoriel(rappel: () => void): void;
+  /** Menu « Revoir l'intro et le tutoriel ». */
+  surRevoirIntro(rappel: () => void): void;
+  /** Toucher le nom du musée en haut à gauche, après l'inauguration. */
+  surOuvrirPageMusee(rappel: () => void): void;
   surSon(rappel: (actif: boolean) => void): void;
 }
 

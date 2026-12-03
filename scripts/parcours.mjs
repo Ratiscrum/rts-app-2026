@@ -40,6 +40,24 @@ async function choisirDansLeCarnet(page, titre) {
   await page.getByRole('button', { name: new RegExp(titre) }).first().click();
 }
 
+/** Les titres du premier lien : la recette du hall de cette partie (lu dans le carnet), puis une paire sans recette (indice). */
+async function premiersLiens(page) {
+  const { DONNEES } = await serveur.ssrLoadModule('/src/data/index.ts');
+  // Le hall change d'une partie à l'autre : ses œuvres trouvées et son souvenir flou sont dans la première section du carnet.
+  const titres = await page.evaluate(() => [...document.querySelectorAll('.ui-carnet-section:first-child .ui-carnet-item-reussite .ui-carnet-nom')].map((n) => n.firstChild?.textContent ?? ''));
+  const norme = (t) => t.replace(/[\u00a0\u202f]/g, ' ');
+  const reussites = DONNEES.oeuvres.filter((o) => titres.some((t) => norme(t) === norme(o.titre))).map((o) => o.id);
+  const recetteHall = DONNEES.recettes.find((r) => reussites.includes(r.a) && reussites.includes(r.b));
+  const hallPartie = { reussites, fantome: recetteHall?.donne };
+  const titre = (id) => DONNEES.oeuvres.find((o) => o.id === id).titre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hall = hallPartie.reussites;
+  const recette = DONNEES.recettes.find((r) => r.donne === hallPartie.fantome && hall.includes(r.a) && hall.includes(r.b));
+  const estRecette = (a, b) => DONNEES.recettes.some((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a));
+  const paires = hall.flatMap((a) => hall.map((b) => [a, b])).filter(([a, b]) => a !== b && !estRecette(a, b));
+  const rate = paires[0];
+  return { bonne: [titre(recette.a), titre(recette.b)], rate: [titre(rate[0]), titre(rate[1])] };
+}
+
 /** Partie simulée avec le vrai cœur du jeu, jusqu'à `objectif` souvenirs retrouvés. */
 async function partieSimulee(objectif) {
   const { nouvellePartie } = await serveur.ssrLoadModule('/src/core/index.ts');
@@ -57,17 +75,20 @@ async function partieSimulee(objectif) {
 }
 
 try {
-  // 1. Première arrivée : intro, tutoriel, premier lien (« Relier » puis lien au second toucher), indice, reprise.
+  // 1. Première arrivée : intro (flèche puis « Passer »), tutoriel, premier lien en deux temps (« Relier », puis « Relier à … » dans la seconde fiche), indice, reprise.
   const contexte = await navigateur.newContext(mobile);
   const page = await contexte.newPage();
   surveiller(page, 'partie');
   await page.goto(base, { waitUntil: 'load' });
-  await page.getByRole('button', { name: 'Passer', exact: true }).click({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Continuer', exact: true }).click({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Passer', exact: true }).click();
   await page.waitForTimeout(4500);
   await capture(page, 'hall-tutoriel');
-  await choisirDansLeCarnet(page, 'Le smartphone tactile');
+  const liens = await premiersLiens(page);
+  await choisirDansLeCarnet(page, liens.bonne[0]);
   await page.getByRole('button', { name: 'Relier', exact: true }).click();
-  await choisirDansLeCarnet(page, 'L’IA générative grand public');
+  await choisirDansLeCarnet(page, liens.bonne[1]);
+  await page.getByRole('button', { name: /^Relier à/ }).click();
   await page.getByText('Souvenir retrouvé', { exact: false }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
   await capture(page, 'souvenir-retrouve');
@@ -80,9 +101,10 @@ try {
   if (sauvegarde?.retrouves?.length !== 1) throw new Error(`Sauvegarde inattendue : ${JSON.stringify(sauvegarde?.retrouves)}`);
   if (!(sauvegarde.duree > 0)) throw new Error(`Temps de visite non compté : ${sauvegarde.duree}`);
 
-  await choisirDansLeCarnet(page, 'Le smartphone tactile');
+  await choisirDansLeCarnet(page, liens.rate[0]);
   await page.getByRole('button', { name: 'Relier', exact: true }).click();
-  await choisirDansLeCarnet(page, 'Le solaire bon marché');
+  await choisirDansLeCarnet(page, liens.rate[1]);
+  await page.getByRole('button', { name: /^Relier à/ }).click();
   await page.getByText('Indice', { exact: true }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
   await capture(page, 'indice');
@@ -109,7 +131,12 @@ try {
   await champ.waitFor({ timeout: 10000 });
   const invitation = await champ.inputValue();
   await page2.waitForTimeout(800);
-  await capture(page2, 'invitation');
+  await capture(page2, 'page-du-musee');
+  // La page se ferme sur « Continuer la visite » et se rouvre depuis le nom du musée, en haut à gauche.
+  await page2.getByRole('button', { name: 'Continuer la visite' }).click();
+  await page2.waitForTimeout(400);
+  await page2.getByRole('button', { name: /ouvrir la page du musée/ }).click();
+  await champ.waitFor({ timeout: 5000 });
   await contexte2.close();
 
   // 3. Un visiteur ouvre l'invitation.

@@ -1,11 +1,15 @@
 /**
  * Plan du musée en SVG, en mètres du monde (x → droite, z → bas) : salles, portes, œuvres en points
  * colorés selon leur état, joueur et son cap. Deux formats : le mini-plan qui suit le joueur, et le
- * grand plan qui montre tout le musée et dont les salles se touchent pour y aller.
+ * grand plan qui montre tout le musée et dont les salles se touchent pour y aller ; l'aperçu (page du
+ * musée) montre tout le musée sans rien de touchable.
  */
 import { TAILLE_CELLULE } from '../contracts';
 import type { Direction, EtatVisuel, Id, Plan, Salle } from '../contracts';
+import { TEXTES_UI } from '../textes';
 import { svg } from './dom';
+
+const TP = TEXTES_UI.plan;
 
 const T = TAILLE_CELLULE;
 const RETRAIT = 0.35;
@@ -59,12 +63,13 @@ function repere(salle: Salle): string {
   return numero?.[1] ?? salle.nom.charAt(0);
 }
 
-export function creerPlan(mode: 'mini' | 'grand', aller: (salle: string) => void = () => {}, allerOeuvre: (id: Id) => void = () => {}): VuePlan {
-  const grand = mode === 'grand';
+export function creerPlan(mode: 'mini' | 'grand' | 'apercu', aller: (salle: string) => void = () => {}, allerOeuvre: (id: Id) => void = () => {}): VuePlan {
+  const grand = mode !== 'mini';
+  const touchable = mode === 'grand';
   const racine = svg('svg', {
     class: `ui-plan ui-plan-${mode}`,
     preserveAspectRatio: 'xMidYMid meet',
-    ...(grand ? { role: 'group', 'aria-label': 'Plan du musée : touchez une salle pour y aller, ou une œuvre pour la voir' } : { 'aria-hidden': 'true', focusable: 'false' }),
+    ...(touchable ? { role: 'group', 'aria-label': TP.groupe } : { 'aria-hidden': 'true', focusable: 'false' }),
   });
   const calqueSalles = svg('g');
   const calquePoints = svg('g', { class: 'ui-plan-points' });
@@ -123,11 +128,11 @@ export function creerPlan(mode: 'mini' | 'grand', aller: (salle: string) => void
             : svg('rect', { class: 'ui-plan-forme', x: b.x0 + RETRAIT, y: b.z0 + RETRAIT, width: w, height: h, rx: 0.3 });
         const g = svg('g', {
           class: `ui-plan-salle${estCourante ? ' est-courante' : ''}`,
-          ...(grand
+          ...(touchable
             ? {
                 role: 'button',
                 tabindex: '0',
-                'aria-label': `${salle.nom}${estCourante ? ', vous êtes ici' : ''}${nbFantomes ? `, ${nbFantomes} fantôme${nbFantomes > 1 ? 's' : ''}` : ''}`,
+                'aria-label': `${salle.nom}${estCourante ? TP.ici : ''}${nbFantomes ? TP.flous(nbFantomes) : ''}`,
               }
             : {}),
         });
@@ -139,6 +144,8 @@ export function creerPlan(mode: 'mini' | 'grand', aller: (salle: string) => void
               ? { x: cx, y: b.z0 + RETRAIT + 1.6, 'text-anchor': 'middle' }
               : { x: b.x0 + RETRAIT + 1.1, y: b.z0 + RETRAIT + 1.3 };
           g.append(svg('text', { class: 'ui-plan-numero', 'aria-hidden': 'true', ...numero, 'dominant-baseline': 'central' }, repere(salle)));
+        }
+        if (touchable) {
           g.addEventListener('click', () => aller(salle.id));
           g.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -161,7 +168,7 @@ export function creerPlan(mode: 'mini' | 'grand', aller: (salle: string) => void
           const [x, , z] = s.position;
           if (s.oeuvre === clignote) calquePoints.append(svg('circle', { class: 'ui-plan-onde', cx: x, cy: z, r }));
           calquePoints.append(svg('circle', { class: `ui-plan-point ui-plan-point-${genre}${s.oeuvre === clignote ? ' clignote' : ''}`, cx: x, cy: z, r }));
-          if (grand) {
+          if (touchable) {
             // Zone de toucher généreuse autour du point : aller devant l'œuvre (le carnet offre le même geste au clavier).
             const cible = svg('circle', { class: 'ui-plan-cible', cx: x, cy: z, r: 2.2 });
             const id = s.oeuvre;

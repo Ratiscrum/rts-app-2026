@@ -637,13 +637,22 @@ export const creerScene: CreerScene = (conteneur, options) => {
   function allerA(id: string, regarder?: THREE.Vector3): Promise<void> {
     const pv = trouverPv(id);
     if (!pv || detruit) return Promise.resolve();
+    return deplacer(pv, () => poseDe(pv, regarder));
+  }
+
+  /**
+   * Amène la caméra à `pv` (point de vue du plan ou pose calculée) : trajet par la porte vers une salle voisine,
+   * fondu au noir vers une salle lointaine ou en mouvement réduit. `cible` est évaluée après l'arrêt du trajet en cours.
+   */
+  function deplacer(pv: PointDeVue, calculer: () => Pose): Promise<void> {
+    if (detruit) return Promise.resolve();
     // Une transition en cours s'arrête où elle en est, la suivante part de là.
     if (transition) {
       const t = transition;
       transition = null;
       t.fin();
     }
-    const cible = poseDe(pv, regarder);
+    const cible = calculer();
     if (perdu) {
       Object.assign(pose, cible);
       arriver(pv);
@@ -716,9 +725,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     if (d.genre === 'porte' && d.cle) {
       const p = portes.get(d.cle);
       if (!p) return;
-      const autre = p.a === courante ? p.b : p.a;
-      const pv = centreDe(autre);
-      if (pv) void allerA(pv);
+      void entrerDans(p.a === courante ? p.b : p.a);
       return;
     }
     // Sol ou mur : le point de vue le plus proche dans la salle touchée.
@@ -921,6 +928,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
       appliquerBas();
     }
     etincelles.maj(dt);
+    majGuide();
     if (!mouvementReduit) for (const id of visibles) for (const e of salles.get(id)?.expositions ?? []) e.animer?.(temps);
     if (retenue.visible) {
       const [a1, a2] = retenue.userData.anneaux as THREE.Mesh[];
@@ -1017,6 +1025,296 @@ export const creerScene: CreerScene = (conteneur, options) => {
     }
   }
 
+  // ─────────────── Entrer dans une salle, montrer une salle née, guider ───────────────
+  /** Sens de la porte vers l'intérieur de la salle `id`. */
+  function versInterieur(p: Porte, id: string): THREE.Vector3 {
+    return p.n.clone().multiplyScalar(p.b === id ? 1 : -1);
+  }
+
+  /** Pose face à l'œuvre la plus en face de `dir` depuis `pos` ; sans œuvre, face au centre de la salle. */
+  function poseFaceAuxOeuvres(id: string, pos: THREE.Vector3, dir: THREE.Vector3): Pose {
+    const r = salles.get(id);
+    let meilleur: THREE.Vector3 | null = null;
+    let score = -Infinity;
+    const d = new THREE.Vector3();
+    for (const e of r?.expositions ?? []) {
+      d.copy(e.groupe.position).sub(pos).setY(0);
+      const dist = d.length();
+      if (dist < 0.8) continue;
+      const sc = d.divideScalar(dist).dot(dir) - dist * 0.02;
+      if (sc > score) [meilleur, score] = [e.groupe.position, sc];
+    }
+    let regard: THREE.Vector3;
+    if (meilleur && score > -0.2) regard = meilleur.clone().setY(HAUTEUR_SOCLE + 0.55);
+    else {
+      const e = r ? empriseDe(r.salle) : null;
+      regard = e ? new THREE.Vector3((e.x0 + e.x1) / 2, HAUTEUR_YEUX, (e.z0 + e.z1) / 2) : pos.clone().add(dir);
+      if (regard.distanceTo(pos) < 0.5) regard = pos.clone().add(dir).setY(HAUTEUR_YEUX);
+    }
+    const lacet = Math.atan2(-(regard.x - pos.x), -(regard.z - pos.z));
+    const tangage = THREE.MathUtils.clamp(Math.atan2(regard.y - pos.y, Math.hypot(regard.x - pos.x, regard.z - pos.z)), -TANGAGE_MAX, TANGAGE_MAX);
+    return { pos, lacet, tangage };
+  }
+
+  function pvSynthetique(id: string, salle: string, pos: THREE.Vector3): PointDeVue {
+    return { id, salle, position: [pos.x, pos.y, pos.z], regard: [pos.x, pos.y, pos.z - 1] };
+  }
+
+  function entrerDans(id: string): Promise<void> {
+    const r = salles.get(id);
+    if (!r || detruit) return Promise.resolve();
+    // La porte d'où l'on vient, sinon la porte de la salle la plus proche du joueur.
+    let porte = id !== courante ? porteEntre(courante, id) : null;
+    if (!porte) {
+      let dist = Infinity;
+      for (const p of portes.values()) {
+        if (p.a !== id && p.b !== id) continue;
+        const d = p.centre.distanceTo(pose.pos);
+        if (d < dist) [porte, dist] = [p, d];
+      }
+    }
+    if (!porte) {
+      const centre = centreDe(id);
+      return centre ? allerA(centre) : Promise.resolve();
+    }
+    const dedans = versInterieur(porte, id);
+    const pos = porte.centre.clone().addScaledVector(dedans, 1.4).setY(HAUTEUR_YEUX);
+    const pv = pvSynthetique(`${id}:seuil:${porte.cle}`, id, pos);
+    return deplacer(pv, () => poseFaceAuxOeuvres(id, pos, dedans));
+  }
+
+  /** Double vantail de pierre, scellé par un sceau lumineux, posé dans l'embrasure de la porte `p`, face à `cote`. */
+  function creerVantaux(p: Porte, cote: string) {
+    const groupe = new THREE.Group();
+    groupe.position.copy(p.centre);
+    // Axe local x le long du seuil, axe local +z vers la salle `cote`.
+    const dedans = versInterieur(p, cote);
+    groupe.rotation.y = Math.atan2(dedans.x, dedans.z);
+    const matPierre = new THREE.MeshStandardMaterial({ color: PALETTE.pierre, roughness: 0.85, metalness: 0.05 });
+    const matLueur = new THREE.MeshBasicMaterial({ color: couleur(PALETTE.reussite, 1.8), transparent: true, opacity: 0, toneMapped: false, depthWrite: false });
+    const l = LARGEUR_PORTE / 2 + 0.01;
+    const geoVantail = new THREE.BoxGeometry(l, HAUTEUR_PORTE, EPAISSEUR * 2 + 0.02).translate(0, HAUTEUR_PORTE / 2, 0);
+    const gauche = new THREE.Mesh(geoVantail, matPierre);
+    const droite = new THREE.Mesh(geoVantail, matPierre);
+    gauche.position.x = -l / 2;
+    droite.position.x = l / 2;
+    const face = EPAISSEUR + 0.025;
+    const geoFente = new THREE.BoxGeometry(0.03, HAUTEUR_PORTE - 0.1, 0.01);
+    const fente = new THREE.Mesh(geoFente, matLueur);
+    fente.position.set(0, HAUTEUR_PORTE / 2, face);
+    const sceau = new THREE.Group();
+    sceau.position.set(0, 1.55, face + 0.01);
+    const geoAnneau = new THREE.TorusGeometry(0.36, 0.028, 8, 64);
+    const geoBarre = new THREE.BoxGeometry(0.5, 0.035, 0.02);
+    const anneau = new THREE.Mesh(geoAnneau, matLueur);
+    const barre1 = new THREE.Mesh(geoBarre, matLueur);
+    const barre2 = new THREE.Mesh(geoBarre, matLueur);
+    barre1.rotation.z = Math.PI / 4;
+    barre2.rotation.z = -Math.PI / 4;
+    sceau.add(anneau, barre1, barre2);
+    groupe.add(gauche, droite, fente, sceau);
+    scene.add(groupe);
+    return {
+      groupe,
+      gauche,
+      droite,
+      sceau,
+      matLueur,
+      liberer() {
+        groupe.removeFromParent();
+        for (const g of [geoVantail, geoFente, geoAnneau, geoBarre]) g.dispose();
+        matPierre.dispose();
+        matLueur.dispose();
+      },
+    };
+  }
+
+  /** Le sceau s'allume, tourne et se brise, puis les deux vantaux glissent dans les murs (environ 2 s). */
+  async function deverrouiller(p: Porte, cote: string, apparition: () => void): Promise<void> {
+    const v = creerVantaux(p, cote);
+    const or = couleur(PALETTE.reussite, 1.6);
+    const cyan = couleur(PALETTE.souvenir, 1.5);
+    const pt = new THREE.Vector3();
+    const vit = new THREE.Vector3();
+    const dedans = versInterieur(p, cote);
+    const tangente = new THREE.Vector3(-dedans.z, 0, dedans.x);
+    const l = LARGEUR_PORTE / 2 + 0.01;
+    if (mouvementReduit) {
+      v.matLueur.opacity = 1;
+      await anime(0.3, () => undefined);
+      apparition();
+      v.groupe.visible = false;
+      await anime(0.35, () => undefined);
+      v.liberer();
+      return;
+    }
+    // 1. Le sceau s'allume et tourne (0 à 0,9 s).
+    await anime(0.9, (t) => {
+      v.matLueur.opacity = Math.min(1, t * 2.5);
+      v.sceau.rotation.z = lisse(t) * Math.PI * 1.5;
+      v.sceau.scale.setScalar(0.6 + 0.4 * sortie(Math.min(1, t * 2)));
+    });
+    // 2. Déclic : le sceau éclate en étincelles.
+    v.sceau.getWorldPosition(pt);
+    rafale(pt, or, mobile ? 30 : 60, 1.8, 1.0);
+    rafale(pt, cyan, mobile ? 12 : 24, 1.2, 1.0);
+    apparition();
+    // 3. Les vantaux glissent dans les murs, la lumière passe par la fente qui s'élargit (0,9 à 2 s).
+    const reste = { n: 0 };
+    await anime(1.1, (t, dt) => {
+      const e = lisse(t);
+      v.sceau.scale.setScalar(Math.max(0.001, 1 - sortie(Math.min(1, t * 3))));
+      v.gauche.position.x = -l / 2 - e * (l + 0.02);
+      v.droite.position.x = l / 2 + e * (l + 0.02);
+      v.matLueur.opacity = 1 - t;
+      for (let i = debit(reste, mobile ? 60 : 120, dt); i > 0; i--) {
+        const cote2 = i % 2 ? 1 : -1;
+        const x = cote2 * e * l;
+        pt.copy(p.centre).addScaledVector(tangente, x).setY(rng() * HAUTEUR_PORTE);
+        vit.set((rng() - 0.5) * 0.3, 0.15 + rng() * 0.3, (rng() - 0.5) * 0.3).addScaledVector(dedans, 0.4);
+        etincelles.emettre(pt, vit, i % 3 ? or : cyan, 0.9);
+      }
+    });
+    v.liberer();
+  }
+
+  /** Inscrit une salle et reconstruit ses voisines (sans animation). */
+  function enregistrer(salle: Salle, etatVisuel: LireEtat, oeuvre: LireOeuvre): SalleRendue {
+    lireOeuvre = oeuvre;
+    const r = inscrire(salle);
+    const touchees = new Set<string>();
+    relierPortes(touchees);
+    batir(r);
+    exposer(r, etatVisuel, oeuvre);
+    touchees.delete(salle.id);
+    for (const id of touchees) {
+      const t = salles.get(id);
+      if (t) batir(t);
+    }
+    majVisibilite();
+    return r;
+  }
+
+  async function montrerNouvelleSalle(salle: Salle, etatVisuel: LireEtat, oeuvre: LireOeuvre): Promise<void> {
+    if (detruit) return;
+    const neuve = !salles.has(salle.id);
+    const r = neuve ? enregistrer(salle, etatVisuel, oeuvre) : salles.get(salle.id)!;
+    const parent = salle.parent && porteEntre(salle.parent, salle.id) ? salle.parent : voisins(salle.id)[0];
+    const porte = parent ? porteEntre(parent, salle.id) : null;
+    if (!parent || !porte) return;
+    // Tant que la porte est scellée, la nouvelle salle reste cachée derrière les vantaux.
+    const vers = versInterieur(porte, salle.id);
+    let recul = 3.2;
+    const pos = new THREE.Vector3();
+    do {
+      pos.copy(porte.centre).addScaledVector(vers, -recul).setY(HAUTEUR_YEUX);
+      recul -= 0.2;
+    } while (recul > 1.2 && !dansSalle(pos.x, pos.z, parent, 0.5));
+    const pv = pvSynthetique(`${parent}:devant:${salle.id}`, parent, pos);
+    const regard = porte.centre.clone().setY(1.5);
+    await deplacer(pv, () => ({
+      pos,
+      lacet: Math.atan2(-(regard.x - pos.x), -(regard.z - pos.z)),
+      tangage: THREE.MathUtils.clamp(Math.atan2(regard.y - pos.y, pos.distanceTo(regard)), -TANGAGE_MAX, TANGAGE_MAX),
+    }));
+    let apparue: Promise<void> = Promise.resolve();
+    await deverrouiller(porte, parent, () => {
+      if (neuve) apparue = fondu(r.groupe, duree(1.2));
+    });
+    await apparue;
+  }
+
+  // Chemin de lumière : des points au sol, de la position du joueur au point de vue de l'œuvre, par les portes.
+  const MAX_POINTS = mobile ? 90 : 160;
+  const ESPACEMENT = 0.55;
+  const chemin = new THREE.InstancedMesh(new THREE.CircleGeometry(0.06, 12).rotateX(-Math.PI / 2), mats.chemin, MAX_POINTS);
+  chemin.count = 0;
+  chemin.frustumCulled = false;
+  chemin.renderOrder = 3;
+  scene.add(chemin);
+  let guide: Id | null = null;
+  let traceGuide: THREE.Vector3[] = [];
+  let longueurGuide = 0;
+  const depuisGuide = new THREE.Vector3(Infinity, 0, 0);
+  let salleGuide = '';
+
+  /** Suite des salles de `de` à `vers` par les portes (parcours en largeur). */
+  function itineraire(de: string, vers: string): Porte[] | null {
+    if (de === vers) return [];
+    const precedent = new Map<string, Porte>([[de, null as unknown as Porte]]);
+    const file = [de];
+    while (file.length) {
+      const s = file.shift()!;
+      for (const p of portes.values()) {
+        const autre = p.a === s ? p.b : p.b === s ? p.a : null;
+        if (!autre || precedent.has(autre)) continue;
+        precedent.set(autre, p);
+        if (autre === vers) {
+          const liste: Porte[] = [];
+          let c = vers;
+          while (c !== de) {
+            const q = precedent.get(c)!;
+            liste.unshift(q);
+            c = q.a === c ? q.b : q.a;
+          }
+          return liste;
+        }
+        file.push(autre);
+      }
+    }
+    return null;
+  }
+
+  function tracerGuide(): void {
+    traceGuide = [];
+    longueurGuide = 0;
+    const pvId = guide ? scene3d.pointDeVueDe(guide) : null;
+    const pv = pvId ? trouverPv(pvId) : null;
+    const etapes = pv ? itineraire(courante, pv.salle) : null;
+    if (!pv || !etapes) return;
+    const points = [new THREE.Vector3(pose.pos.x, 0.02, pose.pos.z)];
+    let salle = courante;
+    for (const p of etapes) {
+      const n = p.n.clone().multiplyScalar(p.a === salle ? 1 : -1);
+      points.push(p.centre.clone().addScaledVector(n, -0.8).setY(0.02), p.centre.clone().addScaledVector(n, 0.8).setY(0.02));
+      salle = p.a === salle ? p.b : p.a;
+    }
+    points.push(new THREE.Vector3(pv.position[0], 0.02, pv.position[2]));
+    traceGuide = points;
+    for (let i = 1; i < points.length; i++) longueurGuide += points[i]!.distanceTo(points[i - 1]!);
+  }
+
+  const matricePoint = new THREE.Matrix4();
+  const pointGuide = new THREE.Vector3();
+  function majGuide(): void {
+    if (!guide) return;
+    if (salleGuide !== courante || depuisGuide.distanceToSquared(pose.pos) > 0.09) {
+      salleGuide = courante;
+      depuisGuide.copy(pose.pos);
+      tracerGuide();
+    }
+    // Les points défilent doucement vers l'œuvre ; ils restent fixes en mouvement réduit.
+    const decalage = mouvementReduit ? 0 : (temps * 0.6) % ESPACEMENT;
+    let n = 0;
+    let segment = 1;
+    let parcouru = 0;
+    for (let d = 0.7 + decalage; d < longueurGuide - 0.3 && n < MAX_POINTS; d += ESPACEMENT) {
+      while (segment < traceGuide.length - 1 && parcouru + traceGuide[segment]!.distanceTo(traceGuide[segment - 1]!) < d) {
+        parcouru += traceGuide[segment]!.distanceTo(traceGuide[segment - 1]!);
+        segment++;
+      }
+      const a = traceGuide[segment - 1]!;
+      const b = traceGuide[segment]!;
+      const lg = a.distanceTo(b) || 1;
+      pointGuide.copy(a).lerp(b, Math.min(1, (d - parcouru) / lg));
+      // Les points grossissent un peu en approchant du but.
+      const k = 0.8 + 0.5 * (d / longueurGuide);
+      chemin.setMatrixAt(n++, matricePoint.makeScale(k, 1, k).setPosition(pointGuide));
+    }
+    chemin.count = n;
+    chemin.instanceMatrix.needsUpdate = true;
+  }
+
   // ─────────────── Contrat ───────────────
   function vider(): void {
     if (transition) finirTransition();
@@ -1051,18 +1349,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
 
     async ajouterSalle(salle, etatVisuel, oeuvre) {
       if (salles.has(salle.id)) return;
-      lireOeuvre = oeuvre;
-      const r = inscrire(salle);
-      const touchees = new Set<string>();
-      relierPortes(touchees);
-      batir(r);
-      exposer(r, etatVisuel, oeuvre);
-      touchees.delete(salle.id);
-      for (const id of touchees) {
-        const t = salles.get(id);
-        if (t) batir(t);
-      }
-      majVisibilite();
+      const r = enregistrer(salle, etatVisuel, oeuvre);
       // Le mur s'ouvre : un panneau qui bouchait l'embrasure s'enfonce dans le sol dans un nuage de poussière.
       const panneaux: THREE.Mesh[] = [];
       const matPanneau = new THREE.MeshStandardMaterial({ color: PALETTE.pierre, roughness: 0.9 });
@@ -1103,6 +1390,15 @@ export const creerScene: CreerScene = (conteneur, options) => {
       for (const m of panneaux) m.removeFromParent();
       geoPanneau.dispose();
       matPanneau.dispose();
+    },
+
+    montrerNouvelleSalle,
+    entrerDans,
+
+    guider(id) {
+      guide = id && expositions.has(id) ? id : null;
+      salleGuide = '';
+      if (!guide) chemin.count = 0;
     },
 
     async majOeuvre(id, etat, animer) {
@@ -1302,6 +1598,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
       observateur.disconnect();
       for (const [cible, type, f] of ecoutes) cible.removeEventListener(type, f);
       ciel.geometry.dispose();
+      chemin.geometry.dispose();
+      chemin.dispose();
       geoPorte.dispose();
       etincelles.liberer();
       mats.liberer();

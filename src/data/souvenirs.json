@@ -1,0 +1,18 @@
+[
+  {
+    "id": "traducteur-universel",
+    "titre": "Le traducteur universel",
+    "annee": 2029,
+    "cartel": "Des lunettes traduisent en direct toutes les langues, langues des signes comprises : plus personne n’est exclu d’une conversation.",
+    "etiquettes": ["langage", "communication", "accessibilite"],
+    "emoji": "🤟"
+  },
+  {
+    "id": "eau-douce-pour-tous",
+    "titre": "L’eau douce pour tous",
+    "annee": 2036,
+    "cartel": "Des dessalinisateurs solaires de la taille d’un frigo donnent de l’eau potable à chaque village côtier.",
+    "etiquettes": ["eau", "soleil", "cooperation"],
+    "emoji": "💧"
+  }
+]

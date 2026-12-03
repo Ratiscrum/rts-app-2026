@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Preuves assets 3D</title>
+<script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#0b1020;color:#e6ecff;padding:16px}
+h1{font-size:1.3rem}.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.c{background:#141b36;border-radius:10px;padding:12px}model-viewer{width:100%;height:280px;background:#1b2447;border-radius:8px}
+code,pre{font-size:.8rem;white-space:pre-wrap;color:#9fe}.n{color:#fb8;font-size:.85rem}
+</style></head><body>
+<h1>Assets 3D : voie « code procédural » (seule voie exécutée)</h1>
+<p class="n">Weave/Figma : compte non lié (modèles inaccessibles) ; generate_image = crédits Figma payants, non lancé. Voir PIPELINES.md. Les 3 GLB ci-dessous sont générés par script Python (génération : ~1 ms chacun ; rédaction du script par le LLM : quelques minutes pour les trois).</p>
+<div class="g">
+<div class="c"><h3>🤟 2029 Traducteur universel</h3><model-viewer src="outputs/traducteur-lunettes.glb" camera-controls auto-rotate shadow-intensity="1" alt="lunettes"></model-viewer>
+<p>Outil : LLM + script Python (primitives low-poly, GLB écrit à la main) · 14 Ko · ~1 ms</p><pre>Prompt : lunettes low-poly, verres cyan, monture marine, branches violettes, socle de musée</pre></div>
+<div class="c"><h3>💧 2036 Eau douce pour tous</h3><model-viewer src="outputs/dessalinisateur.glb" camera-controls auto-rotate shadow-intensity="1" alt="dessalinisateur"></model-viewer>
+<p>Outil : idem · 14 Ko · ~1 ms</p><pre>Prompt : dessalinisateur solaire taille frigo, panneau cyan incliné, robinet, socle</pre></div>
+<div class="c"><h3>⚛️ 2041 Fusion branchée au réseau</h3><model-viewer src="outputs/fusion-tokamak.glb" camera-controls auto-rotate shadow-intensity="1" alt="tokamak"></model-viewer>
+<p>Outil : idem · 39 Ko · ~1 ms</p><pre>Prompt : tokamak torique cyan/violet, noyau orange, pylône réseau, socle</pre></div>
+</div></body></html>

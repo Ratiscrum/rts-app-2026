@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Galerie d'assets 3D CC0</title>
+<script type="module" src="https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js"></script>
+<style>
+body{font-family:system-ui,sans-serif;background:#12141c;color:#e8e8f0;margin:0;padding:24px}
+h1{margin-top:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+.card{background:#1c1f2b;border-radius:12px;overflow:hidden}
+model-viewer{width:100%;height:280px;background:#262a3a}
+.info{padding:12px 16px;font-size:14px;line-height:1.5}
+.info h2{margin:0 0 6px;font-size:16px}
+a{color:#7fb8ff}
+</style></head><body>
+<h1>Assets 3D du musée (tous CC0)</h1>
+<p>Servir depuis le dossier <code>research/</code> : <code>python3 -m http.server</code> puis ouvrir <code>/3d-assets/gallery.html</code>.</p>
+<div class="grid">
+<div class="card"><model-viewer src="downloads/kaykit-space-base-bits/landingpad_large.glb" alt="Plateforme" camera-controls auto-rotate shadow-intensity="1"></model-viewer>
+<div class="info"><h2>Plateforme large (socle d'exposition)</h2>Source : KayKit Space Base Bits 1.0, Kay Lousberg<br>Licence : CC0 1.0, attribution non requise (crédit optionnel : Kay Lousberg)<br>Fichier : 53 Ko (converti de glTF+bin en GLB)</div></div>
+<div class="card"><model-viewer src="downloads/kaykit-space-base-bits/basemodule_A.glb" alt="Module" camera-controls auto-rotate shadow-intensity="1"></model-viewer>
+<div class="info"><h2>Module de base A (pavillon / vitrine)</h2>Source : KayKit Space Base Bits 1.0, Kay Lousberg<br>Licence : CC0 1.0, attribution non requise<br>Fichier : 63 Ko</div></div>
+<div class="card"><model-viewer src="downloads/kaykit-space-base-bits/spacetruck.glb" alt="Camion spatial" camera-controls auto-rotate shadow-intensity="1"></model-viewer>
+<div class="info"><h2>Space truck (prop sci-fi)</h2>Source : KayKit Space Base Bits 1.0, Kay Lousberg<br>Licence : CC0 1.0, attribution non requise<br>Fichier : 78 Ko</div></div>
+<div class="card"><model-viewer src="downloads/kaykit-adventurers/Rogue.glb" alt="Personnage" camera-controls auto-rotate shadow-intensity="1"></model-viewer>
+<div class="info"><h2>Rogue (visiteur low-poly, rigué)</h2>Source : KayKit Adventurers Character Pack 1.0, Kay Lousberg<br>Licence : CC0 1.0, attribution non requise<br>Fichier : 3,5 Mo (style fantasy, animations incluses)</div></div>
+<div class="card"><model-viewer src="downloads/polyhaven-potted-plant/potted_plant_02_1k.gltf" alt="Plante" camera-controls auto-rotate shadow-intensity="1"></model-viewer>
+<div class="info"><h2>Potted Plant 02 (décor, réaliste)</h2>Source : Poly Haven, Rico Cilliers<br>Licence : CC0, attribution non requise<br>Fichier : glTF + bin 1,8 Mo + textures 1k ; ~70 000 polygones, style non cohérent avec KayKit (exemple de piège)</div></div>
+</div></body></html>

@@ -1,0 +1,797 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mémoire 2046</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,700;0,9..144,900;1,9..144,400&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: dark;
+  --nuit: #0a0c18;
+  --nuit-2: #121630;
+  --nuit-3: #1b2045;
+  --encre: #ece6d6;
+  --encre-dim: #9a97a8;
+  --papier: #efe4c8;
+  --papier-ombre: #c9b98f;
+  --sepia: #3b2e1e;
+  --futur: #78f0d6;
+  --futur-dim: #2b8f7d;
+  --glace: #7aa2ff;
+  --braise: #ff7a45;
+  --or: #ffd27a;
+  --brouille: #4a4e72;
+  --serif: "Fraunces", Georgia, "Times New Roman", serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: radial-gradient(ellipse at 20% -10%, #1d2350 0%, var(--nuit) 55%) fixed, var(--nuit);
+  color: var(--encre);
+  font: 16px/1.45 var(--serif);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--or); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- En-tête ---------- */
+header {
+  display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between;
+  padding: 14px 20px; border-bottom: 1px solid #ffffff14;
+}
+.logo { display: flex; align-items: baseline; gap: 10px; }
+.logo h1 { margin: 0; font-size: clamp(1.4rem, 4vw, 2rem); font-weight: 900; letter-spacing: -.02em; }
+.logo h1 span { font-family: var(--mono); font-weight: 700; color: var(--futur); text-shadow: 0 0 18px #78f0d680; }
+.logo small { font-family: var(--mono); font-size: .7rem; color: var(--encre-dim); }
+.hud { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-family: var(--mono); font-size: .78rem; }
+.pill { border: 1px solid #ffffff22; border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
+.pill.on { color: var(--futur); border-color: var(--futur-dim); }
+.pill.off { color: var(--encre-dim); }
+.erase { display: flex; align-items: center; gap: 6px; }
+.erase .bar { width: 70px; height: 5px; background: #ffffff18; border-radius: 9px; overflow: hidden; }
+.erase .bar i { display: block; height: 100%; width: 0; background: var(--braise); transition: width .9s linear; }
+.erase.active { color: var(--braise); }
+
+main {
+  display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px;
+  padding: 18px 20px 40px; max-width: 1280px; margin: 0 auto;
+}
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding: 14px 16px 40px; } header { padding: 12px 16px; } }
+h2 { font-size: .8rem; font-family: var(--mono); text-transform: uppercase; letter-spacing: .14em; color: var(--encre-dim); margin: 0 0 10px; font-weight: 400; }
+
+/* ---------- Établi (combinaison) ---------- */
+.stage {
+  position: relative; border: 1px solid #ffffff1a; border-radius: 18px; padding: 16px;
+  background: linear-gradient(160deg, #161a3a, #0e1126); overflow: hidden; min-height: 210px;
+}
+.stage::before { /* lignes de balayage holographiques */
+  content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .25;
+  background: repeating-linear-gradient(0deg, transparent 0 3px, #78f0d60d 3px 4px);
+}
+.hint { margin: 0 0 12px; color: var(--encre-dim); font-size: .95rem; }
+.hint b { color: var(--encre); }
+.slots { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; }
+.slot {
+  width: 120px; min-height: 92px; border: 2px dashed #ffffff2a; border-radius: 14px; display: grid; place-items: center;
+  text-align: center; padding: 8px; font-size: .85rem; color: var(--encre-dim); transition: border-color .2s, transform .2s;
+}
+.slot.filled { border-style: solid; border-color: var(--or); color: var(--encre); }
+.slot.over { border-color: var(--futur); transform: scale(1.05); }
+.slot .em { font-size: 2rem; display: block; }
+.op { font-family: var(--mono); font-size: 1.4rem; color: var(--futur); }
+.result { margin-top: 14px; min-height: 0; }
+.reveal {
+  display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; align-items: center;
+  border: 1px solid var(--futur-dim); border-radius: 14px; padding: 12px 14px;
+  background: linear-gradient(120deg, #78f0d614, #7aa2ff10); animation: surgir .6s cubic-bezier(.2,1.4,.4,1);
+}
+.reveal .em { font-size: 2.8rem; grid-row: span 3; filter: drop-shadow(0 0 14px #78f0d690); }
+.reveal .meta { font-family: var(--mono); font-size: .75rem; color: var(--futur); }
+.reveal h3 { margin: 0; font-size: 1.25rem; line-height: 1.15; }
+.reveal p { margin: 0; color: var(--encre); font-style: italic; }
+.reveal .temp { grid-column: 1 / -1; font-family: var(--mono); font-size: .8rem; margin-top: 4px; }
+.reveal .temp.again { color: var(--encre-dim); }
+@keyframes surgir { from { opacity: 0; transform: translateY(14px) scale(.94); filter: blur(6px); } }
+
+/* attente : les souvenirs se recomposent */
+.recompose { display: none; position: absolute; inset: 0; z-index: 3; place-items: center; text-align: center;
+  background: #0a0c18e6; backdrop-filter: blur(3px); }
+.stage.busy .recompose { display: grid; }
+.recompose .glyphs { font-family: var(--mono); font-size: clamp(1rem, 3.4vw, 1.5rem); color: var(--futur); letter-spacing: .08em;
+  text-shadow: 0 0 12px #78f0d6aa; max-width: 90%; overflow-wrap: anywhere; }
+.recompose .phrase { margin-top: 10px; font-style: italic; color: var(--encre-dim); min-height: 1.5em; }
+.orbit { position: relative; width: 74px; height: 74px; margin: 0 auto 12px; }
+.orbit i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--futur); animation: tourne 1.1s linear infinite; }
+.orbit i:nth-child(2) { inset: 10px; border-top-color: var(--or); animation-duration: 1.7s; animation-direction: reverse; }
+.orbit i:nth-child(3) { inset: 22px; border-top-color: var(--glace); animation-duration: .8s; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+
+/* ---------- Inventaire ---------- */
+.inv-head { display: flex; justify-content: space-between; align-items: baseline; margin: 20px 0 10px; gap: 10px; }
+.inv-head h2 { margin: 0; }
+.inv-head small { font-family: var(--mono); font-size: .72rem; color: var(--encre-dim); }
+.inv { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+.card { position: relative; }
+.card .pick {
+  width: 100%; height: 100%; min-height: 112px; text-align: left; border-radius: 12px; padding: 10px 10px 8px;
+  display: flex; flex-direction: column; gap: 2px; transition: transform .15s, box-shadow .2s;
+  touch-action: manipulation;
+}
+.card.real .pick { /* étiquette d'archive sur papier */
+  background: linear-gradient(170deg, var(--papier), var(--papier-ombre)); color: var(--sepia); border: 0;
+  box-shadow: 0 2px 0 #00000055, inset 0 0 0 1px #00000014;
+}
+.card.fut .pick { /* hologramme de 2046 */
+  background: linear-gradient(150deg, #78f0d622, #7aa2ff14 60%, #ffd27a10); color: var(--encre);
+  border: 1px solid #78f0d655; box-shadow: 0 0 18px #78f0d61c inset;
+}
+.card .pick:hover { transform: translateY(-2px); }
+.card .pick[aria-pressed="true"] { transform: translateY(-4px) rotate(-1.5deg); box-shadow: 0 0 0 3px var(--or), 0 10px 24px #0008; }
+.card .pick.drop-over { box-shadow: 0 0 0 3px var(--futur), 0 0 30px #78f0d688; }
+.card .em { font-size: 1.7rem; line-height: 1.1; }
+.card .nm { font-weight: 700; font-size: .9rem; line-height: 1.15; padding-right: 18px; }
+.card .yr { font-family: var(--mono); font-size: .7rem; opacity: .75; margin-top: auto; }
+.card.new .pick { animation: naitre .8s ease-out; }
+@keyframes naitre { 0% { transform: scale(.4); opacity: 0; filter: brightness(3); } 60% { transform: scale(1.08); } }
+.star {
+  position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: transparent;
+  font-size: 1rem; line-height: 1; opacity: .5; color: inherit;
+}
+.card.real .star { color: var(--sepia); }
+.star[aria-pressed="true"] { opacity: 1; color: var(--or) !important; text-shadow: 0 0 10px var(--or); }
+.star:hover { opacity: 1; }
+
+/* ---------- Musée : souvenirs brouillés ---------- */
+.museum { display: flex; flex-direction: column; gap: 10px; }
+.plaque {
+  position: relative; border-radius: 14px; padding: 12px 14px 12px 16px; border: 1px solid #ffffff14;
+  background: var(--nuit-2); overflow: hidden; transition: border-color .4s, background .4s;
+}
+.plaque::after { /* jauge de chaleur à gauche */
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--heat, var(--glace));
+}
+.plaque .top { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: .74rem; color: var(--encre-dim); }
+.plaque .top b { color: var(--encre); }
+.plaque .tt { margin: 4px 0 2px; font-size: 1.05rem; font-weight: 700; }
+.plaque .txt { margin: 0; font-size: .95rem; line-height: 1.55; }
+.w { transition: color .5s; }
+.w.m { color: var(--brouille); letter-spacing: -.02em; font-family: var(--mono); font-size: .85em; }
+.w.just { color: var(--or); animation: lueur 1.4s ease-out; }
+@keyframes lueur { from { text-shadow: 0 0 14px var(--or); } }
+.thermo { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-family: var(--mono); font-size: .72rem; }
+.thermo .bar { flex: 1; height: 6px; border-radius: 9px; background: #ffffff12; overflow: hidden; }
+.thermo .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--glace), var(--or), var(--braise)); transition: width .8s cubic-bezier(.2,1,.3,1); }
+.plaque.ping { animation: ping .9s ease-out; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 var(--braise); } 100% { box-shadow: 0 0 0 14px transparent; } }
+.plaque.fading .txt { animation: grain 1.2s steps(4) infinite; }
+@keyframes grain { 50% { opacity: .55; filter: blur(.6px); } }
+.plaque.found { background: linear-gradient(140deg, #2a2412, #15122a); border-color: #ffd27a66; --heat: var(--or); }
+.plaque.found .tt { color: var(--or); }
+
+/* ---------- Salle d'honneur ---------- */
+.honor { margin-top: 10px; border: 1px solid #ffd27a33; border-radius: 16px; padding: 14px; background: linear-gradient(180deg, #ffd27a0d, transparent); }
+.honor p { margin: 0 0 10px; color: var(--encre-dim); font-size: .9rem; }
+.pedestals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ped { min-height: 84px; border-radius: 10px; border: 1px dashed #ffd27a44; display: grid; place-items: center; text-align: center; padding: 6px; font-size: .78rem; color: var(--encre-dim); }
+.ped.full { border-style: solid; border-color: var(--or); color: var(--encre); background: #ffd27a12; }
+.ped .em { font-size: 1.6rem; display: block; }
+.inaug {
+  width: 100%; margin-top: 12px; padding: 14px; border-radius: 12px; border: 0; font-weight: 900; font-size: 1.05rem;
+  background: var(--or); color: #1a1405; letter-spacing: .01em;
+}
+.inaug:disabled { background: #ffffff14; color: var(--encre-dim); cursor: not-allowed; }
+.inaug:not(:disabled) { animation: appel 2.4s ease-in-out infinite; }
+@keyframes appel { 50% { box-shadow: 0 0 0 6px #ffd27a33; } }
+
+/* ---------- Moment « souvenir retrouvé » ---------- */
+.overlay { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; padding: 16px; background: #05060ee8; overflow-y: auto; }
+.overlay.open { display: grid; }
+.moment { max-width: 560px; text-align: center; animation: surgir .8s cubic-bezier(.2,1.3,.4,1); }
+.moment .yr { font-family: var(--mono); font-size: clamp(3rem, 14vw, 6rem); font-weight: 700; color: var(--or); line-height: 1; text-shadow: 0 0 40px #ffd27a77; }
+.moment .em { font-size: 4rem; animation: naitre 1s ease-out; }
+.moment .kicker { font-family: var(--mono); color: var(--futur); letter-spacing: .2em; text-transform: uppercase; font-size: .8rem; }
+.moment h2 { font-family: var(--serif); text-transform: none; letter-spacing: 0; color: var(--encre); font-size: clamp(1.6rem, 5vw, 2.4rem); font-weight: 900; margin: 6px 0; }
+.moment p { font-size: 1.1rem; font-style: italic; }
+.btn { border: 1px solid var(--or); background: var(--or); color: #1a1405; border-radius: 999px; padding: 10px 20px; font-weight: 700; }
+.btn.ghost { background: transparent; color: var(--encre); border-color: #ffffff44; }
+
+/* ---------- La Une ---------- */
+.une {
+  max-width: 760px; width: 100%; background: #f3ecd9; color: #1c1710; padding: clamp(16px, 4vw, 34px); border-radius: 4px;
+  box-shadow: 0 30px 80px #000c; animation: imprimer 1s cubic-bezier(.2,1,.3,1); font-family: var(--serif);
+  background-image: radial-gradient(#00000008 1px, transparent 1px); background-size: 4px 4px;
+}
+@keyframes imprimer { from { transform: rotate(-8deg) scale(.6); opacity: 0; } }
+.mast { text-align: center; border-bottom: 4px double #1c1710; padding-bottom: 8px; }
+.mast .name { font-size: clamp(2rem, 8vw, 3.6rem); font-weight: 900; letter-spacing: -.03em; line-height: 1; }
+.mast .date { display: flex; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: .7rem; margin-top: 8px; border-top: 1px solid #1c1710; padding-top: 4px; flex-wrap: wrap; }
+.une h3 { font-size: clamp(1.6rem, 5.5vw, 2.7rem); line-height: 1.05; margin: 14px 0 8px; font-weight: 900; }
+.une .chapo { font-size: 1.08rem; font-weight: 700; margin: 0 0 14px; }
+.breves { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; border-top: 1px solid #1c1710; padding-top: 12px; }
+@media (max-width: 620px) { .breves { grid-template-columns: minmax(0, 1fr); } }
+.breves div { font-size: .9rem; }
+.breves .em { font-size: 1.6rem; }
+.breves b { display: block; font-size: 1rem; margin: 2px 0 4px; }
+.share { margin-top: 16px; border-top: 1px dashed #1c171066; padding-top: 12px; }
+.share pre { white-space: pre-wrap; background: #1c17100d; padding: 10px; border-radius: 6px; font-family: var(--mono); font-size: .8rem; margin: 0 0 10px; }
+.une .btn { background: #1c1710; color: #f3ecd9; border-color: #1c1710; }
+.une .btn.ghost { background: transparent; color: #1c1710; }
+.une .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.une .stamp { font-family: var(--mono); font-size: .7rem; color: #1c171099; margin-top: 8px; }
+
+#status { min-height: 1.4em; font-family: var(--mono); font-size: .78rem; color: var(--futur); margin: 10px 0 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
+  .orbit { display: none; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><h1>Mémoire <span>2046</span></h1><small>Musée des réussites de l’Humanité · 2006 → 2046</small></div>
+  <div class="hud">
+    <span class="pill" id="found-count">🧠 0 / 6 souvenirs</span>
+    <span class="pill erase" id="erase" title="Si vous n’inventez rien, les souvenirs non retrouvés se re-brouillent."><span id="erase-label">⏳ Mémoire stable</span><span class="bar"><i id="erase-bar"></i></span></span>
+    <span class="pill off" id="mode">○ Mode hors ligne</span>
+  </div>
+</header>
+
+<main>
+  <section aria-labelledby="atelier-t">
+    <h2 id="atelier-t">L’atelier · associez deux réussites</h2>
+    <div class="stage" id="stage">
+      <p class="hint" id="hint">Vous revenez de 2046 et tout s’efface. <b>Associez deux réussites</b> pour réinventer le futur et rallumer les souvenirs du musée. Essayez <b>🤖 + 📱</b>.</p>
+      <div class="slots">
+        <div class="slot" id="slotA" data-slot="0">Glissez ou cliquez<br>une réussite</div>
+        <span class="op" aria-hidden="true">+</span>
+        <div class="slot" id="slotB" data-slot="1">…puis une<br>seconde</div>
+      </div>
+      <div class="result" id="result" aria-live="polite"></div>
+      <div class="recompose" aria-hidden="true">
+        <div>
+          <div class="orbit"><i></i><i></i><i></i></div>
+          <div class="glyphs" id="glyphs">▒▒▒▒▒▒</div>
+          <div class="phrase" id="phrase">Les souvenirs se recomposent…</div>
+        </div>
+      </div>
+    </div>
+    <p id="status" role="status"></p>
+    <div class="inv-head"><h2>Vos pièces</h2><small id="inv-count"></small></div>
+    <div class="inv" id="inv"></div>
+  </section>
+
+  <section aria-labelledby="musee-t">
+    <h2 id="musee-t">Le musée de 2046 · souvenirs brouillés</h2>
+    <div class="museum" id="museum"></div>
+    <div class="honor">
+      <h2>Salle d’honneur</h2>
+      <p>Choisissez 3 pièces avec ★ : elles feront la Une le jour de l’inauguration.</p>
+      <div class="pedestals" id="peds"></div>
+      <button class="inaug" id="inaug" disabled>Inaugurer le musée (3 souvenirs requis)</button>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="moment" role="dialog" aria-modal="true" aria-labelledby="moment-t"></div>
+<div class="overlay" id="finale" role="dialog" aria-modal="true" aria-label="La Une du 4 décembre 2046"></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ====================== Données ====================== */
+const THEMES = ['Numérique', 'Santé', 'Espace', 'Climat', 'Société', 'Énergie'];
+
+// Réussites réelles 2006-2026. kw : mots-clés pour le repli hors ligne ; pre/suf : briques du générateur de noms.
+const BASE = [
+  { id: 'phone', e: '📱', t: 'Le smartphone', y: 2007, th: 'Numérique', kw: ['mobile', 'reseau', 'parole', 'poche'], pre: 'Le compagnon', suf: 'de poche', d: 'Un ordinateur dans chaque poche.' },
+  { id: 'crispr', e: '🧬', t: 'CRISPR', y: 2012, th: 'Santé', kw: ['gene', 'vivant', 'maladie'], pre: 'La greffe', suf: 'génétique', d: 'Des ciseaux pour corriger l’ADN.' },
+  { id: 'space', e: '🚀', t: 'Philae sur une comète', y: 2014, th: 'Espace', kw: ['espace', 'comete', 'orbite'], pre: 'La sonde', suf: 'en orbite', d: 'Un robot posé sur une comète.' },
+  { id: 'paris', e: '🌍', t: 'L’Accord de Paris', y: 2015, th: 'Climat', kw: ['climat', 'accord', 'monde'], pre: 'Le pacte', suf: 'pour la planète', d: 'Le monde entier s’engage pour le climat.' },
+  { id: 'hole', e: '🔭', t: 'L’image d’un trou noir', y: 2019, th: 'Espace', kw: ['etoile', 'espace', 'lumiere'], pre: 'Le télescope', suf: 'des étoiles', d: 'On a photographié l’invisible.' },
+  { id: 'solar', e: '☀️', t: 'Le solaire bon marché', y: 2020, th: 'Énergie', kw: ['soleil', 'energie', 'lumiere'], pre: 'La centrale', suf: 'solaire', d: 'L’énergie la moins chère de l’histoire.' },
+  { id: 'mrna', e: '💉', t: 'Les vaccins ARN', y: 2020, th: 'Santé', kw: ['vaccin', 'maladie', 'sante'], pre: 'Le bouclier', suf: 'à ARN', d: 'Un vaccin conçu en quelques jours.' },
+  { id: 'ai', e: '🤖', t: 'L’IA générative', y: 2022, th: 'Numérique', kw: ['ia', 'langue', 'calcul'], pre: 'L’assistant', suf: 'intelligent', d: 'Des machines qui écrivent et raisonnent.' },
+  { id: 'dart', e: '🎯', t: 'DART dévie un astéroïde', y: 2022, th: 'Espace', kw: ['asteroide', 'defense', 'orbite'], pre: 'Le déflecteur', suf: 'anti-astéroïdes', d: 'On a poussé un astéroïde, exprès.' },
+];
+
+// Les 6 souvenirs du musée de 2046 à retrouver.
+const SOUVENIRS = [
+  { id: 's1', y: 2029, th: 'Société', e: '🤟', t: 'Le traducteur universel', kw: ['langue', 'parole', 'ia', 'mobile', 'monde'],
+    txt: 'Dans chaque poche, une IA traduit toutes les langues en direct : plus personne n’est exclu d’une conversation.' },
+  { id: 's2', y: 2034, th: 'Espace', e: '🛡️', t: 'Le bouclier planétaire', kw: ['asteroide', 'defense', 'orbite', 'espace'],
+    txt: 'Une flotte en orbite surveille le ciel et dévie chaque astéroïde menaçant, bien avant qu’il n’approche la Terre.' },
+  { id: 's3', y: 2036, th: 'Climat', e: '💧', t: 'L’eau douce pour tous', kw: ['soleil', 'climat', 'eau', 'mer', 'monde'],
+    txt: 'Des usines solaires transforment l’eau de mer en eau potable : aucun village du monde n’a plus jamais soif.' },
+  { id: 's4', y: 2038, th: 'Santé', e: '🦟', t: 'La fin du paludisme', kw: ['gene', 'vaccin', 'maladie', 'moustique', 'vivant'],
+    txt: 'Un vaccin et des moustiques modifiés par les gènes effacent une maladie qui tuait depuis des millénaires.' },
+  { id: 's5', y: 2041, th: 'Énergie', e: '⚛️', t: 'La fusion branchée au réseau', kw: ['etoile', 'energie', 'soleil', 'plasma', 'lumiere'],
+    txt: 'Une petite étoile enfermée dans un aimant alimente le réseau : une énergie propre, illimitée et sans déchet durable.' },
+  { id: 's6', y: 2043, th: 'Climat', e: '🌊', t: 'Les océans restaurés', kw: ['mer', 'vivant', 'climat', 'plastique', 'eau'],
+    txt: 'Des microbes mangeurs de plastique et des récifs replantés rendent la mer vivante : les baleines reviennent.' },
+];
+
+// Recettes soignées (repli hors ligne). sv : souvenir retrouvé d'un coup.
+const RECIPES = [
+  { need: ['ai', 'phone'], sv: 's1', inv: { e: '🤟', t: 'Le traducteur universel', y: 2029, th: 'Société', d: 'Plus personne n’est exclu d’une conversation.', kw: ['langue', 'parole', 'ia', 'mobile', 'monde'] } },
+  { need: ['dart', 'space'], sv: 's2', inv: { e: '🛡️', t: 'Le bouclier planétaire', y: 2034, th: 'Espace', d: 'Plus aucun astéroïde ne nous fait peur.', kw: ['asteroide', 'defense', 'orbite', 'espace'] } },
+  { need: ['paris', 'solar'], sv: 's3', inv: { e: '💧', t: 'L’eau douce pour tous', y: 2036, th: 'Climat', d: 'La mer devient potable grâce au soleil.', kw: ['soleil', 'climat', 'eau', 'mer', 'monde'] } },
+  { need: ['crispr', 'mrna'], sv: 's4', inv: { e: '🦟', t: 'La fin du paludisme', y: 2038, th: 'Santé', d: 'Une maladie millénaire disparaît.', kw: ['gene', 'vaccin', 'maladie', 'moustique', 'vivant'] } },
+  { need: ['hole', 'solar'], sv: 's5', inv: { e: '⚛️', t: 'La fusion branchée au réseau', y: 2041, th: 'Énergie', d: 'Une étoile enfermée dans une centrale.', kw: ['etoile', 'energie', 'soleil', 'plasma', 'lumiere'] } },
+  { need: ['crispr', 'paris'], inv: { e: '🧪', t: 'Le plastique digéré', y: 2032, th: 'Climat', d: 'Des êtres minuscules nettoient nos erreurs.', kw: ['plastique', 'vivant', 'climat', 'gene'] } },
+  { need: ['ai', 'crispr'], inv: { e: '🩺', t: 'Le médecin de poche', y: 2031, th: 'Santé', d: 'Un diagnostic précis, partout, en une minute.', kw: ['ia', 'maladie', 'sante', 'gene'] } },
+  { need: ['hole', 'space'], inv: { e: '🪐', t: 'Une Terre jumelle photographiée', y: 2039, th: 'Espace', d: 'Une autre planète bleue, en photo.', kw: ['espace', 'etoile', 'lumiere', 'eau'] } },
+  { need: ['L’eau douce pour tous', 'Le plastique digéré'], sv: 's6', inv: { e: '🌊', t: 'Les océans restaurés', y: 2043, th: 'Climat', d: 'Les baleines sont revenues.', kw: ['mer', 'vivant', 'climat', 'plastique', 'eau'] } },
+  { need: ['Le médecin de poche', 'Le traducteur universel'], inv: { e: '🫂', t: 'La santé pour tous', y: 2044, th: 'Santé', d: 'Chaque humain a accès à un soin de qualité.', kw: ['sante', 'monde', 'maladie', 'langue'] } },
+];
+
+// Briques du générateur procédural.
+const HEADS = {
+  Numérique: ['Le réseau', 'L’assistant', 'Le compagnon', 'L’atlas'], Santé: ['Le remède', 'La greffe', 'Le gardien', 'Le pansement'],
+  Espace: ['La sonde', 'L’ascenseur', 'Le phare', 'La station'], Climat: ['La forêt', 'Le pacte', 'Le récif', 'Le nuage'],
+  Société: ['L’école', 'Le passeport', 'La place', 'Le conseil'], Énergie: ['La centrale', 'La batterie', 'Le courant', 'La lanterne'],
+};
+const LINES = {
+  Numérique: ['relie chaque village au savoir du monde.', 'apprend de tous et n’oublie personne.', 'fonctionne sans électricité ni abonnement.'],
+  Santé: ['soigne avant même que la maladie ne commence.', 'a ajouté dix ans d’espérance de vie en bonne santé.', 'se répare tout seul, comme le vivant.'],
+  Espace: ['a rendu le ciel accessible à toutes les écoles.', 'veille sur la Terre depuis l’orbite.', 'a ramené des images qui ont fait pleurer le monde.'],
+  Climat: ['a fait redescendre la courbe du CO₂.', 'rend aux sols et aux mers ce qu’on leur avait pris.', 'a transformé chaque toit en jardin.'],
+  Société: ['a fait tomber une frontière invisible.', 'donne une voix à ceux qu’on n’écoutait pas.', 'a été inventée par des lycéens, une nuit de décembre.'],
+  Énergie: ['produit plus qu’elle ne consomme.', 'éclaire un continent entier pour presque rien.', 'tient dans une main et dure un siècle.'],
+};
+const EMOJI = { Numérique: ['📡', '🛰️', '💡', '🧭'], Santé: ['🩹', '🫀', '🧫', '🌿'], Espace: ['🌌', '🛸', '🌙', '☄️'], Climat: ['🌱', '🪸', '🌳', '🌧️'], Société: ['🤝', '🏫', '🗳️', '🕊️'], Énergie: ['🔋', '⚡', '🔆', '🌀'] };
+const SUFS = ['de poche', 'génétique', 'en orbite', 'pour la planète', 'des étoiles', 'solaire', 'à ARN', 'intelligent', 'anti-astéroïdes', 'pour tous', 'vivant', 'quantique', 'des abysses', 'sans frontières'];
+const PHRASES = ['Les souvenirs se recomposent…', 'On dépoussière l’année 2031…', 'Une salle du musée se rallume…', 'Le futur se souvient de vous…', 'Les plaques se réécrivent…', 'Quelque chose remonte à la surface…'];
+
+/* ====================== État ====================== */
+const S = {
+  items: BASE.map(b => ({ ...b, real: true })),     // pièces possédées (ingrédients)
+  cache: {},                                        // paire -> id de l'invention
+  sv: Object.fromEntries(SOUVENIRS.map(s => [s.id, { p: 8, found: false, order: null, prevShown: 0 }])),
+  honor: [],
+  sel: [],
+  busy: false,
+  sample: null,
+  llmFails: 0,
+  lastAction: Date.now(),
+  lastDecay: 0,
+};
+let seq = 0;
+
+/* ====================== Outils ====================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
+const hash = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const pickH = (arr, seed) => arr[seed % arr.length];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const byId = id => S.items.find(x => x.id === id);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const say = msg => { $('#status').textContent = msg; };
+
+// Mots d'un souvenir et ordre de révélation : petits mots d'abord, mots-clés en dernier.
+SOUVENIRS.forEach(s => {
+  s.words = s.txt.split(' ');
+  const st = S.sv[s.id];
+  st.order = s.words.map((w, i) => i).sort((a, b) => {
+    const la = norm(s.words[a]).length, lb = norm(s.words[b]).length;
+    return (la - lb) || ((hash(s.id + a) % 7) - (hash(s.id + b) % 7));
+  });
+});
+const shownCount = s => S.sv[s.id].found ? s.words.length : Math.round(clamp(S.sv[s.id].p, 0, 100) / 100 * s.words.length * .85);
+const mask = w => w.replace(/[\p{L}\p{N}]/gu, '▒');
+const heat = p => p < 20 ? ['Glacé', '#7aa2ff'] : p < 40 ? ['Froid', '#8fb4ff'] : p < 60 ? ['Tiède', '#ffd27a'] : p < 80 ? ['Chaud', '#ff9a55'] : ['Brûlant', '#ff5a2a'];
+
+/* ====================== Rendu ====================== */
+function renderInv(newId) {
+  $('#inv').innerHTML = S.items.map(x => `
+    <div class="card ${x.real ? 'real' : 'fut'} ${x.id === newId ? 'new' : ''}" data-id="${x.id}">
+      <button class="pick" draggable="true" data-id="${x.id}" aria-pressed="${S.sel.includes(x.id)}"
+        aria-label="${esc(x.t)}, ${x.y}${x.real ? ', réussite réelle' : ', invention du futur'}">
+        <span class="em" aria-hidden="true">${esc(x.e)}</span><span class="nm">${esc(x.t)}</span><span class="yr">${x.y} · ${esc(x.th)}</span>
+      </button>
+      <button class="star" data-star="${x.id}" aria-pressed="${S.honor.includes(x.id)}" aria-label="Salle d’honneur : ${esc(x.t)}">★</button>
+    </div>`).join('');
+  const inv = S.items.filter(x => !x.real).length;
+  $('#inv-count').textContent = `${S.items.length} pièces · ${inv} inventée${inv > 1 ? 's' : ''}`;
+}
+
+function renderSlots() {
+  ['#slotA', '#slotB'].forEach((sel, i) => {
+    const el = $(sel), x = byId(S.sel[i]);
+    el.classList.toggle('filled', !!x);
+    el.innerHTML = x ? `<span><span class="em" aria-hidden="true">${esc(x.e)}</span>${esc(x.t)}</span>` : (i ? '…puis une<br>seconde' : 'Glissez ou cliquez<br>une réussite');
+  });
+}
+
+function renderMuseum(pingId) {
+  $('#museum').innerHTML = SOUVENIRS.map(s => {
+    const st = S.sv[s.id], n = shownCount(s), shown = new Set(st.order.slice(0, n)), prev = new Set(st.order.slice(0, st.prevShown));
+    const [lab, col] = heat(st.p);
+    const words = s.words.map((w, i) => shown.has(i)
+      ? `<span class="w${prev.has(i) ? '' : ' just'}">${esc(w)}</span>` : `<span class="w m">${mask(w)}</span>`).join(' ');
+    st.prevShown = n;
+    return `<article class="plaque ${st.found ? 'found' : ''} ${s.id === pingId ? 'ping' : ''}" id="pl-${s.id}" style="--heat:${st.found ? 'var(--or)' : col}">
+      <div class="top"><span><b>${s.y}</b> · ${esc(s.th)}</span><span>${st.found ? '✦ retrouvé' : `souvenir n°${s.id.slice(1)}`}</span></div>
+      <div class="tt">${st.found ? `${s.e} ${esc(s.t)}` : '<span class="w m">▒▒▒ ▒▒▒▒▒▒▒▒▒▒</span>'}</div>
+      <p class="txt" aria-label="${st.found ? esc(s.txt) : `Souvenir brouillé, ${n} mots sur ${s.words.length} révélés`}">${words}</p>
+      ${st.found ? '' : `<div class="thermo"><span style="color:${col};min-width:58px">${lab}</span><span class="bar"><i style="width:${Math.round(st.p)}%"></i></span><span>${Math.round(st.p)}%</span></div>`}
+    </article>`;
+  }).join('');
+  const f = foundCount();
+  $('#found-count').textContent = `🧠 ${f} / 6 souvenirs`;
+  const b = $('#inaug');
+  b.disabled = f < 3;
+  b.textContent = f < 3 ? `Inaugurer le musée (${f} / 3 souvenirs)` : '🏛️ Inaugurer le musée';
+}
+
+function renderHonor() {
+  $('#peds').innerHTML = [0, 1, 2].map(i => {
+    const x = byId(S.honor[i]);
+    return `<div class="ped ${x ? 'full' : ''}">${x ? `<span><span class="em" aria-hidden="true">${esc(x.e)}</span>${esc(x.t)}</span>` : 'socle vide'}</div>`;
+  }).join('');
+}
+
+const foundCount = () => SOUVENIRS.filter(s => S.sv[s.id].found).length;
+const renderAll = newId => { renderInv(newId); renderSlots(); renderMuseum(); renderHonor(); };
+
+/* ====================== Sélection & glisser-déposer ====================== */
+function pick(id) {
+  if (S.busy) return;
+  S.lastAction = Date.now();
+  const i = S.sel.indexOf(id);
+  if (i >= 0) { S.sel.splice(i, 1); renderInv(); renderSlots(); return; }
+  S.sel.push(id);
+  if (S.sel.length === 2) { const [a, b] = S.sel; renderInv(); renderSlots(); combine(a, b); return; }
+  renderInv(); renderSlots();
+  say(`${byId(id).t} sur l’établi. Choisissez une seconde pièce.`);
+}
+
+document.addEventListener('click', e => {
+  const star = e.target.closest('[data-star]');
+  if (star) return toggleHonor(star.dataset.star);
+  const p = e.target.closest('.pick');
+  if (p) pick(p.dataset.id);
+});
+
+let dragId = null;
+document.addEventListener('dragstart', e => {
+  const p = e.target.closest && e.target.closest('.pick');
+  if (!p) return;
+  dragId = p.dataset.id;
+  e.dataTransfer.setData('text/plain', dragId);
+  e.dataTransfer.effectAllowed = 'move';
+});
+document.addEventListener('dragover', e => {
+  const t = e.target.closest && (e.target.closest('.pick') || e.target.closest('.slot'));
+  if (!t || !dragId) return;
+  e.preventDefault();
+  document.querySelectorAll('.drop-over,.over').forEach(x => x.classList.remove('drop-over', 'over'));
+  t.classList.add(t.classList.contains('slot') ? 'over' : 'drop-over');
+});
+document.addEventListener('drop', e => {
+  const t = e.target.closest && (e.target.closest('.pick') || e.target.closest('.slot'));
+  document.querySelectorAll('.drop-over,.over').forEach(x => x.classList.remove('drop-over', 'over'));
+  if (!t || !dragId || S.busy) return;
+  e.preventDefault();
+  const id = dragId; dragId = null;
+  if (t.classList.contains('slot')) { if (!S.sel.includes(id)) pick(id); return; }
+  if (t.dataset.id === id) return;
+  S.sel = [id, t.dataset.id]; renderInv(); renderSlots(); combine(id, t.dataset.id);
+});
+document.addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.drop-over,.over').forEach(x => x.classList.remove('drop-over', 'over')); });
+
+function toggleHonor(id) {
+  S.lastAction = Date.now();
+  const i = S.honor.indexOf(id);
+  if (i >= 0) S.honor.splice(i, 1);
+  else if (S.honor.length >= 3) { say('La salle d’honneur est pleine : retirez d’abord une pièce (★).'); return; }
+  else S.honor.push(id);
+  renderInv(); renderHonor();
+  say(i >= 0 ? `${byId(id).t} quitte la salle d’honneur.` : `${byId(id).t} entre dans la salle d’honneur.`);
+}
+
+/* ====================== Combinaison ====================== */
+async function combine(a, b) {
+  const A = byId(a), B = byId(b), key = [a, b].sort().join('+');
+  S.lastAction = Date.now();
+  if (S.cache[key]) {
+    const x = byId(S.cache[key]);
+    showResult(x, null, true);
+    S.sel = []; renderInv(); renderSlots();
+    return;
+  }
+  S.busy = true;
+  const stop = startRecompose(A, B);
+  let r = null;
+  const t0 = Date.now();
+  if (S.sample && S.llmFails < 2) {
+    try { r = sanitize(await S.sample.json(combinePrompt(A, B), { modelTier: 'quick' }), A, B); S.llmFails = 0; }
+    catch (err) { S.llmFails++; if (S.llmFails >= 2) setMode(false, true); }
+  }
+  if (!r) r = offline(A, B);
+  await wait(Math.max(0, (reduced ? 400 : 1400) - (Date.now() - t0)));
+  stop();
+  S.busy = false;
+
+  const inv = { id: 'i' + (++seq), real: false, ...r.inv };
+  S.items.push(inv);
+  S.cache[key] = inv.id;
+  S.sel = [];
+  S.lastAction = Date.now();
+
+  let newlyFound = null;
+  if (r.sv && !S.sv[r.sv].found) {
+    const st = S.sv[r.sv], s = SOUVENIRS.find(x => x.id === r.sv);
+    // Les mots désignés par le modèle passent en tête de la file de révélation.
+    const wanted = new Set((r.mots || []).map(norm).filter(Boolean));
+    if (wanted.size) {
+      const hit = st.order.filter(i => wanted.has(norm(s.words[i])));
+      const shown = st.order.slice(0, st.prevShown);
+      st.order = [...shown, ...hit.filter(i => !shown.includes(i)), ...st.order.filter(i => !shown.includes(i) && !hit.includes(i))];
+    }
+    st.p = clamp(st.p + r.prox * .55, 0, 100);
+    if (r.prox >= 85 || st.p >= 100) { st.found = true; st.p = 100; newlyFound = s; }
+  }
+  renderInv(inv.id); renderSlots(); renderMuseum(r.sv); renderHonor();
+  showResult(inv, r);
+  if (newlyFound) setTimeout(() => foundMoment(newlyFound), reduced ? 100 : 700);
+  if (S.items.filter(x => !x.real).length === 1) $('#hint').innerHTML = 'Chaque invention devient une pièce : <b>combinez aussi vos inventions</b> entre elles pour remonter plus loin dans 2046.';
+}
+
+function showResult(x, r, again) {
+  let temp = '';
+  if (again) temp = `<div class="temp again">Déjà inventée : la même association redonne toujours la même pièce.</div>`;
+  else if (r && r.sv) {
+    const s = SOUVENIRS.find(v => v.id === r.sv), [lab, col] = heat(r.prox);
+    temp = `<div class="temp" style="color:${col}">${r.prox >= 60 ? '🔥' : '❄️'} ${lab} (${r.prox}%) · ravive le souvenir de ${s.y} (${esc(s.th)})</div>`;
+  } else if (r) temp = `<div class="temp again">❄️ Aucun souvenir ne réagit… mais la pièce rejoint votre collection.</div>`;
+  $('#result').innerHTML = `<div class="reveal"><span class="em" aria-hidden="true">${esc(x.e)}</span>
+    <span class="meta">${x.y} · ${esc(x.th)}</span><h3>${esc(x.t)}</h3><p>${esc(x.d)}</p>${temp}</div>`;
+  say(`Nouvelle pièce : ${x.t} (${x.y}).`);
+}
+
+function startRecompose(A, B) {
+  $('#stage').classList.add('busy');
+  const src = (A.t + ' ' + B.t).toUpperCase(), pool = '▒░▓█◇◆✦·';
+  let k = 0, ph = hash(src) % PHRASES.length;
+  $('#phrase').textContent = PHRASES[ph];
+  const tick = () => {
+    k++;
+    const settle = Math.min(src.length, k * 2);
+    $('#glyphs').textContent = [...src].map((c, i) => c === ' ' ? ' ' : (i < settle && (hash(src + i + k) % 3) ? pool[hash(c + k + i) % pool.length] : (i < settle ? c : pool[(i + k) % pool.length]))).join('');
+    if (k % 8 === 0) $('#phrase').textContent = PHRASES[++ph % PHRASES.length];
+  };
+  tick();
+  const id = setInterval(tick, reduced ? 600 : 90);
+  return () => { clearInterval(id); $('#stage').classList.remove('busy'); };
+}
+
+/* ====================== LLM ====================== */
+function combinePrompt(A, B) {
+  const open = SOUVENIRS.filter(s => !S.sv[s.id].found);
+  const desc = x => `- ${x.t} (${x.y}, ${x.th}) : ${x.d}`;
+  return `Tu es la mémoire du « Musée des réussites de l'Humanité » en 2046, un jeu web optimiste pour la Nuit de l'Info 2026.
+Le joueur associe deux réussites pour inventer UNE invention du futur (entre 2027 et 2046), plausible, positive, concrète et surprenante, qui découle clairement des deux ingrédients.
+
+Ingrédients :
+${desc(A)}
+${desc(B)}
+
+Souvenirs brouillés du musée que le joueur essaie de retrouver (texte complet, secret) :
+${open.map(s => `- id "${s.id}" · ${s.y} · ${s.th} : ${s.txt}`).join('\n') || '(tous retrouvés)'}
+
+Règles :
+- Invente l'invention qui découle le plus naturellement des deux ingrédients ; si elle correspond vraiment à un souvenir, tu peux la nommer comme lui.
+- Évalue sa proximité (0-100) avec le souvenir le plus proche : 85+ seulement si c'est essentiellement la même invention ; 40-70 si même domaine et même idée partielle ; <25 si lointain.
+- "mots" : 1 à 3 mots EXACTS tirés du texte de ce souvenir, ceux que ton invention évoque le plus (pas de petits mots).
+- Nom court (max 6 mots, en français, avec article), un seul emoji, description d'UNE phrase (max 20 mots), ton émerveillé mais crédible.
+- theme parmi : ${THEMES.join(', ')}.
+
+Réponds UNIQUEMENT avec ce JSON :
+{"invention":{"nom":"...","emoji":"...","annee":2035,"theme":"...","description":"..."},"souvenir_id":"s3 ou null","proximite":0,"mots":["..."]}`;
+}
+
+function sanitize(j, A, B) {
+  const v = j && j.invention;
+  if (!v || typeof v.nom !== 'string' || !v.nom.trim()) throw new Error('JSON invalide');
+  const yMin = Math.max(2027, Math.max(A.y, B.y) + 1);
+  const open = SOUVENIRS.filter(s => !S.sv[s.id].found).map(s => s.id);
+  const sv = open.includes(j.souvenir_id) ? j.souvenir_id : null;
+  const kw = [...new Set([...A.kw, ...B.kw])].slice(0, 7);
+  return {
+    inv: {
+      e: (typeof v.emoji === 'string' && [...v.emoji][0]) || '✨',
+      t: v.nom.trim().slice(0, 60),
+      y: clamp(parseInt(v.annee, 10) || yMin, yMin > 2046 ? 2046 : yMin, 2046),
+      th: THEMES.includes(v.theme) ? v.theme : A.th,
+      d: String(v.description || '').trim().slice(0, 170) || pickH(LINES[A.th], hash(v.nom)),
+      kw, pre: pickH(HEADS[THEMES.includes(v.theme) ? v.theme : A.th], hash(v.nom)), suf: pickH(SUFS, hash(v.nom + 'x')),
+    },
+    sv, prox: sv ? clamp(Math.round(+j.proximite || 0), 0, 100) : 0,
+    mots: Array.isArray(j.mots) ? j.mots.filter(m => typeof m === 'string').slice(0, 4) : [],
+  };
+}
+
+function unePrompt(items) {
+  const found = SOUVENIRS.filter(s => S.sv[s.id].found);
+  return `Nous sommes le 4 décembre 2046. Tu es rédacteur en chef de « L'Écho du Futur », quotidien français. Le Musée des réussites de l'Humanité (2006-2046) est inauguré aujourd'hui.
+Le joueur a placé ces 3 pièces dans la salle d'honneur :
+${items.map(x => `- ${x.t} (${x.y}, ${x.th}) : ${x.d}`).join('\n')}
+Souvenirs retrouvés : ${found.map(s => `${s.t} (${s.y})`).join(', ')}. Inventions créées par le joueur : ${S.items.filter(x => !x.real).length}.
+
+Écris la Une du jour, en français, style grand quotidien, optimiste, concret, émouvant, avec un détail inattendu et humain. Pas de dialogue.
+Réponds UNIQUEMENT en JSON :
+{"titre":"gros titre (max 10 mots)","chapo":"chapô de 2 phrases","breves":[{"titre":"...","texte":"2 phrases"},{"titre":"...","texte":"..."},{"titre":"...","texte":"..."}]}
+Une brève par pièce de la salle d'honneur, dans le même ordre.`;
+}
+
+function setMode(on, failed) {
+  const m = $('#mode');
+  m.className = 'pill ' + (on ? 'on' : 'off');
+  m.textContent = on ? '● Claude connecté' : (failed ? '○ Hors ligne (Claude indisponible)' : '○ Mode hors ligne');
+}
+
+/* ====================== Repli hors ligne ====================== */
+function offline(A, B) {
+  const names = [A.id, B.id, A.t, B.t];
+  const rec = RECIPES.find(r => r.need.every(n => names.includes(n)) && r.need[0] !== r.need[1]);
+  if (rec && !S.items.some(x => x.t === rec.inv.t)) {
+    return { inv: { ...rec.inv, pre: pickH(HEADS[rec.inv.th], hash(rec.inv.t)), suf: pickH(SUFS, hash(rec.inv.t)) }, sv: rec.sv && !S.sv[rec.sv].found ? rec.sv : bestMatch(rec.inv.kw, rec.inv.th).sv, prox: rec.sv && !S.sv[rec.sv].found ? 100 : bestMatch(rec.inv.kw, rec.inv.th).prox, mots: [] };
+  }
+  // Générateur procédural : la tête vient d'un ingrédient, le complément de l'autre.
+  const seed = hash([A.id, B.id].sort().join('+'));
+  const kw = [...new Set([...A.kw, ...B.kw])].slice(0, 7);
+  const m = bestMatch(kw, null);
+  const th = m.sv && m.prox >= 30 ? SOUVENIRS.find(s => s.id === m.sv).th : (seed & 1 ? A.th : B.th);
+  const [P, Q] = seed & 2 ? [A, B] : [B, A];
+  let t = `${P.pre} ${Q.suf}`;
+  if (P.suf === Q.suf || t.length > 44) t = `${pickH(HEADS[th], seed)} ${Q.suf}`;
+  if (S.items.some(x => x.t === t)) t = `${pickH(HEADS[th], seed >> 3)} ${pickH(SUFS, seed >> 5)}`;
+  const y = clamp(Math.max(A.y, B.y, 2026) + 2 + (seed % 5), 2027, 2046);
+  return {
+    inv: { e: pickH(EMOJI[th], seed >> 2), t, y, th, kw, pre: pickH(HEADS[th], seed >> 4), suf: pickH(SUFS, seed >> 6),
+      d: `${t.charAt(0).toUpperCase() + t.slice(1)} ${pickH(LINES[th], seed >> 1)}` },
+    sv: m.sv, prox: m.prox, mots: [],
+  };
+}
+
+function bestMatch(kw, th) {
+  let best = { sv: null, prox: 0 };
+  SOUVENIRS.filter(s => !S.sv[s.id].found).forEach(s => {
+    const o = s.kw.filter(k => kw.includes(k)).length;
+    if (!o) return;
+    const prox = clamp(Math.round(o / s.kw.length * 78 + (th === s.th ? 10 : 0)), 0, 84);
+    if (prox > best.prox) best = { sv: s.id, prox };
+  });
+  return best;
+}
+
+/* ====================== Souvenir retrouvé ====================== */
+function foundMoment(s) {
+  if (!S.items.some(x => x.t === s.t)) {
+    S.items.push({ id: 'i' + (++seq), real: false, e: s.e, t: s.t, y: s.y, th: s.th, d: s.txt, kw: s.kw, pre: pickH(HEADS[s.th], 1), suf: pickH(SUFS, hash(s.t)) });
+    renderInv();
+  }
+  const f = foundCount();
+  const o = $('#moment');
+  o.innerHTML = `<div class="moment">
+    <div class="kicker">Souvenir retrouvé · ${f} / 6</div>
+    <div class="em" aria-hidden="true">${s.e}</div>
+    <div class="yr">${s.y}</div>
+    <h2 id="moment-t">${esc(s.t)}</h2>
+    <p>« ${esc(s.txt)} »</p>
+    <button class="btn" id="moment-ok">${f >= 3 && f < 6 ? 'Exposer · le musée peut ouvrir !' : f === 6 ? 'Toute la mémoire est revenue' : 'Exposer au musée'}</button>
+  </div>`;
+  o.classList.add('open');
+  $('#moment-ok').focus();
+}
+function closeMoment() { $('#moment').classList.remove('open'); S.lastAction = Date.now(); }
+document.addEventListener('click', e => { if (e.target.id === 'moment-ok' || e.target.id === 'moment') closeMoment(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('#moment').classList.contains('open')) closeMoment();
+  else if ($('#finale').classList.contains('open')) $('#finale').classList.remove('open');
+  else if (S.sel.length) { S.sel = []; renderInv(); renderSlots(); }
+});
+
+/* ====================== Finale : la Une ====================== */
+$('#inaug').addEventListener('click', async () => {
+  if (foundCount() < 3 || S.busy) return;
+  const honor = S.honor.map(byId);
+  const fill = S.items.filter(x => !x.real && !S.honor.includes(x.id)).reverse();
+  while (honor.length < 3 && fill.length) honor.push(fill.shift());
+  const btn = $('#inaug');
+  btn.disabled = true; btn.textContent = 'Les rotatives tournent…';
+  let une = null;
+  if (S.sample && S.llmFails < 2) {
+    try {
+      const j = await S.sample.json(unePrompt(honor), { modelTier: 'default' });
+      if (j && j.titre && Array.isArray(j.breves) && j.breves.length >= 3) une = j;
+    } catch (err) { S.llmFails++; }
+  }
+  if (!une) { await wait(reduced ? 200 : 900); une = offlineUne(honor); }
+  btn.disabled = false; renderMuseum();
+  showUne(une, honor);
+});
+
+function offlineUne(h) {
+  const f = foundCount(), n = S.items.filter(x => !x.real).length, [a, b, c] = h;
+  const titres = [`${a.t} : l’Humanité a tenu parole`, `Il y a 20 ans, personne n’y croyait. ${a.t} ouvre le musée`, `${a.t}, ${b.t.charAt(0).toLowerCase() + b.t.slice(1)} et ${c.t.charAt(0).toLowerCase() + c.t.slice(1)} : le siècle qui a réussi`];
+  const impact = ['Les écoles du monde entier ont suivi l’inauguration en direct.', 'Dans la file d’attente, une grand-mère racontait qu’elle avait connu « l’avant ».', 'Les guides du musée parlent de la pièce la plus photographiée de l’année.', 'Ses inventeurs, aujourd’hui à la retraite, étaient au premier rang.'];
+  const seed = hash(h.map(x => x.t).join());
+  return {
+    titre: pickH(titres, seed),
+    chapo: `Le Musée des réussites de l’Humanité a ouvert ses portes ce matin. ${f} souvenirs de 2046 retrouvés, ${n} inventions reconstituées : la salle d’honneur fait déjà pleurer les visiteurs.`,
+    breves: h.map((x, i) => ({ titre: `${x.t} (${x.y})`, texte: `${x.d} ${pickH(impact, seed + i)}` })),
+  };
+}
+
+function showUne(u, h) {
+  const date = new Date(2046, 11, 4).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const f = foundCount(), n = S.items.filter(x => !x.real).length;
+  const share = `🏛️ Mémoire 2046 — j’ai inauguré le musée des réussites de l’Humanité
+🧠 ${'🟨'.repeat(f)}${'⬛'.repeat(6 - f)} ${f}/6 souvenirs · ${n} inventions
+Salle d’honneur : ${h.map(x => x.e).join(' ')}
+« ${u.titre} »`;
+  const o = $('#finale');
+  o.innerHTML = `<article class="une">
+    <div class="mast"><div class="name">L’Écho du Futur</div>
+      <div class="date"><span>${esc(date)}</span><span>Édition spéciale · Inauguration</span><span>N° 7 305</span></div></div>
+    <h3>${esc(u.titre)}</h3>
+    <p class="chapo">${esc(u.chapo)}</p>
+    <div class="breves">${u.breves.slice(0, 3).map((b, i) => `<div><span class="em" aria-hidden="true">${esc((h[i] || {}).e || '✦')}</span><b>${esc(b.titre)}</b>${esc(b.texte)}</div>`).join('')}</div>
+    <div class="share">
+      <pre id="share-txt">${esc(share)}</pre>
+      <div class="actions"><button class="btn" id="copy">Copier le partage</button><button class="btn ghost" id="back">Retour à l’atelier</button></div>
+      <div class="stamp" id="copied" role="status"></div>
+    </div>
+  </article>`;
+  o.classList.add('open');
+  $('#copy').focus();
+  $('#copy').onclick = async () => {
+    let ok = false;
+    try { await navigator.clipboard.writeText(share); ok = true; } catch (e) {
+      try { const r = document.createRange(); r.selectNodeContents($('#share-txt')); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+    }
+    $('#copied').textContent = ok ? 'Copié ! Collez-le où vous voulez.' : 'Sélectionnez le texte ci-dessus pour le copier.';
+  };
+  $('#back').onclick = () => o.classList.remove('open');
+}
+
+/* ====================== Pression : les souvenirs s'effacent ====================== */
+const IDLE = 25000, STEP = 5000;
+setInterval(() => {
+  if (document.hidden || S.busy || $('#moment').classList.contains('open') || $('#finale').classList.contains('open')) { S.lastAction += 1000; return; }
+  const idle = Date.now() - S.lastAction, active = idle > IDLE && foundCount() < 6;
+  $('#erase').classList.toggle('active', active);
+  $('#erase-label').textContent = active ? '⌛ Vos souvenirs s’effacent…' : '⏳ Mémoire stable';
+  $('#erase-bar').style.width = `${clamp(idle / IDLE * 100, 0, 100)}%`;
+  document.querySelectorAll('.plaque:not(.found)').forEach(p => p.classList.toggle('fading', active));
+  if (active && Date.now() - S.lastDecay > STEP) {
+    S.lastDecay = Date.now();
+    let changed = false;
+    SOUVENIRS.forEach(s => { const st = S.sv[s.id]; if (!st.found && st.p > 8) { st.p = Math.max(8, st.p - 4); changed = true; } });
+    if (changed) { renderMuseum(); document.querySelectorAll('.plaque:not(.found)').forEach(p => p.classList.add('fading')); }
+  }
+}, 1000);
+
+/* ====================== Démarrage ====================== */
+renderAll();
+(async () => {
+  try { S.sample = await window.claude?.use?.('sample'); } catch (e) { S.sample = null; }
+  setMode(!!(S.sample && typeof S.sample.json === 'function'));
+  if (!(S.sample && typeof S.sample.json === 'function')) S.sample = null;
+})();
+})();
+</script>
+</body>
+</html>

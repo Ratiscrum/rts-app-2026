@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Musée 2006–2046 · prototype</title>
+<!--
+  PROTOTYPE JETABLE · Nuit de l’Info 2026
+  Question : quelle mécanique de jeu donne envie de jouer avec le « musée des réussites 2006 → 2046 » ?
+  4 variantes sur une seule page : ?variant=A|B|C|D, flèches ← → ou barre du bas pour changer.
+  B accepte aussi &t=SAB-C… (un caractère par œuvre) pour ouvrir une tier list partagée.
+  Le « collaboratif » est simulé (faux joueurs, faux votes) : aucune donnée ne sort de la page.
+-->
+<style>
+:root{--bg:#0d1636;--panel:#17234f;--ink:#f3f4fb;--muted:#aab3d8;--accent:#ffd75e;--future:#7ee0ff;--line:#2e3c78;--bad:#ff8a8a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif;padding-bottom:96px}
+button{font:inherit;cursor:pointer;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:32px 16px}
+h1{margin:0 0 4px;font-size:clamp(1.6rem,4vw,2.4rem)}
+.sub{color:var(--muted);margin:0 0 24px}
+.chip{border:1px solid var(--line);background:transparent;border-radius:99px;padding:4px 12px}
+.chip[aria-pressed=true]{background:var(--accent);color:#111;border-color:var(--accent)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:20px}
+.meter{flex:1;min-width:160px;height:12px;background:var(--line);border-radius:99px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.hud{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin-bottom:24px;background:var(--panel);padding:12px 16px;border-radius:10px}
+.btn{border:0;border-radius:8px;padding:8px 14px;background:var(--accent);color:#111;font-weight:700}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.status{min-height:1.5em;margin:0 0 12px;font-weight:600}
+
+/* Carte d’œuvre (B, C, D) */
+.tok{width:108px;border:2px solid var(--accent);background:var(--bg);border-radius:8px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.72rem;line-height:1.2;text-align:center}
+.tok .em{font-size:1.8rem}
+.tok small{color:var(--muted)}
+.tok.fut{border-style:dashed;border-color:var(--future)}
+.tok[aria-pressed=true]{outline:3px solid #fff;transform:translateY(-3px)}
+.tok.new{animation:glow 1.2s 2}
+.tok.no{animation:shake .4s}
+@keyframes glow{50%{box-shadow:0 0 0 6px var(--future)}}
+@keyframes shake{25%{translate:-6px 0}75%{translate:6px 0}}
+
+/* Barre de changement de variante */
+#switcher{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:#fff;color:#111;border-radius:99px;padding:6px;box-shadow:0 8px 30px rgba(0,0,0,.5);z-index:99;font-size:14px}
+#switcher button{border:0;background:#111;color:#fff;border-radius:99px;width:34px;height:34px}
+#switcher span{min-width:min(240px,50vw);text-align:center;font-weight:700}
+
+/* A · Le musée qui s’efface */
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:24px}
+.frame{background:#f5ecd7;color:#2a2112;border:10px solid #a8812f;box-shadow:inset 0 0 0 2px #6b5016,0 10px 24px rgba(0,0,0,.4);padding:16px;display:flex;flex-direction:column}
+.frame .content{transition:filter .4s,opacity .4s}
+.frame .art{font-size:3.2rem;text-align:center}
+.frame h2{margin:6px 0 4px;font-size:1rem}
+.frame p{margin:0;font-size:.85rem}
+.frame .ctl{margin-top:auto;padding-top:12px}
+.frame .ctl button{width:100%;padding:8px;border:0;border-radius:6px;background:#2a2112;color:#f5ecd7;font-weight:600}
+.frame .quiz{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.frame .quiz button{background:#a8812f;color:#fff}
+.frame .gauge{font-size:.75rem;margin-top:6px;opacity:.8}
+.frame.flash{animation:flash .6s}
+@keyframes flash{50%{box-shadow:0 0 0 6px var(--accent),0 10px 24px rgba(0,0,0,.4)}}
+
+/* B · Tier list du musée */
+.tiers{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.tier{display:grid;grid-template-columns:150px 1fr;min-height:96px;background:var(--panel);border-radius:10px;overflow:hidden}
+.tlabel{border:0;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px;text-align:center}
+.tlabel b{font-size:1.8rem;line-height:1}.tlabel small{font-size:.75rem;font-weight:600}
+.drop{display:flex;flex-wrap:wrap;gap:8px;padding:8px;align-content:flex-start;min-height:80px}
+.drop.over{background:rgba(255,215,94,.15)}
+.pool{background:var(--panel);border-radius:10px;padding:8px 12px;margin-bottom:16px}
+.pool h2{font-size:1rem;margin:4px}
+.dist{display:flex;width:100%;height:6px;border-radius:3px;overflow:hidden;margin-top:4px}
+.dist i{display:block;height:100%}
+pre.share{background:var(--panel);padding:12px;border-radius:8px;white-space:pre-wrap;font-size:.9rem;margin:0}
+.insights{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.insights div{background:var(--panel);border-radius:10px;padding:12px}
+
+/* C · Invente 2046 */
+.lab{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.lab h2{font-size:1.1rem;margin:0 0 8px}
+.bench{display:flex;flex-wrap:wrap;gap:10px}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.slot{background:var(--panel);border:1px dashed var(--line);border-radius:10px;padding:8px;font-size:.78rem;line-height:1.3}
+.slot .q{font-size:1.6rem;opacity:.4}
+.slot.done{border:2px solid var(--future)}
+.slot.done .q{opacity:1}
+.slot .who{display:block;margin-top:4px;color:var(--muted)}
+.slot .first{color:var(--accent);font-weight:700}
+.feed{margin-top:24px;background:var(--panel);border-radius:10px;padding:10px 14px;font-size:.85rem}
+.feed p{margin:2px 0;color:var(--muted)}
+.pop{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,10,30,.6);z-index:50}
+.pop[hidden]{display:none}
+.pop>div{background:var(--panel);border:2px solid var(--future);border-radius:16px;padding:24px 32px;text-align:center;max-width:360px;margin:16px;animation:popin .45s cubic-bezier(.2,1.4,.4,1)}
+.pop .big{font-size:4rem;line-height:1}
+@keyframes popin{from{scale:.6;opacity:0}}
+
+/* D · Le curateur */
+.museum{display:grid;grid-template-columns:1fr 260px;gap:16px;align-items:start}
+.floor{position:relative;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:10px 10px 48px;background:#0a1128;border:2px solid var(--line);border-radius:12px;overflow:hidden}
+.room{min-height:170px;background:var(--panel);border:2px solid var(--line);border-radius:8px;padding:8px;cursor:pointer}
+.room.target{border-color:var(--accent);border-style:dashed}
+.rname{border:0;background:transparent;font-weight:700;font-size:.8rem;padding:2px 4px;text-align:left}
+.rex{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.mini{font-size:1.6rem;border:2px solid var(--accent);background:var(--bg);border-radius:8px;width:50px;height:50px}
+.mini.fut{border-style:dashed;border-color:var(--future)}
+.door{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);font-size:.75rem;color:var(--muted);border:1px dashed var(--line);padding:2px 12px;border-radius:6px}
+.vis{position:absolute;left:0;top:0;font-size:1.5rem;transition:transform 1.2s ease-in-out;pointer-events:none;z-index:2}
+.vis .want{position:absolute;top:-12px;right:-14px;font-size:.75rem;background:#fff;border-radius:99px;padding:0 3px}
+.float{position:absolute;left:0;top:0;font-size:.85rem;font-weight:700;white-space:nowrap;pointer-events:none;z-index:3;animation:rise 1.2s forwards}
+@keyframes rise{to{translate:0 -40px;opacity:0}}
+@keyframes fadeout{to{opacity:0}}
+.stock{background:var(--panel);border-radius:12px;padding:12px}
+.stock h2{font-size:1rem;margin:0 0 4px}
+#stock{display:flex;flex-wrap:wrap;gap:8px}
+
+@media (max-width:800px){.lab,.museum{grid-template-columns:1fr}.floor{grid-template-columns:repeat(2,1fr)}.tier{grid-template-columns:90px 1fr}}
+@media (prefers-reduced-motion:reduce){.tok.new,.tok.no,.pop>div{animation:none}.vis{transition-duration:.01s}.float{animation-name:fadeout}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<nav id="switcher" aria-label="Variantes du prototype">
+  <button id="prev" aria-label="Variante précédente">←</button>
+  <span id="vlabel" aria-live="polite"></span>
+  <button id="next" aria-label="Variante suivante">→</button>
+</nav>
+<script>
+// Données partagées : avant 2027 = faits réels, à partir de 2027 = souvenirs du futur (fiction).
+const EXPOS = [
+  {y:2007,e:"📱",t:"Le smartphone tactile",th:"Numérique",real:true,
+   txt:"Un ordinateur dans la poche, piloté du bout des doigts : l’accès au savoir change pour des milliards de personnes."},
+  {y:2012,e:"🧬",t:"Les ciseaux génétiques CRISPR",th:"Santé",real:true,
+   txt:"Emmanuelle Charpentier et Jennifer Doudna décrivent un outil qui coupe l’ADN avec précision. Prix Nobel de chimie 2020."},
+  {y:2014,e:"☄️",t:"Philae se pose sur une comète",th:"Espace",real:true,
+   txt:"Le petit robot européen de la mission Rosetta atterrit sur la comète 67P, à plus de 500 millions de kilomètres de la Terre."},
+  {y:2015,e:"🌍",t:"L’Accord de Paris",th:"Climat",real:true,
+   txt:"Presque tous les pays du monde s’engagent ensemble à limiter le réchauffement climatique bien en dessous de 2 °C."},
+  {y:2019,e:"🔭",t:"La première image d’un trou noir",th:"Espace",real:true,
+   txt:"Huit radiotélescopes reliés forment un télescope grand comme la Terre et photographient le trou noir de la galaxie M87."},
+  {y:2020,e:"💉",t:"Les vaccins à ARN messager",th:"Santé",real:true,
+   txt:"Mis au point en moins d’un an contre le Covid-19, grâce aux travaux de Katalin Karikó et Drew Weissman, Prix Nobel 2023."},
+  {y:2022,e:"🎯",t:"DART dévie un astéroïde",th:"Espace",real:true,
+   txt:"La NASA percute volontairement l’astéroïde Dimorphos et modifie son orbite : la première expérience de défense planétaire."},
+  {y:2029,e:"🤟",t:"Le traducteur universel",th:"Société",real:false,
+   txt:"Des lunettes traduisent en direct 300 langues, langues des signes comprises. Plus personne n’est exclu d’une conversation."},
+  {y:2032,e:"🧪",t:"Le plastique digéré",th:"Climat",real:false,
+   txt:"Des enzymes recyclent tous les plastiques à l’infini. Les océans commencent enfin à se vider de leurs déchets."},
+  {y:2036,e:"💧",t:"L’eau douce pour tous",th:"Climat",real:false,
+   txt:"Des dessalinisateurs solaires de la taille d’un frigo donnent de l’eau potable à chaque village côtier."},
+  {y:2041,e:"⚛️",t:"La fusion branchée au réseau",th:"Énergie",real:false,
+   txt:"La première centrale à fusion nucléaire injecte de l’électricité sur le réseau européen, sans émettre de CO₂."},
+  {y:2046,e:"🌙",t:"La 40e Nuit de l’Info",th:"Société",real:false,
+   txt:"Des Nuitudiants du monde entier codent toute la nuit pour la 40e édition. Certaines traditions ne changent pas : il y a toujours des pizzas."},
+];
+
+const $ = (s, r = document) => r.querySelector(s);
+const rnd = n => Math.floor(Math.random() * n);
+
+function yearChoices(x) {
+  const [lo, hi] = x.real ? [2006, 2026] : [2027, 2046];
+  const s = new Set([x.y]);
+  while (s.size < 3) { const d = x.y + [-6,-4,-3,-2,2,3,4,5][rnd(8)]; if (d >= lo && d <= hi) s.add(d); }
+  return [...s].sort((a, b) => a - b);
+}
+
+// Remplace une part des caractères par « · » selon la mémoire restante (stable d’un rendu à l’autre).
+function fade(str, mem) {
+  return [...str].map((c, i) => c === ' ' || ((i * 37 + str.length * 11) % 100) < mem ? c : '·').join('');
+}
+
+function countdown() {
+  const n = new Date(), t = new Date(n);
+  t.setHours(8, 1, 0, 0); if (t <= n) t.setDate(t.getDate() + 1);
+  const s = Math.floor((t - n) / 1000);
+  return `${Math.floor(s / 3600)} h ${String(Math.floor(s % 3600 / 60)).padStart(2, '0')} min ${String(s % 60).padStart(2, '0')} s`;
+}
+
+/* ---------- A · Le musée qui s’efface ---------- */
+function renderA(app) {
+  const st = EXPOS.map(() => ({ mem: 100, rate: 1 + Math.random() * 2.5 }));
+  app.innerHTML = `<div class="wrap">
+    <h1>Le musée qui s’efface</h1>
+    <p class="sub">Vos souvenirs du futur s’estompent. Restaurez les œuvres avant qu’elles disparaissent… et retenez bien les dates.</p>
+    <div class="hud"><strong>Mémoire collective : <span id="pct">100 %</span></strong>
+      <div class="meter" aria-hidden="true"><i id="bar" style="width:100%"></i></div>
+      <span>Fin de la nuit dans <strong id="cd"></strong></span></div>
+    <div class="wall">${EXPOS.map((x, i) => `
+      <article class="frame" id="f${i}">
+        <div class="content"><div class="art" aria-hidden="true">${x.e}</div><h2></h2><p></p></div>
+        <div class="ctl"></div><div class="gauge"></div>
+      </article>`).join('')}</div></div>`;
+
+  const restoreBtn = i => {
+    const c = $(`#f${i} .ctl`, app);
+    c.innerHTML = `<button>Restaurer ce souvenir</button>`;
+    $('button', c).onclick = () => quiz(i);
+  };
+  function quiz(i) {
+    const c = $(`#f${i} .ctl`, app);
+    c.innerHTML = `<p style="margin:0 0 6px;font-size:.85rem">De quelle année date ce souvenir ?</p>
+      <div class="quiz">${yearChoices(EXPOS[i]).map(y => `<button data-y="${y}">${y}</button>`).join('')}</div>`;
+    c.querySelectorAll('button').forEach(b => b.onclick = () => {
+      const ok = +b.dataset.y === EXPOS[i].y;
+      st[i].mem = ok ? 100 : Math.max(0, st[i].mem - 20);
+      if (ok) { const f = $(`#f${i}`, app); f.classList.remove('flash'); void f.offsetWidth; f.classList.add('flash'); }
+      restoreBtn(i); $(`#f${i} .ctl button`, app).focus(); paint();
+    });
+    $('button', c).focus();
+  }
+  function paint() {
+    st.forEach((s, i) => {
+      const x = EXPOS[i], f = $(`#f${i}`, app), m = s.mem, content = $('.content', f);
+      content.style.filter = `blur(${(100 - m) / 25}px) grayscale(${100 - m}%)`;
+      content.style.opacity = .25 + m / 133;
+      $('h2', f).textContent = fade(`${x.y} · ${x.t}`, m);
+      $('p', f).textContent = fade(x.txt, m);
+      $('.gauge', f).textContent = `Souvenir : ${Math.round(m)} %`;
+    });
+    const avg = Math.round(st.reduce((a, s) => a + s.mem, 0) / st.length);
+    $('#pct', app).textContent = avg + ' %';
+    $('#bar', app).style.width = avg + '%';
+    $('#cd', app).textContent = countdown();
+  }
+  EXPOS.forEach((_, i) => restoreBtn(i));
+  paint();
+  every(() => { st.forEach(s => s.mem = Math.max(0, s.mem - s.rate / 4)); paint(); }, 250);
+}
+
+/* ---------- B · Tier list du musée ---------- */
+function renderTier(app) {
+  const TIERS = [['S', 'Salle d’honneur', '#ffd75e'], ['A', 'Exposition permanente', '#9be38f'], ['B', 'Exposition temporaire', '#7ee0ff'], ['C', 'Réserves du musée', '#c9b3ff']];
+  const SCORE = { S: 3, A: 2, B: 1, C: 0 };
+  const shared = new URLSearchParams(location.search).get('t') || '';
+  const place = EXPOS.map((_, i) => { const p = shared[i]; return p && 'SABC'.includes(p) ? p : null; });
+  let sel = null, mode = 'me';
+
+  // Foule simulée : 137 visiteurs, votes identiques d’un chargement à l’autre.
+  const CROWD = 137;
+  const crowd = (() => {
+    let a = 42;
+    const r = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+    return EXPOS.map(() => {
+      const mu = r() * 3, spread = .4 + r() * 1.4, c = { S: 0, A: 0, B: 0, C: 0 };
+      for (let v = 0; v < CROWD; v++) c['CBAS'[Math.max(0, Math.min(3, Math.round(mu + (r() + r() + r() - 1.5) * spread)))]]++;
+      return c;
+    });
+  })();
+  const stats = i => {
+    const c = { ...crowd[i] }; if (place[i]) c[place[i]]++;
+    const n = c.S + c.A + c.B + c.C, avg = (c.S * 3 + c.A * 2 + c.B) / n;
+    return { c, avg, vari: (c.S * 9 + c.A * 4 + c.B) / n - avg * avg, tier: avg >= 2.25 ? 'S' : avg >= 1.5 ? 'A' : avg >= .75 ? 'B' : 'C' };
+  };
+  const dist = c => { const n = c.S + c.A + c.B + c.C; return `<span class="dist" aria-hidden="true">${TIERS.map(([k, , col]) => `<i style="width:${c[k] / n * 100}%;background:${col}"></i>`).join('')}</span>`; };
+  const tok = (i, extra = '') => {
+    const x = EXPOS[i], tag = mode === 'me' ? 'button' : 'div';
+    return `<${tag} class="tok${x.real ? '' : ' fut'}" data-i="${i}"${mode === 'me' ? ` draggable="true" aria-pressed="${sel === i}"` : ''}><span class="em" aria-hidden="true">${x.e}</span><strong>${x.y}</strong><span>${x.t}</span>${extra}</${tag}>`;
+  };
+  const rows = content => `<div class="tiers">${TIERS.map(([k, name, col]) => `
+    <div class="tier"><button class="tlabel" data-to="${k}" style="background:${col}"><b>${k}</b><small>${name}</small></button>
+    <div class="drop" data-to="${k}">${content(k)}</div></div>`).join('')}</div>`;
+  const ids = EXPOS.map((_, i) => i);
+
+  app.innerHTML = `<div class="wrap" id="tlwrap">
+    <h1>Votre musée en tier list</h1>
+    <p class="sub">Classez les réussites 2006 → 2046 : laquelle mérite la salle d’honneur, laquelle part en réserve ?</p>
+    ${shared ? '<p class="sub"><strong>Vous regardez une tier list partagée.</strong> Modifiez-la pour faire la vôtre.</p>' : ''}
+    <div class="row" role="group" aria-label="Mode">
+      <button class="chip" data-mode="me" aria-pressed="true">Ma tier list</button>
+      <button class="chip" data-mode="all" aria-pressed="false">Le musée collectif</button></div>
+    <div id="board"></div></div>`;
+  const board = $('#board', app);
+
+  function moveTo(i, k) { place[i] = k || null; sel = null; draw(); $(`.tok[data-i="${i}"]`, board)?.focus(); }
+
+  function share() {
+    const url = location.href.split('?')[0] + '?variant=B&t=' + place.map(p => p || '-').join('');
+    const text = ['Mon musée 2006 → 2046', ...TIERS.map(([k]) => `${k} ${EXPOS.filter((_, i) => place[i] === k).map(x => x.e).join('') || '—'}`), url].join('\n');
+    const out = $('#shareOut', board);
+    out.innerHTML = `<p style="margin:12px 0 6px"></p><pre class="share"></pre>`;
+    $('pre', out).textContent = text;
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+      .then(() => $('p', out).textContent = 'Copié dans le presse-papiers :', () => $('p', out).textContent = 'À copier :');
+  }
+
+  function draw() {
+    if (mode === 'me') {
+      const pool = ids.filter(i => !place[i]);
+      board.innerHTML = `<p class="sub" style="margin-bottom:12px">Glissez une œuvre dans une salle, ou sélectionnez-la puis choisissez la salle (clavier : S, A, B, C ; Retour arrière pour la remettre à classer).</p>
+        ${rows(k => ids.filter(i => place[i] === k).map(i => tok(i)).join(''))}
+        <div class="pool"><h2>À classer (${pool.length})</h2><div class="drop" data-to="">${pool.map(i => tok(i)).join('') || '<em>Tout est classé !</em>'}</div></div>
+        <div class="row"><button class="btn" id="share">Partager ma tier list</button><button class="btn ghost" id="reset">Recommencer</button></div>
+        <div id="shareOut"></div>`;
+      board.querySelectorAll('.tok').forEach(b => {
+        b.onclick = e => { e.stopPropagation(); sel = sel === +b.dataset.i ? null : +b.dataset.i; board.querySelectorAll('.tok').forEach(t => t.setAttribute('aria-pressed', +t.dataset.i === sel)); };
+        b.ondragstart = e => e.dataTransfer.setData('text/plain', b.dataset.i);
+      });
+      board.querySelectorAll('[data-to]').forEach(z => {
+        z.onclick = () => { if (sel !== null) moveTo(sel, z.dataset.to); };
+        z.ondragover = e => { e.preventDefault(); z.classList.add('over'); };
+        z.ondragleave = () => z.classList.remove('over');
+        z.ondrop = e => { e.preventDefault(); moveTo(+e.dataTransfer.getData('text/plain'), z.dataset.to); };
+      });
+      $('#share', board).onclick = share;
+      $('#reset', board).onclick = () => { place.fill(null); sel = null; draw(); };
+    } else {
+      const all = ids.map(i => ({ i, ...stats(i) }));
+      const split = [...all].sort((a, b) => b.vari - a.vari)[0];
+      const gap = all.filter(s => place[s.i]).map(s => ({ ...s, gap: Math.abs(SCORE[place[s.i]] - SCORE[s.tier]) })).sort((a, b) => b.gap - a.gap)[0];
+      const voted = place.some(Boolean);
+      board.innerHTML = `<p class="sub" style="margin-bottom:12px">Le musée tel que l’ont classé ${CROWD + (voted ? 1 : 0)} visiteurs${voted ? ', vous compris' : ''}. La barre sous chaque œuvre montre la répartition des votes S / A / B / C.</p>
+        ${rows(k => all.filter(s => s.tier === k).sort((a, b) => b.avg - a.avg).map(s => tok(s.i, dist(s.c))).join(''))}
+        <div class="insights">
+          <div><strong>Le plus clivant</strong><br>${EXPOS[split.i].e} ${EXPOS[split.i].t}</div>
+          <div><strong>Votre plus gros désaccord</strong><br>${gap && gap.gap > 0 ? `${EXPOS[gap.i].e} ${EXPOS[gap.i].t} : vous ${place[gap.i]}, le public ${gap.tier}` : 'Classez des œuvres dans « Ma tier list » pour vous comparer au public.'}</div>
+          <div><strong>Salle d’honneur du public</strong><br>${all.filter(s => s.tier === 'S').map(s => EXPOS[s.i].e).join(' ') || '—'}</div>
+        </div>`;
+    }
+  }
+
+  $('#tlwrap', app).addEventListener('keydown', e => {
+    if (mode !== 'me' || sel === null) return;
+    const k = e.key.toUpperCase();
+    if (k.length === 1 && 'SABC'.includes(k)) moveTo(sel, k);
+    else if (e.key === 'Backspace' || e.key === 'Delete') moveTo(sel, '');
+  });
+  app.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+    mode = b.dataset.mode; sel = null;
+    app.querySelectorAll('[data-mode]').forEach(c => c.setAttribute('aria-pressed', c === b));
+    draw();
+  });
+  draw();
+}
+
+/* ---------- C · Invente 2046 ---------- */
+function renderInvent(app) {
+  const BASE = [
+    ['phone', '📱', 'Le smartphone', 2007], ['crispr', '🧬', 'CRISPR', 2012], ['space', '🚀', 'Philae sur une comète', 2014],
+    ['paris', '🌍', 'L’Accord de Paris', 2015], ['hole', '🔭', 'L’image d’un trou noir', 2019], ['solar', '☀️', 'Le solaire bon marché', 2020],
+    ['mrna', '💉', 'Les vaccins ARN', 2020], ['ai', '🤖', 'L’IA générative', 2022], ['dart', '🎯', 'DART dévie un astéroïde', 2022],
+  ].map(([id, e, t, y]) => ({ id, e, t, y, real: true }));
+  const FUT = [
+    ['translate', '🤟', 'Le traducteur universel', 2029, ['ai', 'phone'], 'Plus personne n’est exclu d’une conversation.'],
+    ['doctor', '🩺', 'Le médecin de poche', 2031, ['ai', 'crispr'], 'Un diagnostic précis, partout, en une minute.'],
+    ['plastic', '🧪', 'Le plastique digéré', 2032, ['crispr', 'paris'], 'Des êtres minuscules nettoient nos erreurs.'],
+    ['shield', '🛡️', 'Le bouclier planétaire', 2034, ['dart', 'space'], 'Plus aucun astéroïde ne nous fait peur.'],
+    ['water', '💧', 'L’eau douce pour tous', 2036, ['solar', 'paris'], 'La mer devient potable grâce au ciel.'],
+    ['malaria', '🦟', 'La fin du paludisme', 2038, ['crispr', 'mrna'], 'Une maladie millénaire disparaît.'],
+    ['exo', '🪐', 'Une Terre jumelle photographiée', 2039, ['hole', 'space'], 'Une autre planète bleue, en photo.'],
+    ['fusion', '⚛️', 'La fusion branchée au réseau', 2041, ['solar', 'hole'], 'Une étoile enfermée dans une centrale.'],
+    ['ocean', '🌊', 'Les océans restaurés', 2043, ['plastic', 'water'], 'Il faut d’abord deux inventions du futur.'],
+    ['health', '🫂', 'La santé pour tous', 2044, ['doctor', 'translate'], 'Il faut d’abord deux inventions du futur.'],
+    ['night', '🌙', 'La 40e Nuit de l’Info', 2046, ['phone', 'phone'], 'Ce qu’on fait en double, toute la nuit…'],
+  ].map(([id, e, t, y, need, hint]) => ({ id, e, t, y, need, hint, real: false }));
+  const ALL = Object.fromEntries([...BASE, ...FUT].map(x => [x.id, x]));
+  const RECIPES = Object.fromEntries(FUT.map(f => [[...f.need].sort().join('+'), f.id]));
+  const NAMES = ['Inès (Lyon)', 'Tom (Brest)', 'Awa (Toulouse)', 'Léo (Lille)', 'Sarah (Nancy)', 'Hugo (Pau)', 'Yanis (Annecy)', 'Chloé (Rennes)'];
+  const owned = BASE.map(b => b.id), found = new Set(), firsts = new Set();
+  const count = Object.fromEntries(FUT.map((f, k) => [f.id, k % 4 === 1 ? 0 : 3 + rnd(25)]));
+  const feedLines = [];
+  let sel = null, tries = 0, fresh = null;
+
+  app.innerHTML = `<div class="wrap">
+    <h1>Invente 2046</h1>
+    <p class="sub">Vous avez vu le futur. Retrouvez comment on y est arrivé : combinez deux réussites d’aujourd’hui pour inventer celles de demain.</p>
+    <div class="hud"><strong>Musée de 2046 : <span id="nf">0</span> / ${FUT.length} inventions</strong>
+      <div class="meter" aria-hidden="true"><i id="bar" style="width:0"></i></div><span id="tries"></span></div>
+    <p class="status" id="status" aria-live="polite">Cliquez deux cartes (ou glissez l’une sur l’autre) pour les combiner.</p>
+    <div class="lab" id="lab">
+      <section><h2>Votre atelier</h2><div class="bench" id="bench"></div></section>
+      <section><h2>Le musée de 2046</h2><div class="slots" id="slots"></div></section>
+    </div>
+    <div class="feed" id="feed"></div>
+    <div class="pop" id="pop" role="status" hidden></div></div>`;
+  const bench = $('#bench', app), slots = $('#slots', app), status = $('#status', app), feed = $('#feed', app), pop = $('#pop', app);
+
+  const card = x => `<button class="tok${x.real ? '' : ' fut'}${x.id === fresh ? ' new' : ''}" data-id="${x.id}" draggable="true" aria-pressed="${sel === x.id}"><span class="em" aria-hidden="true">${x.e}</span><strong>${x.y}</strong><span>${x.t}</span></button>`;
+  function drawBench() {
+    bench.innerHTML = owned.map(id => card(ALL[id])).join('');
+    bench.querySelectorAll('.tok').forEach(b => {
+      b.onclick = () => pick(b.dataset.id);
+      b.ondragstart = e => e.dataTransfer.setData('text/plain', b.dataset.id);
+      b.ondragover = e => e.preventDefault();
+      b.ondrop = e => { e.preventDefault(); sel = null; combine(e.dataTransfer.getData('text/plain'), b.dataset.id); };
+    });
+    $('#nf', app).textContent = found.size;
+    $('#bar', app).style.width = found.size / FUT.length * 100 + '%';
+    $('#tries', app).textContent = `${tries} essai${tries > 1 ? 's' : ''}`;
+  }
+  function drawSlots() {
+    slots.innerHTML = FUT.map(f => found.has(f.id)
+      ? `<div class="slot done"><span class="q" aria-hidden="true">${f.e}</span><br><strong>${f.y} · ${f.t}</strong><span class="who${firsts.has(f.id) ? ' first' : ''}">${firsts.has(f.id) ? '🏆 Plaque à votre nom' : `Retrouvé par ${count[f.id]} Nuitudiants`}</span></div>`
+      : `<div class="slot"><span class="q" aria-hidden="true">?</span><br><strong>${f.y}</strong> · ${f.hint}<span class="who">${count[f.id] ? `Retrouvé par ${count[f.id]} Nuitudiants` : 'Personne ne l’a encore trouvé'}</span></div>`).join('');
+  }
+  const mark = () => bench.querySelectorAll('.tok').forEach(t => t.setAttribute('aria-pressed', t.dataset.id === sel));
+
+  function pick(id) {
+    if (sel === null) { sel = id; mark(); status.textContent = `${ALL[id].e} ${ALL[id].t} : choisissez une deuxième carte (ou la même, pour la doubler).`; }
+    else { const a = sel; sel = null; combine(a, id); }
+  }
+  function combine(a, b) {
+    tries++; fresh = null;
+    const id = RECIPES[[a, b].sort().join('+')];
+    if (!id) {
+      drawBench();
+      status.textContent = `${ALL[a].e} + ${ALL[b].e}… rien. Ces souvenirs ne s’assemblent pas.`;
+      [a, b].forEach(x => $(`.tok[data-id="${x}"]`, bench).classList.add('no'));
+      $(`.tok[data-id="${b}"]`, bench).focus();
+      return;
+    }
+    const f = ALL[id];
+    if (found.has(id)) { drawBench(); status.textContent = `Déjà au musée : ${f.e} ${f.t}.`; return; }
+    found.add(id); owned.push(id); if (count[id] === 0) firsts.add(id); count[id]++; fresh = id;
+    drawBench(); drawSlots();
+    status.textContent = `Nouvelle invention : ${f.e} ${f.y} · ${f.t}`;
+    pop.innerHTML = `<div><div class="big" aria-hidden="true">${f.e}</div><p style="margin:8px 0 0;color:var(--future);font-weight:700">${f.y}</p><h2 style="margin:4px 0 8px">${f.t}</h2><p style="margin:0">${firsts.has(id) ? '🏆 Personne ne l’avait trouvée avant vous : la plaque du musée portera votre nom !' : `Vous êtes la ${count[id]}e personne à la retrouver.`}</p></div>`;
+    pop.hidden = false; clearTimeout(pop.t); pop.t = setTimeout(() => pop.hidden = true, 2600);
+    $(`.tok[data-id="${id}"]`, bench).focus();
+  }
+  function tick() {
+    const c = FUT.filter(f => count[f.id] > 0), f = c[rnd(c.length)];
+    count[f.id]++;
+    feedLines.unshift(`${NAMES[rnd(NAMES.length)]} a retrouvé ${found.has(f.id) ? `${f.e} ${f.t}` : `une invention de ${f.y}`}`);
+    feedLines.length = Math.min(feedLines.length, 4);
+    feed.innerHTML = `<strong>🔴 En direct · ${120 + rnd(30)} Nuitudiants connectés</strong>${feedLines.map(l => `<p>${l}</p>`).join('')}`;
+    drawSlots();
+  }
+
+  pop.onclick = () => pop.hidden = true;
+  $('#lab', app).addEventListener('keydown', e => { if (e.key === 'Escape') { sel = null; mark(); } });
+  drawBench(); drawSlots(); tick(); tick();
+  every(tick, 4000);
+}
+
+/* ---------- D · Le curateur ---------- */
+function renderCurator(app) {
+  const ICON = { Numérique: '💻', Santé: '🩺', Espace: '🚀', Climat: '🌿', Société: '🤝', Énergie: '⚡' };
+  const THEMES = Object.keys(ICON);
+  const COST = 20;
+  const rooms = Array.from({ length: 6 }, () => []);
+  const owned = new Set([0, 1, 2, 3]);
+  let tickets = 0, happy = 0, seen = 0, sel = null, fresh = null;
+
+  app.innerHTML = `<div class="wrap">
+    <h1>Le curateur</h1>
+    <p class="sub">Exposez les réussites dans vos salles. Chaque visiteur a une passion (la bulle au-dessus de sa tête) : comblez-la pour gagner des tickets, puis débloquez les souvenirs du futur.</p>
+    <div class="hud"><strong>🎟️ <span id="tk">0</span></strong><span>😍 <span id="hp">0</span> / <span id="sn">0</span> visiteurs ravis</span>
+      <span id="left"></span><button class="btn" id="unlock"></button></div>
+    <p class="status" id="cstatus" aria-live="polite">Cliquez une œuvre de la réserve, puis une salle (3 œuvres max). Une salle d’un seul thème rapporte double.</p>
+    <div class="museum">
+      <div class="floor" id="floor">${rooms.map((_, r) => `<div class="room" data-r="${r}"><button class="rname"></button><div class="rex"></div></div>`).join('')}<div class="door">Entrée</div></div>
+      <aside class="stock"><h2>Réserve</h2><div id="stock"></div></aside>
+    </div></div>`;
+  const floor = $('#floor', app), stock = $('#stock', app), status = $('#cstatus', app);
+
+  const roomName = ex => {
+    if (!ex.length) return 'Salle vide';
+    const th = EXPOS[ex[0]].th;
+    return ex.length >= 2 && ex.every(i => EXPOS[i].th === th) ? `${ICON[th]} Salle ${th} · ×2` : `${ex.map(i => ICON[EXPOS[i].th]).join(' ')} · mixte`;
+  };
+  const tok = i => { const x = EXPOS[i]; return `<button class="tok${x.real ? '' : ' fut'}${i === fresh ? ' new' : ''}" data-i="${i}" aria-pressed="${sel === i}"><span class="em" aria-hidden="true">${x.e}</span><strong>${x.y}</strong><span>${x.t}</span><small>${ICON[x.th]} ${x.th}</small></button>`; };
+
+  function hud() {
+    $('#tk', app).textContent = tickets; $('#hp', app).textContent = happy; $('#sn', app).textContent = seen;
+    const left = EXPOS.length - owned.size, u = $('#unlock', app);
+    u.disabled = tickets < COST || !left;
+    u.textContent = left ? `Débloquer un souvenir · ${COST} 🎟️` : 'Collection complète !';
+    $('#left', app).textContent = `${owned.size} / ${EXPOS.length} œuvres`;
+  }
+  function draw() {
+    rooms.forEach((ex, r) => {
+      const el = floor.children[r];
+      el.classList.toggle('target', sel !== null && ex.length < 3);
+      $('.rname', el).textContent = roomName(ex);
+      $('.rex', el).innerHTML = ex.map(i => `<button class="mini${EXPOS[i].real ? '' : ' fut'}" data-i="${i}" aria-label="${EXPOS[i].t}, retirer de la salle" title="${EXPOS[i].t}">${EXPOS[i].e}</button>`).join('');
+    });
+    const placed = new Set(rooms.flat());
+    stock.innerHTML = [...owned].filter(i => !placed.has(i)).map(tok).join('') || '<em>Toutes vos œuvres sont exposées.</em>';
+    stock.querySelectorAll('.tok').forEach(b => b.onclick = () => {
+      const i = +b.dataset.i; sel = sel === i ? null : i; draw();
+      $(`.tok[data-i="${i}"]`, stock)?.focus();
+    });
+    hud();
+  }
+
+  floor.addEventListener('click', e => {
+    const mini = e.target.closest('.mini');
+    if (mini) { const i = +mini.dataset.i; rooms.forEach(ex => { const k = ex.indexOf(i); if (k >= 0) ex.splice(k, 1); }); draw(); return; }
+    const room = e.target.closest('.room');
+    if (room && sel !== null && rooms[+room.dataset.r].length < 3) { rooms[+room.dataset.r].push(sel); sel = null; fresh = null; draw(); }
+  });
+  $('#unlock', app).onclick = () => {
+    const locked = EXPOS.map((_, i) => i).filter(i => !owned.has(i));
+    if (tickets < COST || !locked.length) return;
+    const i = locked[rnd(locked.length)];
+    owned.add(i); tickets -= COST; fresh = i; draw();
+    status.textContent = `Nouveau souvenir : ${EXPOS[i].e} ${EXPOS[i].t} (${EXPOS[i].y}). Exposez-le !`;
+  };
+
+  // Visiteurs : entrent, visitent deux salles, réagissent, repartent.
+  const move = (v, p) => v.style.transform = `translate(${p.x}px,${p.y}px)`;
+  const door = () => ({ x: floor.clientWidth / 2 - 12, y: floor.clientHeight - 36 });
+  const spot = r => { const el = floor.children[r]; return { x: el.offsetLeft + 16 + Math.random() * (el.offsetWidth - 48), y: el.offsetTop + 60 + Math.random() * (el.offsetHeight - 96) }; };
+  function float(v, txt) {
+    const f = document.createElement('div');
+    f.className = 'float'; f.textContent = txt; f.style.transform = v.style.transform;
+    floor.append(f); setTimeout(() => f.remove(), 1200);
+  }
+  function react(v, fav, r) {
+    const ex = rooms[r], match = ex.filter(i => EXPOS[i].th === fav).length;
+    const themed = ex.length >= 2 && ex.every(i => EXPOS[i].th === EXPOS[ex[0]].th);
+    let gain = 0, face = '😴';
+    if (match) { gain = match * 3 * (themed ? 2 : 1); face = '😍'; if (!v.dataset.happy) { v.dataset.happy = 1; happy++; } }
+    else if (ex.length) { gain = 1; face = '🙂'; }
+    tickets += gain; float(v, gain ? `${face} +${gain}` : face); hud();
+  }
+  function visit(v, fav, left) {
+    if (!v.isConnected) return;
+    if (!left) { move(v, door()); setTimeout(() => v.remove(), 1300); return; }
+    const withFav = rooms.map((ex, r) => ex.some(i => EXPOS[i].th === fav) ? r : -1).filter(r => r >= 0);
+    const r = withFav.length && Math.random() < .75 ? withFav[rnd(withFav.length)] : rnd(rooms.length);
+    move(v, spot(r));
+    setTimeout(() => { if (!v.isConnected) return; react(v, fav, r); setTimeout(() => visit(v, fav, left - 1), 900); }, 1400);
+  }
+  function spawn() {
+    if (floor.querySelectorAll('.vis').length >= 10) return;
+    const fav = THEMES[rnd(THEMES.length)], v = document.createElement('div');
+    v.className = 'vis'; v.setAttribute('aria-hidden', 'true');
+    v.innerHTML = `🧑<span class="want">${ICON[fav]}</span>`;
+    move(v, door()); floor.append(v); seen++; hud();
+    requestAnimationFrame(() => requestAnimationFrame(() => visit(v, fav, 2)));
+  }
+
+  draw();
+  every(spawn, 1500);
+}
+
+/* ---------- Changement de variante ---------- */
+const VARIANTS = { A: ['Le musée qui s’efface', renderA], B: ['Tier list du musée', renderTier], C: ['Invente 2046', renderInvent], D: ['Le curateur', renderCurator] };
+const KEYS = Object.keys(VARIANTS);
+let timers = [], current;
+const every = (fn, ms) => timers.push(setInterval(fn, ms));
+
+function show(k) {
+  if (!VARIANTS[k]) k = 'A';
+  current = k;
+  timers.forEach(clearInterval); timers = [];
+  const app = $('#app'); app.innerHTML = '';
+  VARIANTS[k][1](app);
+  $('#vlabel').textContent = `${k} · ${VARIANTS[k][0]}`;
+  document.title = `${VARIANTS[k][0]} · prototype`;
+  try { history.replaceState(null, '', '?variant=' + k); } catch (e) {}
+  window.scrollTo(0, 0);
+}
+const step = d => show(KEYS[(KEYS.indexOf(current) + d + KEYS.length) % KEYS.length]);
+$('#prev').onclick = () => step(-1);
+$('#next').onclick = () => step(1);
+document.addEventListener('keydown', e => {
+  if (e.target.closest && e.target.closest('input,textarea,[contenteditable]')) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+show(new URLSearchParams(location.search).get('variant') || 'A');
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "smartphone",
+    "titre": "Le smartphone tactile",
+    "annee": 2007,
+    "cartel": "Un ordinateur dans la poche, piloté du bout des doigts : l’accès au savoir change pour des milliards de personnes.",
+    "etiquettes": ["communication", "information", "accessibilite"],
+    "emoji": "📱",
+    "sources": ["https://fr.wikipedia.org/wiki/IPhone"]
+  },
+  {
+    "id": "ia-generative",
+    "titre": "L’IA générative grand public",
+    "annee": 2022,
+    "cartel": "Des modèles de langage ouverts à tous écrivent, traduisent et expliquent : l’intelligence artificielle entre dans la vie quotidienne.",
+    "etiquettes": ["intelligence", "langage", "information"],
+    "emoji": "🤖",
+    "sources": ["https://fr.wikipedia.org/wiki/ChatGPT"]
+  },
+  {
+    "id": "solaire-bon-marche",
+    "titre": "Le solaire bon marché",
+    "annee": 2020,
+    "cartel": "Selon l’Agence internationale de l’énergie, le solaire offre désormais l’électricité la moins chère de l’histoire dans de nombreux pays.",
+    "etiquettes": ["energie", "soleil", "climat"],
+    "emoji": "☀️",
+    "sources": ["https://www.iea.org/reports/world-energy-outlook-2020"]
+  },
+  {
+    "id": "accord-de-paris",
+    "titre": "L’Accord de Paris",
+    "annee": 2015,
+    "cartel": "Presque tous les pays du monde s’engagent ensemble à limiter le réchauffement climatique bien en dessous de 2 °C.",
+    "etiquettes": ["climat", "cooperation"],
+    "emoji": "🌍",
+    "sources": ["https://unfccc.int/process-and-meetings/the-paris-agreement"]
+  }
+]

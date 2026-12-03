@@ -632,6 +632,21 @@ canvas:focus-visible {
   --accent: var(--souvenir);
 }
 
+.ui-carnet-fantome {
+  --accent: var(--fantome);
+}
+
+.ui-carnet-fantome .ui-carnet-emoji {
+  color: var(--fantome);
+  font-family: var(--police-titre);
+  font-size: 22px;
+}
+
+.ui-carnet-fantome .ui-masque {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
 .ui-carnet-titre {
   display: flex;
   align-items: baseline;
@@ -1301,8 +1316,14 @@ canvas:focus-visible {
   color: var(--souvenir);
 }
 
-/* Téléphone : les grandes fenêtres prennent tout l'écran. */
+/* Téléphone : les grandes fenêtres prennent tout l'écran ; les petites se calent en haut, au-dessus du clavier virtuel. */
 @media (max-width: 599px) {
+  .ui-fenetre {
+    margin-top: calc(var(--haut) + 12px);
+    margin-bottom: auto;
+    max-height: calc(100dvh - var(--haut) - 24px);
+  }
+
   .ui-fenetre-plan,
   .ui-fenetre-invitation {
     width: 100vw;

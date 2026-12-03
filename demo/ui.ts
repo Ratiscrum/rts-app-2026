@@ -64,7 +64,7 @@ let retrouves = 1;
 const total = 40;
 
 function majCarnet(): void {
-  ui.majCarnet(carnet.map(oeuvreExemple), retenue);
+  ui.majCarnet(carnet.map(oeuvreExemple), retenue, [oeuvreExemple('eau-douce-pour-tous')]);
 }
 
 function retenir(id: Id | null): void {
@@ -127,7 +127,7 @@ document.querySelector('#scene')!.addEventListener('click', () => noter('toucher
 
 groupe('Déroulé', [
   ['intro()', () => void ui.intro().then(() => noter('intro terminée'))],
-  ['Aide du hall', () => ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.' })],
+  ['Aide du hall', () => ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.', persistante: true })],
   ['Progression 5/40', () => ((retrouves = 5), ui.majProgression(5, total, true))],
   ['modeVisite()', () => ui.modeVisite('Le musée de la Nuit')],
 ]);
@@ -185,7 +185,7 @@ switch (etat) {
   case 'indice':
   case 'annonces':
     retenir('smartphone');
-    ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.' });
+    ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.', persistante: true });
     if (etat === 'annonces') ui.annoncer({ genre: 'decouverte', oeuvre: oeuvreExemple('accord-de-paris') });
     annonceIndice();
     ui.majProgression(5, total, true);

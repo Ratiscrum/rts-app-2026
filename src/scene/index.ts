@@ -33,7 +33,8 @@ interface Exposition {
   cartel: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; materiau: THREE.MeshBasicMaterial };
   zone: THREE.Mesh;
   etat: EtatVisuel;
-  signalee: boolean;
+  /** Signal en cours : `annule` l'interrompt (une matérialisation l'emporte). */
+  signal: { annule: boolean } | null;
   animer: ((secondes: number) => void) | null;
 }
 
@@ -69,7 +70,6 @@ interface Tache {
 
 const TANGAGE_MAX = THREE.MathUtils.degToRad(30);
 const SEUIL_GLISSER_PX = 8;
-const DUREE_TOUCHER_MS = 450;
 const lisse = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const sortie = (t: number) => 1 - (1 - t) ** 3;
 const angleCourt = (de: number, vers: number) => THREE.MathUtils.euclideanModulo(vers - de + Math.PI, Math.PI * 2) - Math.PI;
@@ -191,9 +191,11 @@ export const creerScene: CreerScene = (conteneur, options) => {
   let transition: { courbe: THREE.Curve<THREE.Vector3>; de: Pose; vers: Pose; t: number; duree: number; pv: PointDeVue; fin: () => void } | null = null;
   let temps = 0;
   let detruit = false;
+  /** Contexte WebGL perdu : la boucle est arrêtée, les animations se terminent aussitôt. */
+  let perdu = false;
 
   function anime(d: number, maj: (p: number, dt: number) => void): Promise<void> {
-    if (d <= 0 || detruit) {
+    if (d <= 0 || detruit || perdu) {
       maj(1, 0);
       return Promise.resolve();
     }
@@ -203,7 +205,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
   // ─────────────── Œuvres ───────────────
   function appliquer(exp: Exposition, etat: EtatVisuel): void {
     exp.etat = etat;
-    const m = etat === 'fantome' ? (exp.signalee ? mats.signal : mats.fantome) : etat === 'ombre' ? mats.ombre : null;
+    const m = etat === 'fantome' ? (exp.signal ? mats.signal : mats.fantome) : etat === 'ombre' ? mats.ombre : null;
     for (const [mesh, orig] of exp.originaux) mesh.material = m ?? orig;
     for (const o of exp.masques) o.visible = etat === 'trouvee';
     exp.cone.visible = exp.flaque.visible = etat === 'trouvee';
@@ -241,7 +243,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     zone.userData = { genre: 'oeuvre', id: oeuvre.id };
     groupe.add(new THREE.Mesh(mats.geo.socle, mats.socle), sculpture, cone, flaque, cartel, zone);
     const animer = typeof sculpture.userData.animer === 'function' ? (sculpture.userData.animer as (s: number) => void) : null;
-    const exp: Exposition = { id: oeuvre.id, oeuvre, socle, salle, groupe, sculpture, originaux, masques, cone, flaque, cartel: { canvas: cv, texture, materiau }, zone, etat, signalee: false, animer };
+    const exp: Exposition = { id: oeuvre.id, oeuvre, socle, salle, groupe, sculpture, originaux, masques, cone, flaque, cartel: { canvas: cv, texture, materiau }, zone, etat, signal: null, animer };
     appliquer(exp, etat);
     void document.fonts?.ready.then(() => {
       if (detruit) return;
@@ -283,6 +285,11 @@ export const creerScene: CreerScene = (conteneur, options) => {
 
   /** Fantôme → trouvée : un plan de coupe monte, l'œuvre réelle apparaît dessous, le fil de fer reste dessus. */
   async function materialiser(exp: Exposition): Promise<void> {
+    if (exp.signal) {
+      exp.signal.annule = true;
+      exp.signal = null;
+      exp.sculpture.position.set(0, HAUTEUR_SOCLE, 0);
+    }
     exp.etat = 'trouvee';
     const boite = new THREE.Box3().setFromObject(exp.sculpture);
     const y0 = boite.min.y - 0.02;
@@ -552,6 +559,11 @@ export const creerScene: CreerScene = (conteneur, options) => {
       t.fin();
     }
     const cible = poseDe(pv);
+    if (perdu) {
+      Object.assign(pose, cible);
+      arriver(pv);
+      return Promise.resolve();
+    }
     const porte = pv.salle !== courante ? porteEntre(courante, pv.salle) : null;
     if (mouvementReduit || (pv.salle !== courante && !porte)) {
       return (async () => {
@@ -628,19 +640,19 @@ export const creerScene: CreerScene = (conteneur, options) => {
     if (meilleur && meilleur.id !== pvCourant) void allerA(meilleur.id);
   }
 
-  // Gestes : un seul pointeur actif ; toucher = moins de 8 px et 450 ms, sinon glisser pour regarder.
-  let geste: { id: number; x0: number; y0: number; x: number; y: number; t0: number; glisse: boolean } | null = null;
+  // Gestes : un seul pointeur actif ; un appui qui bouge de moins de 8 px est un toucher, quelle que soit sa durée.
+  let geste: { id: number; x0: number; y0: number; x: number; y: number; glisse: boolean } | null = null;
   let survol: { x: number; y: number } | null = null;
   const touches = new Set<string>();
   const ecoutes: [EventTarget, string, EventListener][] = [];
-  function ecouter<K extends keyof HTMLElementEventMap>(cible: EventTarget, type: K | 'orientationchange' | 'webglcontextlost' | 'webglcontextrestored', f: (e: HTMLElementEventMap[K]) => void): void {
+  function ecouter<K extends keyof HTMLElementEventMap>(cible: EventTarget, type: K | 'orientationchange' | 'visibilitychange' | 'webglcontextlost' | 'webglcontextrestored', f: (e: HTMLElementEventMap[K]) => void): void {
     cible.addEventListener(type, f as EventListener);
     ecoutes.push([cible, type, f as EventListener]);
   }
+  // Un autre doigt qui se pose remplace le geste en cours : un geste dont le relâcher s'est perdu ne bloque jamais.
   ecouter(canvas, 'pointerdown', (e) => {
-    if (geste) return;
     canvas.focus({ preventScroll: true });
-    geste = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), glisse: false };
+    geste = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, glisse: false };
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
@@ -670,10 +682,17 @@ export const creerScene: CreerScene = (conteneur, options) => {
     const g = geste;
     geste = null;
     canvas.style.cursor = 'grab';
-    if (valide && !g.glisse && performance.now() - g.t0 < DUREE_TOUCHER_MS) toucher(e.clientX, e.clientY);
+    if (valide && !g.glisse) toucher(e.clientX, e.clientY);
   };
   ecouter(canvas, 'pointerup', (e) => lacher(e, true));
   ecouter(canvas, 'pointercancel', (e) => lacher(e, false));
+  ecouter(canvas, 'lostpointercapture', (e) => lacher(e, false));
+  ecouter(document, 'visibilitychange', () => {
+    if (!document.hidden) return;
+    geste = null;
+    touches.clear();
+    canvas.style.cursor = 'grab';
+  });
   ecouter(canvas, 'contextmenu', (e) => e.preventDefault());
   const FLECHES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
   ecouter(canvas, 'keydown', (e) => {
@@ -704,8 +723,19 @@ export const creerScene: CreerScene = (conteneur, options) => {
   ecouter(canvas, 'webglcontextlost', (e) => {
     e.preventDefault();
     renderer.setAnimationLoop(null);
+    perdu = true;
+    // Sans boucle, rien n'avancerait : on saute à la fin de tout ce qui est en cours.
+    if (transition) {
+      Object.assign(pose, transition.vers);
+      finirTransition();
+    }
+    for (const t of taches.splice(0)) {
+      t.maj(1, 0);
+      t.fin();
+    }
   });
   ecouter(canvas, 'webglcontextrestored', () => {
+    perdu = false;
     genererEnvironnement();
     redimensionner();
     renderer.setAnimationLoop(image);
@@ -947,8 +977,9 @@ export const creerScene: CreerScene = (conteneur, options) => {
 
     signaler(id) {
       const exp = expositions.get(id);
-      if (!exp || exp.etat !== 'fantome' || exp.signalee) return;
-      exp.signalee = true;
+      if (!exp || exp.etat !== 'fantome' || exp.signal) return;
+      const jeton = { annule: false };
+      exp.signal = jeton;
       appliquer(exp, 'fantome');
       exp.cone.material = mats.cone.indice;
       exp.cone.visible = true;
@@ -957,7 +988,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
       const v = new THREE.Vector3();
       const base = exp.sculpture.position.clone();
       void anime(duree(3), (t) => {
-        if (exp.etat !== 'fantome') return;
+        if (jeton.annule || exp.etat !== 'fantome') return;
         const force = Math.sin(Math.PI * Math.min(1, t * 1.2));
         exp.cone.scale.set(1, Math.max(0.001, sortie(Math.min(1, t * 4))), 1);
         if (mouvementReduit) return;
@@ -970,7 +1001,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
           etincelles.emettre(pt, v, c, 0.9);
         }
       }).then(() => {
-        exp.signalee = false;
+        if (jeton.annule) return;
+        exp.signal = null;
         exp.sculpture.position.copy(base);
         if (expositions.get(id) === exp) appliquer(exp, exp.etat);
       });

@@ -89,7 +89,7 @@ async function demarrer(): Promise<void> {
     partie.plan().salles.flatMap((s) => s.socles.map((socle) => socle.oeuvre)).filter((id) => partie.etatVisuel(id) === 'fantome');
 
   const rafraichir = () => {
-    ui.majCarnet(partie.etat().carnet.map(oeuvre), retenue);
+    ui.majCarnet(partie.etat().carnet.map(oeuvre), retenue, fantomes().map(oeuvre));
     ui.majRetenue(retenue ? oeuvre(retenue) : null);
     ui.majProgression(partie.etat().retrouves.length, totalSouvenirs, !visite && partie.peutInaugurer());
     ui.majPlan(partie.plan(), scene.salleCourante(), fantomes());
@@ -97,13 +97,18 @@ async function demarrer(): Promise<void> {
   };
 
   async function relier(a: Id, b: Id): Promise<void> {
-    if (occupe) return;
+    if (occupe) {
+      ui.annoncer({ genre: 'info', texte: 'Un instant : un souvenir se recompose.' });
+      return;
+    }
     occupe = true;
     ui.fermerCartel();
     retenue = null;
     rafraichir();
     try {
       const resultat = partie.lier(a, b, scene.salleCourante());
+      // Sauvegarde immédiate : un rechargement ou une mise en veille pendant l'animation ne perd rien.
+      enregistrer();
       switch (resultat.genre) {
         case 'retrouve': {
           if (aideVisible) aideVisible = false;
@@ -141,7 +146,6 @@ async function demarrer(): Promise<void> {
           break;
         }
       }
-      enregistrer();
     } finally {
       occupe = false;
       rafraichir();
@@ -159,7 +163,7 @@ async function demarrer(): Promise<void> {
           ui.fermerCartel();
           rafraichir();
         };
-      } else {
+      } else if (!occupe) {
         const a = retenue;
         actions.relier = () => void relier(a, id);
       }
@@ -218,7 +222,7 @@ async function demarrer(): Promise<void> {
   } else if (aideVisible) {
     await ui.intro();
     await faireLeTourDuHall(scene, DONNEES.hall.reussites);
-    ui.annoncer({ genre: 'info', texte: AIDE_PREMIER_LIEN });
+    ui.annoncer({ genre: 'info', texte: AIDE_PREMIER_LIEN, persistante: true });
   }
 }
 

@@ -235,12 +235,20 @@ export const creerInterface: CreerInterface = (conteneur) => {
     const dialog = el('dialog', { class: `ui-fenetre ${classe}`, 'aria-labelledby': id }, el('h2', { class: 'ui-fenetre-titre', id, tabindex: '-1' }, fr(titre)), corps);
     racine.append(dialog);
     dialog.addEventListener('close', () => window.setTimeout(() => dialog.remove(), 0));
-    // Toucher le fond de la fenêtre la ferme.
+    // Toucher hors de la boîte visible la ferme ; un clic arrivé juste après l'ouverture (double toucher) est ignoré.
     dialog.addEventListener('click', (e) => {
-      if (e.target === dialog) dialog.close();
+      if (e.target !== dialog || performance.now() - Number(dialog.dataset.ouverture ?? 0) < 300) return;
+      const r = dialog.getBoundingClientRect();
+      const dedans = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+      if (!dedans) dialog.close();
     });
     pieger(dialog);
     return { dialog, corps };
+  }
+
+  function ouvrirFenetre(dialog: HTMLDialogElement): void {
+    dialog.dataset.ouverture = String(performance.now());
+    dialog.showModal();
   }
 
   /** Garde le focus dans la fenêtre (le dialogue natif laisse sinon filer vers le navigateur). */
@@ -274,7 +282,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
         dialog.close();
       });
       dialog.addEventListener('close', () => resoudre(reponse));
-      dialog.showModal();
+      ouvrirFenetre(dialog);
       annuler.focus();
     });
   }
@@ -337,7 +345,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
       boutonPlan.focus({ preventScroll: true });
     });
     remplirPlan(corps);
-    dialog.showModal();
+    ouvrirFenetre(dialog);
     dialog.querySelector<HTMLElement>('.ui-fenetre-titre')?.focus({ preventScroll: true });
   }
   boutonPlan.addEventListener('click', ouvrirPlan);
@@ -500,7 +508,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
       basculer(cartel, false);
     },
 
-    majCarnet(oeuvres, idRetenue) {
+    majCarnet(oeuvres, idRetenue, fantomes) {
       nbCarnet.textContent = String(oeuvres.length);
       const groupe = (nature: Oeuvre['nature'], titre: string): HTMLElement | null => {
         const liste = oeuvres.filter((o) => o.nature === nature);
@@ -530,7 +538,31 @@ export const creerInterface: CreerInterface = (conteneur) => {
           ),
         );
       };
-      const groupes = [groupe('souvenir', 'Souvenirs'), groupe('reussite', 'Réussites')].filter((g): g is HTMLElement => g !== null);
+      const aRetrouver = fantomes.length
+        ? el(
+            'section',
+            { class: 'ui-carnet-groupe ui-carnet-fantome', 'aria-labelledby': 'ui-carnet-fantome' },
+            el('h3', { class: 'ui-carnet-titre', id: 'ui-carnet-fantome' }, 'À retrouver', el('span', { class: 'ui-carnet-nombre' }, String(fantomes.length))),
+            el(
+              'ul',
+              { class: 'ui-carnet-liste' },
+              ...fantomes.map((o) => {
+                const b = bouton('ui-carnet-item', [
+                  el('span', { class: 'ui-carnet-emoji', 'aria-hidden': 'true' }, '?'),
+                  el(
+                    'span',
+                    { class: 'ui-carnet-texte' },
+                    el('span', { class: 'ui-carnet-nom' }, el('span', { class: 'ui-masque', 'aria-hidden': 'true' }, o.titre.split(' ').map(masquer).join(' ')), el('span', { class: 'ui-sr' }, 'Fantôme, titre effacé')),
+                    el('span', { class: 'ui-carnet-annee' }, String(o.annee)),
+                  ),
+                ]);
+                b.addEventListener('click', () => rappels.selection(o.id));
+                return el('li', {}, b);
+              }),
+            ),
+          )
+        : null;
+      const groupes = [aRetrouver, groupe('souvenir', 'Souvenirs'), groupe('reussite', 'Réussites')].filter((g): g is HTMLElement => g !== null);
       const aide = enVisite ? null : el('p', { class: 'ui-carnet-aide' }, 'Choisissez une œuvre pour la retenir, puis une autre pour les relier.');
       const focusAvant = carnet.corps.contains(document.activeElement) ? (document.activeElement as HTMLElement).textContent : null;
       carnet.corps.replaceChildren(...(aide ? [aide] : []), ...groupes);
@@ -573,7 +605,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
           break;
         }
         case 'info':
-          toast('info', 'Aide', [annonce.texte], null);
+          toast('info', annonce.persistante ? 'Aide' : 'Info', [annonce.texte], annonce.persistante ? null : 6000);
           dire(annonce.texte);
           break;
       }
@@ -625,7 +657,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
         });
         annuler.addEventListener('click', () => dialog.close());
         dialog.addEventListener('close', () => resoudre(nom));
-        dialog.showModal();
+        ouvrirFenetre(dialog);
         champ.focus();
       });
     },
@@ -670,7 +702,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
         etat,
         el('div', { class: 'ui-fenetre-pied' }, continuer),
       );
-      dialog.showModal();
+      ouvrirFenetre(dialog);
       copier.focus();
     },
 
@@ -695,6 +727,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
   };
 
   ui.majProgression(0, 0, false);
-  ui.majCarnet([], null);
+  ui.majCarnet([], null, []);
   return ui;
 };

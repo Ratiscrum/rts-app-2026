@@ -260,7 +260,8 @@ export type Annonce =
   | { genre: 'retrouve'; oeuvre: Oeuvre; salle: Salle }
   | { genre: 'indice'; fantome: Oeuvre; salle: Salle; etiquettes: Etiquette[] }
   | { genre: 'decouverte'; oeuvre: Oeuvre }
-  | { genre: 'info'; texte: string };
+  /** `persistante` : reste affichée jusqu'à l'annonce suivante (ligne d'aide) ; sinon s'efface après quelques secondes. */
+  | { genre: 'info'; texte: string; persistante?: boolean };
 
 export interface ActionsCartel {
   retenir?: () => void;
@@ -275,7 +276,11 @@ export interface Interface2D {
   intro(): Promise<void>;
   afficherCartel(oeuvre: Oeuvre, etat: EtatVisuel, mots: (string | null)[] | null, actions: ActionsCartel): void;
   fermerCartel(): void;
-  majCarnet(oeuvres: Oeuvre[], retenue: Id | null): void;
+  /**
+   * `oeuvres` : les œuvres trouvées. `fantomes` : les souvenirs effacés présents dans le musée, affichés masqués
+   * dans une section « À retrouver » ; les toucher ouvre leur cartel, ce qui rend le jeu jouable sans viser en 3D.
+   */
+  majCarnet(oeuvres: Oeuvre[], retenue: Id | null, fantomes: Oeuvre[]): void;
   majRetenue(oeuvre: Oeuvre | null): void;
   annoncer(annonce: Annonce): void;
   majPlan(plan: Readonly<Plan>, salleCourante: string, fantomes: Id[]): void;

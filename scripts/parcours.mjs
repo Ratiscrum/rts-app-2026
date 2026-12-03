@@ -57,16 +57,16 @@ async function partieSimulee(objectif) {
 }
 
 try {
-  // 1. Première arrivée : intro, tutoriel, premier lien (« Relier… » puis lien au second toucher), indice, reprise.
+  // 1. Première arrivée : intro, tutoriel, premier lien (« Relier » puis lien au second toucher), indice, reprise.
   const contexte = await navigateur.newContext(mobile);
   const page = await contexte.newPage();
   surveiller(page, 'partie');
   await page.goto(base, { waitUntil: 'load' });
-  await page.getByRole('button', { name: 'Passer l’intro' }).click({ timeout: 15000 });
+  await page.getByRole('button', { name: 'Passer', exact: true }).click({ timeout: 15000 });
   await page.waitForTimeout(4500);
   await capture(page, 'hall-tutoriel');
   await choisirDansLeCarnet(page, 'Le smartphone tactile');
-  await page.getByRole('button', { name: 'Relier…' }).click();
+  await page.getByRole('button', { name: 'Relier', exact: true }).click();
   await choisirDansLeCarnet(page, 'L’IA générative grand public');
   await page.getByText('Souvenir retrouvé', { exact: false }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
@@ -81,7 +81,7 @@ try {
   if (!(sauvegarde.duree > 0)) throw new Error(`Temps de visite non compté : ${sauvegarde.duree}`);
 
   await choisirDansLeCarnet(page, 'Le smartphone tactile');
-  await page.getByRole('button', { name: 'Relier…' }).click();
+  await page.getByRole('button', { name: 'Relier', exact: true }).click();
   await choisirDansLeCarnet(page, 'Le solaire bon marché');
   await page.getByText('Indice', { exact: true }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
@@ -89,7 +89,7 @@ try {
 
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(4000);
-  if (await page.getByRole('button', { name: 'Passer l’intro' }).isVisible()) throw new Error('L’intro rejoue après une reprise');
+  if (await page.getByRole('button', { name: 'Passer', exact: true }).isVisible()) throw new Error('L’intro rejoue après une reprise');
   await capture(page, 'reprise');
   await contexte.close();
 

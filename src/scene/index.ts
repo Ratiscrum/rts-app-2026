@@ -590,7 +590,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     // Devant un socle, on recule pour cadrer la sculpture et le socle avec son cartel, sans sortir de la salle.
     let recul = 0;
     if (pv.socle && !regarder) {
-      const demiV = THREE.MathUtils.degToRad(camera.fov / 2);
+      const demiV = THREE.MathUtils.degToRad(fovBase / 2);
       const demiH = Math.atan(Math.tan(demiV) * camera.aspect);
       const voulue = Math.max(1.0 / Math.tan(demiH * 0.8), 1.4 / Math.tan(demiV * 0.85));
       recul = THREE.MathUtils.clamp(voulue - distance, 0, 2.6);
@@ -799,6 +799,34 @@ export const creerScene: CreerScene = (conteneur, options) => {
   // ─────────────── Taille, contexte, boucle ───────────────
   const ecran = new THREE.Vector3();
   let rectCanvas = canvas.getBoundingClientRect();
+  // Part du bas de l'écran couverte par une feuille de l'interface : le centre de l'image remonte au centre de la part visible.
+  // Le champ s'élargit d'environ 1 / (part visible) pour que le cadrage prévu pour tout l'écran tienne dans la bande
+  // entre la barre haute du jeu (12 %) et la feuille ; setViewOffset centre l'image sur cette bande.
+  let basVoulu = 0;
+  let basCourant = 0;
+  let fovBase = 60;
+  const BARRE_HAUTE = 0.12;
+  // Plafond large : seule la bande du milieu reste visible, la déformation des bords est cachée par la feuille.
+  const TAN_MAX = Math.tan(THREE.MathUtils.degToRad(55));
+  function appliquerBas(): void {
+    const l = rectCanvas.width || canvas.clientWidth || 1;
+    const h = rectCanvas.height || canvas.clientHeight || 1;
+    if (basCourant < 1e-4) {
+      camera.fov = fovBase;
+      camera.clearViewOffset();
+      return;
+    }
+    const haut = Math.min(BARRE_HAUTE, basCourant * 0.24);
+    const visible = 1 - haut - basCourant;
+    // Devant une œuvre, on cadre l'ensemble socle, cartel et sculpture (environ 1,3 m de part et d'autre du point visé).
+    let contenu = Math.tan(THREE.MathUtils.degToRad(fovBase / 2));
+    const socle = trouverPv(pvCourant)?.socle;
+    const exp = socle ? expositionDuSocle(socle) : null;
+    if (exp) contenu = Math.min(contenu, 1.3 / Math.max(0.5, Math.hypot(exp.groupe.position.x - pose.pos.x, exp.groupe.position.z - pose.pos.z)));
+    const t = Math.min(contenu / visible, TAN_MAX);
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(t));
+    camera.setViewOffset(l, h, 0, h * (0.5 - (haut + visible / 2)), l, h);
+  }
   function redimensionner(): void {
     const l = conteneur.clientWidth || window.innerWidth;
     const h = conteneur.clientHeight || window.innerHeight;
@@ -808,10 +836,12 @@ export const creerScene: CreerScene = (conteneur, options) => {
     camera.aspect = l / h;
     // Champ horizontal d'environ 80° en paysage ; en portrait, le champ vertical plafonne à 78°.
     const vertical = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(40)) / camera.aspect);
-    camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vertical), 52, 78);
+    fovBase = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vertical), 52, 78);
+    camera.fov = fovBase;
     camera.updateProjectionMatrix();
     mats.echelle.value = renderer.getPixelRatio();
     rectCanvas = canvas.getBoundingClientRect();
+    appliquerBas();
   }
   const observateur = new ResizeObserver(() => redimensionner());
   observateur.observe(conteneur);
@@ -884,6 +914,11 @@ export const creerScene: CreerScene = (conteneur, options) => {
         taches.splice(i, 1);
         t.fin();
       }
+    }
+    if (basCourant !== basVoulu || basCourant > 0) {
+      const pas = mouvementReduit ? 1 : dt / 0.3;
+      basCourant = Math.abs(basVoulu - basCourant) <= pas ? basVoulu : basCourant + Math.sign(basVoulu - basCourant) * pas;
+      appliquerBas();
     }
     etincelles.maj(dt);
     if (!mouvementReduit) for (const id of visibles) for (const e of salles.get(id)?.expositions ?? []) e.animer?.(temps);
@@ -1224,6 +1259,14 @@ export const creerScene: CreerScene = (conteneur, options) => {
             ? new THREE.Vector3(...pv.position).add(new THREE.Vector3(-Math.sin(pose.lacet) * 5, Math.tan(pose.tangage) * 5, -Math.cos(pose.lacet) * 5))
             : undefined;
       return allerA(centre, point);
+    },
+
+    reserverBas(fraction) {
+      basVoulu = THREE.MathUtils.clamp(Number.isFinite(fraction) ? fraction : 0, 0, 0.8);
+      if (mouvementReduit || perdu) {
+        basCourant = basVoulu;
+        appliquerBas();
+      }
     },
 
     positionEcran(id) {

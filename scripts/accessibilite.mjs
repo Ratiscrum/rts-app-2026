@@ -43,11 +43,11 @@ const choisir = async (page, titre) => {
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: new RegExp(titre) }).first().click();
 };
-/** Le second toucher relie aussitôt ; si le cartel propose « Relier avec … », on le prend. */
+/** Le second toucher relie aussitôt ; si le cartel propose « Relier à … », on le prend. */
 const relierAvec = async (page, titre) => {
   await choisir(page, titre);
   await page.waitForTimeout(400);
-  const bouton = page.getByRole('button', { name: /^Relier avec/ });
+  const bouton = page.getByRole('button', { name: /^Relier à/ });
   if (await bouton.isVisible().catch(() => false)) await bouton.click();
 };
 
@@ -67,7 +67,7 @@ try {
   await page.getByRole('button', { name: /Le smartphone tactile/ }).first().click();
   await page.waitForTimeout(500);
   await analyser(page, 'cartel d’une réussite');
-  await page.getByRole('button', { name: 'Relier…' }).click();
+  await page.getByRole('button', { name: 'Relier', exact: true }).click();
   await page.waitForTimeout(500);
   await analyser(page, 'œuvre retenue');
   await relierAvec(page, 'L’IA générative grand public');
@@ -77,7 +77,7 @@ try {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.waitForTimeout(800);
   await choisir(page, 'Le smartphone tactile');
-  await page.getByRole('button', { name: 'Relier…' }).click();
+  await page.getByRole('button', { name: 'Relier', exact: true }).click();
   await relierAvec(page, 'Le solaire bon marché');
   await page.getByText('Indice', { exact: true }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(800);

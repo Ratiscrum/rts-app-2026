@@ -1,6 +1,6 @@
 /**
  * Plan du musée en SVG, en mètres du monde (x → droite, z → bas) : salles, portes, œuvres en points
- * colorés selon leur état, joueur et son cap. Deux formats : la mini-carte qui suit le joueur, et le
+ * colorés selon leur état, joueur et son cap. Deux formats : le mini-plan qui suit le joueur, et le
  * grand plan qui montre tout le musée et dont les salles se touchent pour y aller.
  */
 import { TAILLE_CELLULE } from '../contracts';
@@ -10,7 +10,7 @@ import { svg } from './dom';
 const T = TAILLE_CELLULE;
 const RETRAIT = 0.35;
 const MARGE = 3;
-/** Champ de la mini-carte, en mètres (largeur × hauteur). */
+/** Champ du mini-plan, en mètres (largeur × hauteur). */
 const CHAMP_MINI: [number, number] = [30, 24];
 
 export interface PositionJoueur {
@@ -19,9 +19,11 @@ export interface PositionJoueur {
   cap: number;
 }
 
-export interface Carte {
+export interface VuePlan {
   svg: SVGSVGElement;
   maj(plan: Readonly<Plan>, courante: string, etats: Readonly<Record<Id, EtatVisuel>>, clignote: Id | null): void;
+  /** Largeur sur hauteur du grand plan, pour cadrer le panneau sur son contenu. */
+  ratio: number;
   position(p: PositionJoueur): void;
 }
 
@@ -57,40 +59,55 @@ function repere(salle: Salle): string {
   return numero?.[1] ?? salle.nom.charAt(0);
 }
 
-export function creerCarte(mode: 'mini' | 'grand', aller: (salle: string) => void = () => {}, allerOeuvre: (id: Id) => void = () => {}): Carte {
+export function creerPlan(mode: 'mini' | 'grand', aller: (salle: string) => void = () => {}, allerOeuvre: (id: Id) => void = () => {}): VuePlan {
   const grand = mode === 'grand';
   const racine = svg('svg', {
-    class: `ui-carte ui-carte-${mode}`,
+    class: `ui-plan ui-plan-${mode}`,
     preserveAspectRatio: 'xMidYMid meet',
     ...(grand ? { role: 'group', 'aria-label': 'Plan du musée : touchez une salle pour y aller, ou une œuvre pour la voir' } : { 'aria-hidden': 'true', focusable: 'false' }),
   });
   const calqueSalles = svg('g');
-  const calquePoints = svg('g', { class: 'ui-carte-points' });
+  const calquePoints = svg('g', { class: 'ui-plan-points' });
   const joueur = svg(
     'g',
-    { class: 'ui-carte-joueur' },
-    svg('path', { class: 'ui-carte-regard', d: 'M0 0 L-2.6 5.2 A5.8 5.8 0 0 0 2.6 5.2 Z' }),
+    { class: 'ui-plan-joueur' },
+    svg('path', { class: 'ui-plan-regard', d: 'M0 0 L-2.6 5.2 A5.8 5.8 0 0 0 2.6 5.2 Z' }),
     svg('circle', { r: grand ? 0.9 : 1.1 }),
   );
   racine.append(calqueSalles, calquePoints, joueur);
   let dernier: PositionJoueur | null = null;
   let centreSalle: [number, number] = [T, T];
   let aPosition = false;
+  /** Centre affiché du mini-plan : il rejoint la cible en douceur au lieu de sauter à chaque position. */
+  let vue: [number, number] | null = null;
+  let suivi = 0;
 
   function cadrerMini(): void {
-    const [cx, cz] = dernier ? [dernier.x, dernier.z] : centreSalle;
-    racine.setAttribute('viewBox', `${cx - CHAMP_MINI[0] / 2} ${cz - CHAMP_MINI[1] / 2} ${CHAMP_MINI[0]} ${CHAMP_MINI[1]}`);
+    const cible: [number, number] = dernier ? [dernier.x, dernier.z] : centreSalle;
+    const reduit = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!vue || reduit || Math.hypot(cible[0] - vue[0], cible[1] - vue[1]) > 40) vue = [...cible];
+    const pas = (): void => {
+      if (!vue) return;
+      vue[0] += (cible[0] - vue[0]) * 0.25;
+      vue[1] += (cible[1] - vue[1]) * 0.25;
+      if (Math.hypot(cible[0] - vue[0], cible[1] - vue[1]) < 0.02) vue = [...cible];
+      racine.setAttribute('viewBox', `${(vue[0] - CHAMP_MINI[0] / 2).toFixed(2)} ${(vue[1] - CHAMP_MINI[1] / 2).toFixed(2)} ${CHAMP_MINI[0]} ${CHAMP_MINI[1]}`);
+      suivi = vue[0] === cible[0] && vue[1] === cible[1] ? 0 : requestAnimationFrame(pas);
+    };
+    cancelAnimationFrame(suivi);
+    pas();
   }
 
-  return {
+  const vuePlan: VuePlan = {
     svg: racine,
+    ratio: 4 / 3,
 
     maj(plan, courante, etats, clignote) {
       calqueSalles.replaceChildren();
       calquePoints.replaceChildren();
       if (!plan.salles.length) return;
       const boites = plan.salles.map(boite);
-      const portes = svg('g', { class: 'ui-carte-portes' });
+      const portes = svg('g', { class: 'ui-plan-portes' });
       plan.salles.forEach((salle, i) => {
         const b = boites[i]!;
         const estCourante = salle.id === courante;
@@ -102,10 +119,10 @@ export function creerCarte(mode: 'mini' | 'grand', aller: (salle: string) => voi
         if (estCourante) centreSalle = [cx, cz];
         const forme =
           salle.forme === 'rotonde'
-            ? svg('ellipse', { class: 'ui-carte-forme', cx, cy: cz, rx: w / 2, ry: h / 2 })
-            : svg('rect', { class: 'ui-carte-forme', x: b.x0 + RETRAIT, y: b.z0 + RETRAIT, width: w, height: h, rx: 0.3 });
+            ? svg('ellipse', { class: 'ui-plan-forme', cx, cy: cz, rx: w / 2, ry: h / 2 })
+            : svg('rect', { class: 'ui-plan-forme', x: b.x0 + RETRAIT, y: b.z0 + RETRAIT, width: w, height: h, rx: 0.3 });
         const g = svg('g', {
-          class: `ui-carte-salle${estCourante ? ' est-courante' : ''}`,
+          class: `ui-plan-salle${estCourante ? ' est-courante' : ''}`,
           ...(grand
             ? {
                 role: 'button',
@@ -116,7 +133,12 @@ export function creerCarte(mode: 'mini' | 'grand', aller: (salle: string) => voi
         });
         g.append(forme);
         if (grand) {
-          g.append(svg('text', { class: 'ui-carte-numero', 'aria-hidden': 'true', x: b.x0 + RETRAIT + 1.1, y: b.z0 + RETRAIT + 1.3, 'dominant-baseline': 'central' }, repere(salle)));
+          // Le numéro d'une rotonde se pose en haut du cercle, celui d'une salle droite dans son coin.
+          const numero =
+            salle.forme === 'rotonde'
+              ? { x: cx, y: b.z0 + RETRAIT + 1.6, 'text-anchor': 'middle' }
+              : { x: b.x0 + RETRAIT + 1.1, y: b.z0 + RETRAIT + 1.3 };
+          g.append(svg('text', { class: 'ui-plan-numero', 'aria-hidden': 'true', ...numero, 'dominant-baseline': 'central' }, repere(salle)));
           g.addEventListener('click', () => aller(salle.id));
           g.addEventListener('keydown', (e) => {
             if (e.key === 'Enter' || e.key === ' ') {
@@ -137,11 +159,11 @@ export function creerCarte(mode: 'mini' | 'grand', aller: (salle: string) => voi
           const genre = etat === 'trouvee' ? (s.role === 'fantome' ? 'souvenir' : 'reussite') : etat;
           const r = grand ? 0.6 : 0.75;
           const [x, , z] = s.position;
-          if (s.oeuvre === clignote) calquePoints.append(svg('circle', { class: 'ui-carte-onde', cx: x, cy: z, r }));
-          calquePoints.append(svg('circle', { class: `ui-carte-point ui-carte-point-${genre}${s.oeuvre === clignote ? ' clignote' : ''}`, cx: x, cy: z, r }));
+          if (s.oeuvre === clignote) calquePoints.append(svg('circle', { class: 'ui-plan-onde', cx: x, cy: z, r }));
+          calquePoints.append(svg('circle', { class: `ui-plan-point ui-plan-point-${genre}${s.oeuvre === clignote ? ' clignote' : ''}`, cx: x, cy: z, r }));
           if (grand) {
             // Zone de toucher généreuse autour du point : aller devant l'œuvre (le carnet offre le même geste au clavier).
-            const cible = svg('circle', { class: 'ui-carte-cible', cx: x, cy: z, r: 2.2 });
+            const cible = svg('circle', { class: 'ui-plan-cible', cx: x, cy: z, r: 2.2 });
             const id = s.oeuvre;
             cible.addEventListener('click', () => allerOeuvre(id));
             calquePoints.append(cible);
@@ -155,6 +177,7 @@ export function creerCarte(mode: 'mini' | 'grand', aller: (salle: string) => voi
         const x1 = Math.max(...boites.map((b) => b.x1)) + MARGE;
         const z1 = Math.max(...boites.map((b) => b.z1)) + MARGE;
         racine.setAttribute('viewBox', `${x0} ${z0} ${x1 - x0} ${z1 - z0}`);
+        vuePlan.ratio = (x1 - x0) / (z1 - z0);
       } else {
         cadrerMini();
       }
@@ -169,4 +192,5 @@ export function creerCarte(mode: 'mini' | 'grand', aller: (salle: string) => voi
       if (!grand) cadrerMini();
     },
   };
+  return vuePlan;
 }

@@ -1,26 +1,47 @@
-/* Interface 2D « musée de nuit ». Les couleurs de palette.ts arrivent en variables (--nuit, --reussite…) posées sur .ui. */
+/*
+ * Interface 2D « musée de nuit ». Les couleurs de palette.ts arrivent en variables (--nuit, --reussite…)
+ * posées sur la racine du document. Règles de la maison : la couleur dit la nature d'une œuvre,
+ * Fraunces porte tout ce qui est exposé (titres, années, chiffres), et la seule lumière qui bouge
+ * est celle d'un souvenir qui revient.
+ */
 
 .ui {
   --police-titre: 'Fraunces Variable', 'Iowan Old Style', Georgia, serif;
   --police-texte: 'Atkinson Hyperlegible', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --police-masque: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
   --panneau: color-mix(in srgb, var(--nuit) 93%, transparent);
   --panneau-plein: color-mix(in srgb, var(--nuit) 80%, var(--pierre));
   --filet: color-mix(in srgb, var(--texteDoux) 26%, transparent);
   --filet-fort: color-mix(in srgb, var(--texteDoux) 45%, transparent);
-  --alerte: #ff8a5c;
+  --teinte: color-mix(in srgb, var(--texteDoux) 14%, transparent);
   --accent: var(--texte);
+
+  --rayon: 3px;
+  --rayon-grand: 6px;
+  --ombre: 0 10px 28px rgb(0 0 0 / 0.45);
+  --ombre-grande: 0 20px 48px rgb(0 0 0 / 0.55);
+
+  --t-note: 13px;
+  --t-meta: 15px;
+  --t-texte: 16px;
+  --t-lecture: 18px;
+  --t-titre-2: 22px;
+  --t-titre: 26px;
+
   --haut: max(10px, env(safe-area-inset-top));
   --bas: max(12px, env(safe-area-inset-bottom));
   --gauche: max(12px, env(safe-area-inset-left));
   --droite: max(12px, env(safe-area-inset-right));
   --sortie: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --renvoi: cubic-bezier(0.4, 0, 1, 1);
 
   position: fixed;
   inset: 0;
   z-index: 10;
   pointer-events: none;
   color: var(--texte);
-  font: 400 16px/1.45 var(--police-texte);
+  font: 400 var(--t-texte) / 1.45 var(--police-texte);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
@@ -43,7 +64,8 @@
   pointer-events: auto;
 }
 
-.ui :is(h2, h3, p, figure, blockquote, ul, ol) {
+/* :where garde ce reset à spécificité nulle : les marges des composants l'emportent. */
+.ui :where(h2, h3, p, figure, blockquote, ul, ol) {
   margin: 0;
 }
 
@@ -54,7 +76,7 @@
 
 /* Le canvas de la scène est hors de .ui et son style en ligne supprime l'anneau de focus : on le rétablit au clavier. */
 canvas:focus-visible {
-  outline: 3px solid #7ee8ff !important;
+  outline: 3px solid var(--souvenir) !important;
   outline-offset: -3px;
 }
 
@@ -67,12 +89,11 @@ canvas:focus-visible {
   white-space: nowrap;
 }
 
+/* Surtitre : un italique discret, pas de petites capitales. */
 .ui-surtitre {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  display: block;
   color: var(--texteDoux);
+  font: italic 500 var(--t-meta) / 1.2 var(--police-titre);
 }
 
 .ui-icone {
@@ -92,10 +113,10 @@ canvas:focus-visible {
   min-height: 44px;
   margin: 0;
   border: 1px solid var(--filet-fort);
-  border-radius: 3px;
+  border-radius: var(--rayon);
   background: var(--panneau);
   color: var(--texte);
-  font: 700 16px/1.2 var(--police-texte);
+  font: 700 var(--t-texte) / 1.2 var(--police-texte);
   cursor: pointer;
   touch-action: manipulation;
   transition-property: background-color, border-color, color, scale;
@@ -117,41 +138,28 @@ canvas:focus-visible {
   scale: 0.96;
 }
 
-.ui-bouton:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  scale: 1;
+.ui :is(.ui-bouton, .ui-sources a) .ui-icone path {
+  stroke-width: 2;
 }
 
-@media (hover: hover) {
-  .ui-bouton:not(:disabled):hover,
-  .ui-bouton-icone:hover {
-    border-color: var(--texteDoux);
-  }
-}
-
-.ui-bouton-plein {
-  background: var(--texte);
-  border-color: var(--texte);
-  color: var(--nuit);
-}
-
+/* Le seul bouton principal : avancer (Inaugurer, Continuer, Copier, Compris). */
 .ui-bouton-or {
-  background: var(--reussite);
   border-color: var(--reussite);
+  background: var(--reussite);
   color: var(--nuit);
 }
 
+/* Relier : la couleur du fil de lumière. */
 .ui-bouton-indice {
-  background: var(--indice);
   border-color: var(--indice);
+  background: var(--indice);
   color: var(--nuit);
 }
 
 .ui-bouton-danger {
-  background: var(--alerte);
   border-color: var(--alerte);
-  color: var(--nuit);
+  background: transparent;
+  color: var(--alerte);
 }
 
 .ui-bouton-lien {
@@ -162,79 +170,187 @@ canvas:focus-visible {
   text-underline-offset: 4px;
 }
 
+/* Bouton sans cadre (croix, lâcher) : une teinte de fond au survol, jamais un cadre. */
+.ui-bouton-nu {
+  border-color: transparent;
+  background: transparent;
+  color: var(--texteDoux);
+}
+
+.ui-bouton:disabled {
+  border-color: var(--filet);
+  background: transparent;
+  color: var(--texteDoux);
+  cursor: not-allowed;
+  scale: 1;
+}
+
 @media (hover: hover) {
-  .ui-bouton-plein:hover,
-  .ui-bouton-or:not(:disabled):hover,
-  .ui-bouton-indice:hover,
-  .ui-bouton-danger:hover {
+  .ui-bouton:not(:disabled):hover,
+  .ui-bouton-icone:hover {
+    border-color: var(--texteDoux);
+  }
+
+  :is(.ui-bouton-or, .ui-bouton-indice):not(:disabled):hover {
     border-color: var(--texte);
-    filter: brightness(1.08);
+  }
+
+  .ui-bouton-nu:hover {
+    border-color: transparent;
+    background: var(--teinte);
+    color: var(--texte);
   }
 }
 
-/* ───────── Barre haute ───────── */
+/* Deux icônes superposées qui se croisent en fondu (son et muet, plein écran et sortie). */
+.ui-bouton-son,
+.ui-bouton-ecran {
+  display: inline-grid;
+  place-items: center;
+}
+
+:is(.ui-bouton-son, .ui-bouton-ecran) .ui-icone {
+  grid-area: 1 / 1;
+  transition:
+    opacity 200ms cubic-bezier(0.2, 0, 0, 1),
+    scale 200ms cubic-bezier(0.2, 0, 0, 1),
+    filter 200ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.ui-bouton-son .ui-icone-muet,
+.ui-bouton-son[data-actif='non'] .ui-icone-son,
+.ui-bouton-ecran .ui-icone-sortir,
+.ui-bouton-ecran[data-actif='oui'] .ui-icone-plein {
+  opacity: 0;
+  scale: 0.25;
+  filter: blur(4px);
+}
+
+.ui-bouton-son[data-actif='non'] .ui-icone-muet,
+.ui-bouton-ecran[data-actif='oui'] .ui-icone-sortir {
+  opacity: 1;
+  scale: 1;
+  filter: none;
+}
+
+.ui-bouton-son[data-actif='non'] {
+  color: var(--texteDoux);
+}
+
+/* Noms des boutons-icônes au survol (ordinateur) et au focus clavier. */
+@media (hover: hover) {
+  [data-infobulle] {
+    position: relative;
+  }
+
+  [data-infobulle]::after {
+    content: attr(data-infobulle);
+    position: absolute;
+    z-index: 5;
+    padding: 4px 8px;
+    border-radius: var(--rayon);
+    background: var(--texte);
+    color: var(--nuit);
+    font: 700 var(--t-note) var(--police-texte);
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease-out;
+  }
+
+  .ui-options [data-infobulle]::after {
+    right: 0;
+    bottom: calc(100% + 8px);
+  }
+
+  .ui-droite [data-infobulle]::after {
+    top: 50%;
+    right: calc(100% + 8px);
+    translate: 0 -50%;
+  }
+
+  [data-infobulle]:hover::after,
+  [data-infobulle]:focus-visible::after {
+    opacity: 1;
+  }
+
+  [aria-expanded='true'][data-infobulle]::after {
+    display: none;
+  }
+}
+
+/* ───────── En haut à gauche : progression ───────── */
 
 .ui-barre {
   position: absolute;
-  inset: 0 0 auto;
-  z-index: 4;
+  top: var(--haut);
+  left: var(--gauche);
+  z-index: 3;
   display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: var(--haut) var(--droite) 24px var(--gauche);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--nuit) 88%, transparent), transparent);
-  /* Ce texte flotte sur la scène sans panneau : un halo sombre garde son contraste sur un décor clair. */
-  text-shadow:
-    0 0 3px var(--nuit),
-    0 0 10px var(--nuit);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: calc(100% - 132px - var(--droite) - var(--gauche) - 12px);
 }
 
 .ui-progression {
-  display: grid;
-  grid-template-columns: auto auto;
-  align-items: baseline;
-  justify-content: start;
-  column-gap: 10px;
-  row-gap: 6px;
-  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--nuit) 72%, transparent);
 }
 
 .ui-compte {
-  font-family: var(--police-titre);
-  font-size: 20px;
-  font-variant-numeric: tabular-nums lining-nums;
-  color: var(--texte);
-  white-space: nowrap;
+  color: var(--texteDoux);
+  font-size: var(--t-meta);
+  line-height: 1.25;
 }
 
 .ui-compte strong {
-  font-weight: 600;
+  margin-right: 4px;
   color: var(--souvenir);
+  font: 600 var(--t-titre-2) / 1 var(--police-titre);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.ui-compte-sep {
+  margin-inline: 0.14em;
+  color: var(--texteDoux);
+  font-weight: 300;
 }
 
 .ui-jauge {
-  grid-column: 1 / -1;
   display: block;
-  width: 148px;
+  width: 100%;
+  min-width: 120px;
   height: 2px;
   background: var(--filet);
-  overflow: hidden;
 }
 
 .ui-jauge-remplie {
   display: block;
   height: 100%;
   background: var(--souvenir);
-  box-shadow: 0 0 8px var(--souvenir);
   transform-origin: left;
   transform: scaleX(0);
   transition: transform 600ms var(--sortie);
+}
+
+.ui-temps {
+  color: var(--texteDoux);
+  font: var(--t-meta) var(--police-titre);
+  font-variant-numeric: tabular-nums lining-nums;
 }
 
 .ui-bandeau {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  padding: 8px 12px 10px;
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--nuit) 72%, transparent);
 }
 
 .ui-bandeau-nom {
@@ -243,104 +359,92 @@ canvas:focus-visible {
   -webkit-line-clamp: 2;
   overflow: hidden;
   color: var(--reussite);
-  font-family: var(--police-titre);
-  font-size: 19px;
-  font-style: italic;
-  line-height: 1.2;
+  font: italic 500 var(--t-lecture) / 1.2 var(--police-titre);
   overflow-wrap: anywhere;
 }
 
-.ui-barre-actions {
-  display: flex;
-  gap: 8px;
-  margin-left: auto;
-}
+/* ───────── En haut à droite : plan et carnet ───────── */
 
-.ui-menu-ancre {
-  position: relative;
-}
-
-.ui-menu {
+.ui-droite {
   position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  min-width: 240px;
-  padding: 6px;
-  border: 1px solid var(--filet-fort);
-  border-radius: 4px;
-  background: var(--panneau-plein);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
-}
-
-.ui-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: 48px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 2px;
-  background: transparent;
-  color: var(--texte);
-  font: 400 16px var(--police-texte);
-  text-align: left;
-  cursor: pointer;
-}
-
-.ui-menu-item:hover,
-.ui-menu-item:focus-visible {
-  background: color-mix(in srgb, var(--texteDoux) 14%, transparent);
-}
-
-/* ───────── Bas de l'écran ───────── */
-
-.ui-bas {
-  position: absolute;
-  inset: auto 0 0;
+  top: var(--haut);
+  right: var(--droite);
+  z-index: 3;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 24px var(--droite) var(--bas) var(--gauche);
-  background: linear-gradient(to top, color-mix(in srgb, var(--nuit) 60%, transparent), transparent);
-}
-
-.ui-bas-rangee {
-  display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 8px;
-  width: 100%;
+  width: 132px;
 }
 
-.ui-espace {
-  flex: 1;
+.ui-miniplan {
+  position: relative;
+  width: 100%;
+  height: 104px;
+  padding: 0;
+  border: 1px solid var(--filet-fort);
+  border-radius: var(--rayon);
+  background: color-mix(in srgb, var(--nuit) 88%, transparent);
+  box-shadow: var(--ombre);
+  cursor: pointer;
+  transition: scale 150ms ease-out;
+}
+
+.ui-miniplan:active {
+  scale: 0.96;
+}
+
+.ui-miniplan > svg {
+  border-radius: var(--rayon);
+  overflow: hidden;
 }
 
 .ui-bouton-carnet {
-  padding: 0 10px 0 14px;
+  justify-content: space-between;
+  padding: 0 8px 0 10px;
 }
 
 .ui-pastille {
   min-width: 26px;
   padding: 2px 6px;
-  border-radius: 2px;
-  background: color-mix(in srgb, var(--texteDoux) 18%, transparent);
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
+  border-radius: var(--rayon);
+  background: var(--teinte);
+  font: 600 var(--t-meta) var(--police-titre);
+  font-variant-numeric: tabular-nums lining-nums;
+  text-align: center;
 }
+
+/* ───────── En bas : œuvre retenue et options ───────── */
 
 .ui-retenue {
   --accent: var(--reussite);
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bas) + 56px);
+  z-index: 2;
   display: flex;
   align-items: stretch;
-  width: min(100%, 420px);
+  width: min(calc(100% - var(--gauche) - var(--droite)), 420px);
   border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent);
-  border-left-width: 3px;
-  border-radius: 3px;
+  border-radius: var(--rayon);
   background: var(--panneau);
-  box-shadow: 0 0 24px color-mix(in srgb, var(--accent) 18%, transparent);
-  animation: ui-monte 260ms var(--sortie);
+  box-shadow: var(--ombre);
+  translate: -50% 0;
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
+}
+
+@starting-style {
+  .ui-retenue {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.ui-retenue.sort {
+  opacity: 0;
+  transform: translateY(6px);
 }
 
 .ui-retenue[data-nature='souvenir'] {
@@ -356,11 +460,17 @@ canvas:focus-visible {
   min-height: 56px;
   padding: 6px 4px 6px 12px;
   border: 0;
+  border-radius: var(--rayon) 0 0 var(--rayon);
   background: transparent;
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.ui-retenue-corps:active {
+  background: var(--teinte);
 }
 
 .ui-retenue-emoji {
@@ -375,7 +485,6 @@ canvas:focus-visible {
 }
 
 .ui-retenue-texte .ui-surtitre {
-  font-size: 12px;
   color: var(--accent);
 }
 
@@ -383,50 +492,129 @@ canvas:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--police-titre);
-  font-size: 18px;
+  font: var(--t-lecture) var(--police-titre);
 }
 
 .ui-retenue-lacher {
   align-self: center;
   margin-right: 6px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--texteDoux);
 }
 
-/* ───────── Feuilles ───────── */
+.ui-options {
+  position: absolute;
+  right: var(--droite);
+  bottom: var(--bas);
+  z-index: 7;
+  display: flex;
+  gap: 8px;
+}
+
+/* Quand un panneau ou le carnet occupe l'écran, les options s'effacent. */
+.ui:has(.ui-panneau[data-ouvert='oui'], .ui-feuille-carnet[data-ouverte='oui']) .ui-options {
+  visibility: hidden;
+}
+
+.ui-menu-ancre {
+  position: relative;
+}
+
+.ui-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  min-width: 260px;
+  padding: 3px;
+  border: 1px solid var(--filet-fort);
+  border-radius: var(--rayon-grand);
+  background: var(--panneau-plein);
+  box-shadow: var(--ombre);
+  transform-origin: bottom right;
+  animation: ui-menu-entree 150ms ease-out;
+}
+
+.ui-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--rayon);
+  background: transparent;
+  color: var(--texte);
+  font: 400 var(--t-texte) var(--police-texte);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.ui-menu-item:focus-visible,
+.ui-menu-item:active {
+  background: var(--teinte);
+}
+
+@media (hover: hover) {
+  .ui-menu-item:hover {
+    background: var(--teinte);
+  }
+}
+
+.ui-interrupteur {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  border: 1px solid var(--filet-fort);
+  border-radius: 999px;
+  background: var(--nuit);
+  transition: background-color 150ms ease-out;
+}
+
+.ui-interrupteur::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--texteDoux);
+  transition:
+    translate 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+[aria-checked='true'] > .ui-interrupteur {
+  border-color: var(--souvenir);
+  background: color-mix(in srgb, var(--souvenir) 25%, var(--nuit));
+}
+
+[aria-checked='true'] > .ui-interrupteur::after {
+  translate: 14px 0;
+  background: var(--souvenir);
+}
+
+/* ───────── Feuille du cartel ───────── */
 
 .ui-feuille {
   --accent: var(--texte);
   position: absolute;
   inset: auto 0 0;
-  z-index: 2;
+  z-index: 5;
   display: flex;
   flex-direction: column;
-  max-height: min(74dvh, 640px);
+  max-height: min(80dvh, 680px);
   padding-bottom: var(--bas);
   border-top: 1px solid var(--filet-fort);
-  border-radius: 10px 10px 0 0;
+  border-radius: var(--rayon-grand) var(--rayon-grand) 0 0;
   background: var(--panneau-plein);
-  box-shadow: 0 -16px 40px rgb(0 0 0 / 0.5);
+  box-shadow: 0 -20px 48px rgb(0 0 0 / 0.55);
   transform: translateY(calc(100% + 24px));
   visibility: hidden;
   transition:
-    transform 340ms var(--sortie),
-    visibility 0s linear 340ms;
-}
-
-.ui-feuille::before {
-  content: '';
-  position: absolute;
-  top: 7px;
-  left: 50%;
-  width: 36px;
-  height: 4px;
-  margin-left: -18px;
-  border-radius: 2px;
-  background: var(--filet-fort);
+    transform 220ms var(--renvoi),
+    visibility 0s linear 220ms;
 }
 
 .ui-feuille[data-ouverte='oui'] {
@@ -437,21 +625,17 @@ canvas:focus-visible {
     visibility 0s;
 }
 
-.ui-feuille-cartel {
-  z-index: 3;
-  max-height: min(80dvh, 680px);
-}
-
-.ui-feuille-cartel[data-nature='reussite'] {
+.ui-feuille[data-nature='reussite'] {
   --accent: var(--reussite);
 }
-.ui-feuille-cartel[data-nature='souvenir'] {
+.ui-feuille[data-nature='souvenir'],
+.ui-feuille[data-nature='retrouve'] {
   --accent: var(--souvenir);
 }
-.ui-feuille-cartel[data-nature='fantome'] {
+.ui-feuille[data-nature='fantome'] {
   --accent: var(--fantome);
 }
-.ui-feuille-cartel[data-nature='ombre'] {
+.ui-feuille[data-nature='ombre'] {
   --accent: var(--texteDoux);
 }
 
@@ -459,19 +643,23 @@ canvas:focus-visible {
   display: flex;
   align-items: flex-start;
   gap: 12px;
-  padding: 22px var(--droite) 10px var(--gauche);
-  padding-left: max(20px, env(safe-area-inset-left));
-  padding-right: max(12px, env(safe-area-inset-right));
+  padding: 16px max(12px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left));
+}
+
+.ui-feuille-titres {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-feuille-surtitre {
+  margin-bottom: 2px;
+  color: var(--accent);
+  font: italic 500 var(--t-meta) / 1.2 var(--police-titre);
 }
 
 .ui-feuille-titre {
-  flex: 1;
-  min-width: 0;
-  padding-top: 6px;
-  font-family: var(--police-titre);
-  font-size: 26px;
-  font-weight: 500;
-  line-height: 1.15;
+  padding-top: 4px;
+  font: 500 var(--t-titre) / 1.15 var(--police-titre);
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -481,19 +669,11 @@ canvas:focus-visible {
   outline: none;
 }
 
-.ui-feuille-fermer {
-  border-color: transparent;
-  background: transparent;
-  color: var(--texteDoux);
-}
-
 .ui-feuille-corps {
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 0 max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
 }
-
-/* Cartel */
 
 .ui-cartel-entete {
   display: flex;
@@ -509,7 +689,7 @@ canvas:focus-visible {
   height: 60px;
   flex: none;
   border: 1px solid color-mix(in srgb, var(--accent) 50%, transparent);
-  background: radial-gradient(circle at 50% 70%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
+  border-radius: var(--rayon);
   font-size: 32px;
   line-height: 1;
 }
@@ -526,43 +706,22 @@ canvas:focus-visible {
   gap: 2px;
 }
 
+/* La nature de l'œuvre, seule capitale de l'interface : la convention des cartels de musée. */
 .ui-cartel-nature > span:first-child {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--accent);
+  font-size: var(--t-note);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .ui-cartel-annee {
-  font-family: var(--police-titre);
-  font-size: 22px;
+  font: var(--t-titre-2) var(--police-titre);
   font-variant-numeric: lining-nums;
 }
 
-.ui-cartel-texte {
-  font-size: 17px;
-  line-height: 1.55;
-  text-wrap: pretty;
-}
-
-.ui-masque {
-  color: var(--fantome);
-  opacity: 0.75;
-  letter-spacing: -0.04em;
-  font-family: var(--police-texte);
-}
-
-.ui-feuille-titre .ui-masque {
-  font-size: 0.8em;
-  overflow-wrap: anywhere;
-}
-
 .ui-cartel-evoque {
-  margin: -2px 0 14px;
-  padding: 8px 12px;
-  border-left: 3px solid var(--fantome);
-  background: color-mix(in srgb, var(--fantome) 10%, transparent);
+  margin: 0 0 14px;
   line-height: 1.5;
 }
 
@@ -574,17 +733,55 @@ canvas:focus-visible {
   color: var(--fantome);
 }
 
-.ui-cartel-aide {
-  margin-top: 12px;
-  color: var(--texteDoux);
-  font-size: 16px;
+.ui-cartel-texte {
+  font-size: var(--t-lecture);
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.ui-masque {
+  color: var(--fantome);
+  opacity: 0.5;
+  font-family: var(--police-masque);
+  letter-spacing: -0.12em;
+}
+
+.ui-feuille-titre .ui-masque {
+  font-size: 0.8em;
+  overflow-wrap: anywhere;
+}
+
+/* Récit d'un souvenir : une citation ouverte par un guillemet, comme sur un cartel. */
+.ui-cartel-recit {
+  margin: 16px 0 0;
+}
+
+.ui-cartel-recit .ui-surtitre {
+  color: var(--souvenir);
+}
+
+.ui-cartel-recit blockquote,
+.ui-souvenir-recit {
+  margin: 4px 0 0;
+  font: italic var(--t-lecture) / 1.5 var(--police-titre);
+  text-wrap: pretty;
+}
+
+:is(.ui-cartel-recit blockquote, .ui-souvenir-recit)::before {
+  content: '« ';
+  color: var(--souvenir);
+}
+
+:is(.ui-cartel-recit blockquote, .ui-souvenir-recit)::after {
+  content: ' »';
+  color: var(--souvenir);
 }
 
 .ui-etiquettes {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  margin-top: 14px;
+  margin: 14px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -592,9 +789,9 @@ canvas:focus-visible {
 .ui-etiquettes li {
   padding: 3px 9px;
   border: 1px solid var(--filet-fort);
-  border-radius: 2px;
+  border-radius: var(--rayon);
   color: var(--texteDoux);
-  font-size: 15px;
+  font-size: var(--t-meta);
 }
 
 .ui-sources {
@@ -633,57 +830,173 @@ canvas:focus-visible {
   min-height: 48px;
 }
 
-/* Carnet */
+/* Souvenir retrouvé : une feuille compacte qui laisse voir la sculpture au-dessus. */
+.ui-feuille[data-nature='retrouve'] {
+  max-height: 50dvh;
+  border-top-color: var(--souvenir);
+}
+
+.ui-feuille[data-nature='retrouve'] .ui-feuille-titre {
+  font-size: var(--t-titre-2);
+}
+
+.ui-souvenir-continuer {
+  flex: 1 1 100%;
+}
+
+.ui-feuille.joue .ui-feuille-titre {
+  animation: ui-balayage 1000ms var(--sortie) 150ms both;
+}
+
+.ui-feuille.joue .ui-souvenir-recit {
+  animation: ui-monte 600ms var(--sortie) 500ms both;
+}
+
+/* ───────── Carnet et plan : grands panneaux à droite ───────── */
+
+.ui-panneau,
+.ui-feuille.ui-feuille-carnet {
+  inset: var(--haut) var(--droite) var(--bas) var(--gauche);
+  z-index: 4;
+  width: auto;
+  max-height: none;
+  padding-bottom: 8px;
+  border: 1px solid var(--filet-fort);
+  border-radius: var(--rayon-grand);
+  background: var(--panneau-plein);
+  box-shadow: var(--ombre-grande);
+  transform: translateX(calc(100% + 32px));
+}
+
+.ui-feuille.ui-feuille-carnet[data-ouverte='oui'] {
+  transform: none;
+}
+
+.ui-panneau {
+  position: absolute;
+  bottom: auto;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--haut) - var(--bas));
+  visibility: hidden;
+  transition:
+    transform 220ms var(--renvoi),
+    visibility 0s linear 220ms;
+}
+
+.ui-panneau[data-ouvert='oui'] {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 320ms var(--sortie),
+    visibility 0s;
+}
+
+.ui-panneau-tete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 4px 16px;
+}
+
+.ui-panneau-titre {
+  flex: 1;
+  font: 500 var(--t-titre-2) var(--police-titre);
+}
+
+.ui-panneau-titre:focus {
+  outline: none;
+}
+
+.ui-panneau-aide {
+  padding: 0 16px 8px;
+  color: var(--texteDoux);
+}
+
+.ui-panneau-plan {
+  flex: none;
+  min-height: 0;
+  max-height: 62dvh;
+  margin: 0 16px;
+  aspect-ratio: var(--ratio-plan, 4 / 3);
+  border: 1px solid var(--filet);
+  border-radius: var(--rayon);
+  background: var(--nuit);
+}
+
+@media (min-width: 700px) {
+  .ui-panneau,
+  .ui-feuille.ui-feuille-carnet {
+    left: auto;
+    width: min(480px, 46vw);
+  }
+}
+
+/* Carnet rangé par salle */
 
 .ui-carnet-aide {
   margin-bottom: 14px;
   color: var(--texteDoux);
 }
 
-.ui-carnet-groupe {
-  --accent: var(--reussite);
-  margin-bottom: 18px;
+.ui-carnet-section {
+  margin-bottom: 14px;
 }
 
-.ui-carnet-souvenir {
-  --accent: var(--souvenir);
+.ui-carnet-salle-titre {
+  margin: 0 0 2px;
 }
 
-.ui-carnet-fantome {
-  --accent: var(--fantome);
-}
-
-.ui-carnet-fantome .ui-carnet-emoji {
-  color: var(--fantome);
-  font-family: var(--police-titre);
-  font-size: 22px;
-}
-
-.ui-carnet-fantome .ui-masque {
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-
-.ui-carnet-titre {
+.ui-carnet-salle {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
-  margin-bottom: 6px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
-  color: var(--accent);
-  font-family: var(--police-titre);
-  font-size: 19px;
-  font-weight: 500;
-  font-style: italic;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 0;
+  border: 0;
+  border-bottom: 1px solid var(--filet-fort);
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
 }
 
-.ui-carnet-nombre {
-  font-family: var(--police-texte);
-  font-size: 14px;
-  font-style: normal;
-  font-variant-numeric: tabular-nums;
+.ui-carnet-salle:active {
+  background: var(--teinte);
+}
+
+.ui-carnet-salle-texte {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ui-carnet-salle-nom {
+  font: 500 var(--t-titre-2) var(--police-titre);
+}
+
+.ui-carnet-salle-par {
   color: var(--texteDoux);
+  font-weight: 400;
+  font-size: var(--t-meta);
+}
+
+.ui-carnet-ici {
+  color: var(--souvenir);
+  font: italic 500 var(--t-meta) var(--police-titre);
+  white-space: nowrap;
+}
+
+.ui-carnet-aller {
+  color: var(--texteDoux);
+}
+
+.ui-carnet-salle.est-courante .ui-carnet-salle-nom {
+  color: var(--souvenir);
 }
 
 .ui-carnet-liste {
@@ -692,14 +1005,14 @@ canvas:focus-visible {
 }
 
 .ui-carnet-item {
+  --accent: var(--reussite);
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
   min-height: 56px;
-  padding: 6px 10px 6px 8px;
+  padding: 6px 8px;
   border: 0;
-  border-left: 3px solid transparent;
   border-bottom: 1px solid var(--filet);
   background: transparent;
   color: var(--texte);
@@ -709,9 +1022,18 @@ canvas:focus-visible {
   transition: background-color 150ms ease-out;
 }
 
+.ui-carnet-item-souvenir {
+  --accent: var(--souvenir);
+}
+
+.ui-carnet-item-fantome {
+  --accent: var(--fantome);
+}
+
 @media (hover: hover) {
-  .ui-carnet-item:hover {
-    background: color-mix(in srgb, var(--accent) 8%, transparent);
+  .ui-carnet-item:hover,
+  .ui-carnet-salle:hover {
+    background: color-mix(in srgb, var(--accent, var(--texteDoux)) 8%, transparent);
   }
 }
 
@@ -720,8 +1042,8 @@ canvas:focus-visible {
 }
 
 .ui-carnet-item.est-retenue {
-  border-left-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent);
 }
 
 .ui-carnet-emoji {
@@ -729,6 +1051,12 @@ canvas:focus-visible {
   font-size: 26px;
   line-height: 1;
   text-align: center;
+}
+
+.ui-carnet-item-fantome .ui-carnet-emoji {
+  color: var(--fantome);
+  font-family: var(--police-titre);
+  font-size: var(--t-titre-2);
 }
 
 .ui-carnet-texte {
@@ -739,20 +1067,23 @@ canvas:focus-visible {
 }
 
 .ui-carnet-nom {
-  font-size: 17px;
   line-height: 1.3;
+}
+
+.ui-carnet-item-fantome .ui-masque {
+  overflow-wrap: anywhere;
 }
 
 .ui-carnet-annee {
   color: var(--texteDoux);
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
+  font: var(--t-meta) var(--police-titre);
+  font-variant-numeric: lining-nums;
 }
 
 .ui-carnet-etiquettes {
   margin-top: 1px;
   color: var(--texteDoux);
-  font-size: 14px;
+  font-size: var(--t-meta);
   line-height: 1.35;
 }
 
@@ -761,56 +1092,176 @@ canvas:focus-visible {
   font-weight: 700;
 }
 
-.ui-carnet-marque {
-  padding: 2px 8px;
-  border: 1px solid var(--accent);
-  border-radius: 2px;
-  color: var(--accent);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+.ui-carnet-vide {
+  padding: 8px 0;
+  color: var(--texteDoux);
 }
 
-/* Panneaux latéraux : grand écran et téléphone en paysage. */
-@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
-  .ui-feuille {
-    border: 1px solid var(--filet-fort);
-    border-radius: 6px;
-    padding-bottom: 8px;
-    box-shadow: 0 20px 48px rgb(0 0 0 / 0.5);
-  }
+/* ───────── Plan (SVG, en mètres) ───────── */
 
-  .ui-feuille::before {
-    display: none;
-  }
+.ui-plan {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
-  .ui-feuille-carnet {
-    inset: calc(var(--haut) + 64px) var(--droite) calc(var(--bas) + 64px) auto;
-    width: min(380px, 42vw);
-    max-height: none;
-    transform: translateX(calc(100% + 32px));
-  }
+.ui-plan :is(.ui-plan-forme, .ui-plan-point, .ui-plan-onde, .ui-plan-joueur circle) {
+  vector-effect: non-scaling-stroke;
+}
 
-  .ui-feuille-cartel {
-    inset: auto auto calc(var(--bas) + 64px) var(--gauche);
-    width: min(440px, 46vw);
-    max-height: calc(100dvh - var(--haut) - var(--bas) - 136px);
-    transform: translateX(calc(-100% - 32px));
-  }
+.ui-plan-forme {
+  fill: color-mix(in srgb, var(--pierre) 85%, var(--nuit));
+  stroke: color-mix(in srgb, var(--texteDoux) 50%, transparent);
+  stroke-width: 1px;
+  transition: fill 150ms ease-out;
+}
 
-  .ui-feuille-tete {
-    padding-top: 14px;
+.ui-plan-salle.est-courante .ui-plan-forme {
+  fill: color-mix(in srgb, var(--souvenir) 16%, var(--pierre));
+  stroke: var(--souvenir);
+  stroke-width: 1.5px;
+}
+
+.ui-plan-portes rect {
+  fill: color-mix(in srgb, var(--pierre) 85%, var(--nuit));
+}
+
+.ui-plan-numero {
+  fill: var(--texteDoux);
+  font-family: var(--police-titre);
+  font-size: 1.9px;
+  pointer-events: none;
+}
+
+.ui-plan-point {
+  stroke: var(--nuit);
+  stroke-width: 1px;
+}
+
+.ui-plan-point-reussite {
+  fill: var(--reussite);
+}
+
+.ui-plan-point-souvenir {
+  fill: var(--souvenir);
+}
+
+.ui-plan-point-ombre {
+  fill: var(--nuit);
+  stroke: color-mix(in srgb, var(--texteDoux) 70%, transparent);
+}
+
+.ui-plan-point-fantome {
+  fill: color-mix(in srgb, var(--fantome) 35%, transparent);
+  stroke: var(--fantome);
+  stroke-dasharray: 2 1.5;
+}
+
+.ui-plan-point.clignote {
+  fill: var(--indice);
+  stroke: var(--indice);
+  stroke-dasharray: none;
+  animation: ui-clignote 900ms ease-in-out infinite;
+}
+
+.ui-plan-onde {
+  fill: none;
+  stroke: var(--indice);
+  stroke-width: 1px;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ui-onde 1.4s ease-out infinite;
+}
+
+.ui-plan-cible {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.ui-plan-joueur {
+  fill: var(--texte);
+  pointer-events: none;
+}
+
+.ui-plan-joueur circle {
+  stroke: var(--nuit);
+  stroke-width: 1px;
+}
+
+.ui-plan-regard {
+  fill: color-mix(in srgb, var(--texte) 22%, transparent);
+}
+
+.ui-plan-grand .ui-plan-salle {
+  cursor: pointer;
+}
+
+.ui-plan-grand .ui-plan-salle:focus {
+  outline: none;
+}
+
+.ui-plan-grand .ui-plan-salle:focus-visible .ui-plan-forme {
+  stroke: var(--souvenir);
+  stroke-width: 2.5px;
+}
+
+.ui-plan-grand .ui-plan-salle:active .ui-plan-forme {
+  fill: color-mix(in srgb, var(--pierre) 65%, var(--texteDoux));
+}
+
+@media (hover: hover) {
+  .ui-plan-grand .ui-plan-salle:hover .ui-plan-forme {
+    fill: color-mix(in srgb, var(--pierre) 65%, var(--texteDoux));
   }
+}
+
+.ui-plan-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 8px 16px 4px;
+  color: var(--texteDoux);
+  font-size: var(--t-meta);
+}
+
+.ui-legende::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+
+.ui-legende-joueur::before {
+  background: var(--texte);
+}
+.ui-legende-reussite::before {
+  background: var(--reussite);
+}
+.ui-legende-souvenir::before {
+  background: var(--souvenir);
+}
+.ui-legende-ombre::before {
+  border: 1.5px solid var(--texteDoux);
+}
+.ui-legende-fantome::before {
+  border: 1.5px dashed var(--fantome);
+  background: color-mix(in srgb, var(--fantome) 35%, transparent);
+}
+.ui-legende-indice::before {
+  background: var(--indice);
 }
 
 /* ───────── Annonces ───────── */
 
 .ui-annonces {
   position: absolute;
-  top: calc(var(--haut) + 176px);
+  top: calc(var(--haut) + 168px);
   left: var(--gauche);
   right: var(--droite);
+  z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -819,188 +1270,174 @@ canvas:focus-visible {
 
 .ui-toast {
   --accent: var(--texteDoux);
+  position: relative;
   width: min(100%, 460px);
-  padding: 10px 14px 12px;
-  border-left: 3px solid var(--accent);
-  border-radius: 2px;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: var(--rayon);
   background: var(--panneau);
-  box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
-  animation: ui-descend 280ms var(--sortie);
+  box-shadow: var(--ombre);
   transition:
     opacity 200ms ease-out,
-    transform 200ms ease-out;
+    transform 280ms var(--sortie),
+    height 200ms ease-out,
+    margin 200ms ease-out;
+}
+
+@starting-style {
+  .ui-toast {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
 }
 
 .ui-toast[data-sortie] {
+  margin-bottom: -8px;
+  overflow: hidden;
   opacity: 0;
   transform: translateY(-6px);
-}
-
-.ui-toast .ui-surtitre {
-  font-size: 12px;
-  color: var(--accent);
-}
-
-.ui-toast-texte {
-  margin-top: 2px;
-  text-wrap: pretty;
 }
 
 .ui-toast-indice {
   --accent: var(--indice);
 }
 
-.ui-toast-brule {
-  --accent: var(--alerte);
-  box-shadow:
-    0 10px 28px rgb(0 0 0 / 0.4),
-    0 0 22px color-mix(in srgb, var(--alerte) 30%, transparent);
-}
-
 .ui-toast-decouverte {
   --accent: var(--reussite);
 }
 
-.ui-toast-emoji {
-  font-size: 18px;
+.ui-toast-salle,
+.ui-toast-info {
+  --accent: var(--souvenir);
 }
 
-/* Le moment « Souvenir retrouvé » */
+.ui-toast .ui-surtitre {
+  color: var(--accent);
+}
 
-.ui-moment {
+.ui-toast-corps {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  border: 0;
+  border-radius: var(--rayon);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.ui-toast:has(.ui-toast-fermer) .ui-toast-corps {
+  padding-right: 52px;
+}
+
+.ui-toast-action {
+  cursor: pointer;
+  transition: background-color 150ms ease-out;
+}
+
+.ui-toast-action:active {
+  background: var(--teinte);
+}
+
+.ui-toast-action:focus-visible {
+  outline-offset: -2px;
+}
+
+.ui-toast-texte {
+  display: block;
+  margin-top: 2px;
+  text-wrap: pretty;
+}
+
+.ui-toast-emoji {
+  font-size: var(--t-lecture);
+}
+
+.ui-toast-fermer {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+/* ───────── Tutoriel : bulle fixe en bas, anneau sur la cible ───────── */
+
+.ui-tuto {
   position: fixed;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: calc(var(--haut) + 24px) var(--droite) calc(var(--bas) + 24px) var(--gauche);
-  border: 0;
-  background: transparent;
-  color: var(--texte);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  z-index: 6;
+  pointer-events: none;
 }
 
-.ui-moment[open] {
-  display: grid;
-  place-items: center;
-}
-
-.ui-moment::backdrop {
-  background: transparent;
-}
-
-.ui-moment-voile {
+.ui-tuto-anneau {
   position: absolute;
-  inset: 0;
-  background: radial-gradient(ellipse 70% 55% at 50% 46%, color-mix(in srgb, var(--nuit) 82%, transparent), transparent 75%);
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
 }
 
-.ui-moment-contenu {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  max-width: 560px;
-  text-align: center;
+.ui-tuto[data-cible='non'] .ui-tuto-anneau {
+  display: none;
 }
 
-.ui-moment-surtitre {
-  color: var(--souvenir);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  text-shadow: 0 0 18px color-mix(in srgb, var(--souvenir) 70%, transparent);
-}
-
-.ui-moment-emoji {
-  position: relative;
-  margin: 18px 0 10px;
-  font-size: 68px;
-  line-height: 1;
-}
-
-.ui-moment-emoji::before {
+.ui-tuto-anneau::before,
+.ui-tuto-anneau::after {
   content: '';
   position: absolute;
-  inset: -40px;
-  z-index: -1;
+  top: -28px;
+  left: -28px;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--souvenir);
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--souvenir) 45%, transparent), transparent 65%);
+  animation: ui-anneau 1.6s ease-out infinite;
 }
 
-.ui-moment-filet {
-  display: block;
-  width: min(260px, 70vw);
-  height: 1px;
-  margin-bottom: 14px;
-  background: linear-gradient(to right, transparent, var(--souvenir), transparent);
+.ui-tuto-anneau::after {
+  animation-delay: 0.8s;
 }
 
-.ui-moment-titre {
-  font-family: var(--police-titre);
-  font-size: clamp(30px, 8.5vw, 48px);
-  font-weight: 500;
-  line-height: 1.08;
-  text-wrap: balance;
-  text-shadow: 0 2px 24px var(--nuit);
+.ui-tuto-bulle {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bas) + 128px);
+  width: min(380px, calc(100vw - var(--gauche) - var(--droite)));
+  padding: 12px 16px 14px;
+  border: 1px solid color-mix(in srgb, var(--souvenir) 60%, transparent);
+  border-radius: var(--rayon);
+  background: var(--panneau-plein);
+  box-shadow: var(--ombre);
+  translate: -50% 0;
 }
 
-.ui-moment-annee {
-  margin-top: 6px;
+.ui-tuto-bulle.entre {
+  animation: ui-fondu 200ms ease-out;
+}
+
+.ui-tuto-bulle .ui-surtitre {
   color: var(--souvenir);
-  font-family: var(--police-titre);
-  font-size: 22px;
-  font-variant-numeric: lining-nums;
 }
 
-.ui-moment-salle {
-  margin-top: 22px;
-  padding: 8px 14px;
-  border-top: 1px solid var(--filet-fort);
-  border-bottom: 1px solid var(--filet-fort);
-  color: var(--texte);
-  background: color-mix(in srgb, var(--nuit) 70%, transparent);
+.ui-tuto-texte {
+  margin-top: 2px;
+  text-wrap: pretty;
 }
 
-.ui-moment-salle em {
-  font-family: var(--police-titre);
-  font-style: italic;
-  color: var(--reussite);
+.ui-tuto-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 12px;
 }
 
-.joue .ui-moment-voile {
-  animation: ui-fondu 500ms ease-out both;
+.ui-tuto-actions .ui-bouton {
+  pointer-events: auto;
 }
-.joue .ui-moment-surtitre {
-  animation: ui-espace-lettres 900ms var(--sortie) both;
-}
-.joue .ui-moment-emoji {
-  animation: ui-materialise 1100ms var(--sortie) 150ms both;
-}
-.joue .ui-moment-emoji::before {
-  animation: ui-halo 1600ms ease-out 150ms both;
-}
-.joue .ui-moment-filet {
-  animation: ui-filet 900ms var(--sortie) 500ms both;
-}
-.joue .ui-moment-titre {
-  animation: ui-balayage 1000ms var(--sortie) 650ms both;
-}
-.joue .ui-moment-annee {
-  animation: ui-fondu 500ms ease-out 1300ms both;
-}
-.joue .ui-moment-recit {
-  animation: ui-monte 700ms var(--sortie) 1500ms both;
-}
-.joue .ui-moment-continuer {
-  animation: ui-fondu 500ms ease-out 2100ms both;
-}
-.joue .ui-moment-salle {
-  animation: ui-monte 600ms var(--sortie) 1700ms both;
+
+.ui-tuto-actions .ui-bouton-or {
+  flex: 1 1 auto;
 }
 
 /* ───────── Intro ───────── */
@@ -1020,28 +1457,20 @@ canvas:focus-visible {
   opacity: 0;
 }
 
+/* Le compte à rebours vire du cyan (le futur) à l'or (le présent). */
 .ui-intro-date {
   padding: 0 16px;
   color: var(--souvenir);
-  font-family: var(--police-titre);
-  font-size: clamp(34px, 10vw, 84px);
-  font-weight: 400;
+  font: 400 clamp(34px, 10vw, 84px) var(--police-titre);
   font-variant-numeric: lining-nums tabular-nums;
-  letter-spacing: -0.01em;
   text-align: center;
-  text-shadow: 0 0 28px color-mix(in srgb, var(--souvenir) 55%, transparent);
   transition:
     opacity 450ms ease-out,
     color 600ms ease-out;
 }
 
-.ui-intro.glitch .ui-intro-date {
-  animation: ui-glitch 380ms steps(2, end) infinite;
-}
-
 .ui-intro.arrivee .ui-intro-date {
   color: var(--reussite);
-  text-shadow: 0 0 32px color-mix(in srgb, var(--reussite) 45%, transparent);
   animation: ui-arrivee 900ms var(--sortie) both;
 }
 
@@ -1049,20 +1478,36 @@ canvas:focus-visible {
   animation: none;
 }
 
-.ui-intro.fondu .ui-intro-date {
+.ui-intro.fondu .ui-intro-date,
+.ui-intro.phrases .ui-intro-date {
   opacity: 0;
 }
 
-.ui-intro-flash {
+.ui-intro-phrase {
   position: absolute;
   inset: 0;
-  background: var(--texte);
-  opacity: 0;
+  display: grid;
+  place-items: center;
+  max-width: 22em;
+  margin: auto;
+  padding: 0 24px;
+  color: var(--texte);
+  font: 400 clamp(24px, 6.4vw, 40px) / 1.3 var(--police-titre);
+  text-align: center;
+  text-wrap: balance;
   pointer-events: none;
 }
 
-.ui-intro.flash .ui-intro-flash {
-  animation: ui-flash 700ms ease-out both;
+.ui-intro-phrase.entre {
+  animation: ui-phrase 900ms var(--sortie) both;
+}
+
+.ui-intro-suite {
+  position: absolute;
+  left: var(--gauche);
+  bottom: calc(var(--bas) + 12px);
+  color: var(--texteDoux);
+  font-size: var(--t-meta);
 }
 
 .ui-intro-passer {
@@ -1073,11 +1518,16 @@ canvas:focus-visible {
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--filet);
-  border-radius: 3px;
+  border-radius: var(--rayon);
   background: transparent;
   color: var(--texteDoux);
-  font: 400 16px var(--police-texte);
+  font: 400 var(--t-texte) var(--police-texte);
   cursor: pointer;
+  transition: scale 150ms ease-out;
+}
+
+.ui-intro-passer:active {
+  scale: 0.96;
 }
 
 /* ───────── Fenêtres ───────── */
@@ -1087,12 +1537,15 @@ canvas:focus-visible {
   max-height: calc(100dvh - 32px);
   padding: 26px 24px 22px;
   border: 1px solid var(--filet-fort);
-  border-radius: 6px;
+  border-radius: var(--rayon-grand);
   background: var(--panneau-plein);
   color: var(--texte);
-  box-shadow: 0 24px 64px rgb(0 0 0 / 0.6);
+  box-shadow: var(--ombre-grande);
   overflow-y: auto;
   overscroll-behavior: contain;
+  transition:
+    opacity 150ms ease-out,
+    translate 150ms ease-out;
 }
 
 .ui-fenetre[open] {
@@ -1100,15 +1553,18 @@ canvas:focus-visible {
 }
 
 .ui-fenetre::backdrop {
-  background: rgb(3 5 14 / 0.72);
+  background: color-mix(in srgb, var(--nuit) 75%, transparent);
+  animation: ui-fondu 200ms ease-out;
+}
+
+.ui-fenetre.sort {
+  opacity: 0;
+  translate: 0 6px;
 }
 
 .ui-fenetre-titre {
   padding-right: 40px;
-  font-family: var(--police-titre);
-  font-size: 26px;
-  font-weight: 500;
-  line-height: 1.15;
+  font: 500 var(--t-titre) / 1.15 var(--police-titre);
   text-wrap: balance;
 }
 
@@ -1147,9 +1603,6 @@ canvas:focus-visible {
   position: absolute;
   top: 14px;
   right: 14px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--texteDoux);
 }
 
 .ui-champ-etiquette {
@@ -1163,10 +1616,10 @@ canvas:focus-visible {
   min-height: 48px;
   padding: 10px 12px;
   border: 1px solid var(--filet-fort);
-  border-radius: 3px;
+  border-radius: var(--rayon);
   background: var(--nuit);
   color: var(--texte);
-  font: 400 17px var(--police-texte);
+  font: 400 var(--t-lecture) var(--police-texte);
 }
 
 .ui-champ:focus-visible {
@@ -1178,14 +1631,14 @@ canvas:focus-visible {
   display: block;
   margin-top: 6px;
   color: var(--texteDoux);
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
+  font: var(--t-meta) var(--police-titre);
+  font-variant-numeric: tabular-nums lining-nums;
   text-align: right;
 }
 
 .ui-champ-url {
-  font-size: 16px;
   color: var(--souvenir);
+  font-size: var(--t-texte);
 }
 
 .ui-copie-etat {
@@ -1206,16 +1659,11 @@ canvas:focus-visible {
 
 .ui-plaque-texte {
   color: var(--lumiere);
-  font-family: var(--police-titre);
-  font-size: 18px;
-  font-style: italic;
-  line-height: 1.5;
+  font: italic var(--t-lecture) / 1.5 var(--police-titre);
   text-align: center;
   text-wrap: pretty;
   white-space: pre-line;
 }
-
-/* Comment jouer, À propos */
 
 .ui-fenetre-lecture .ui-fenetre-corps {
   display: flex;
@@ -1239,7 +1687,7 @@ canvas:focus-visible {
 
 .ui-aide-liste li {
   position: relative;
-  padding-left: 40px;
+  padding-left: 32px;
   counter-increment: aide;
   text-wrap: pretty;
 }
@@ -1247,31 +1695,77 @@ canvas:focus-visible {
 .ui-aide-liste li::before {
   content: counter(aide);
   position: absolute;
-  top: -1px;
+  top: -3px;
   left: 0;
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid color-mix(in srgb, var(--reussite) 60%, transparent);
   color: var(--reussite);
-  font-family: var(--police-titre);
+  font: var(--t-titre-2) var(--police-titre);
   font-variant-numeric: lining-nums;
 }
 
 .ui-apropos-titre {
   color: var(--reussite);
-  font-family: var(--police-titre);
-  font-size: 18px;
+  font: italic var(--t-lecture) var(--police-titre);
 }
 
 .ui-apropos-sous-titre {
   margin: 4px 0 0;
   color: var(--texteDoux);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  font: italic 500 var(--t-lecture) var(--police-titre);
+}
+
+/* ───────── Grand écran ───────── */
+
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .ui-feuille-cartel {
+    inset: auto auto var(--bas) var(--gauche);
+    width: min(440px, 46vw);
+    max-height: calc(100dvh - var(--haut) - var(--bas) - 130px);
+    padding-bottom: 8px;
+    border: 1px solid var(--filet-fort);
+    border-radius: var(--rayon-grand);
+    box-shadow: var(--ombre-grande);
+    transform: translateX(calc(-100% - 32px));
+  }
+
+  .ui-feuille[data-nature='retrouve'] {
+    max-height: min(50dvh, calc(100dvh - var(--haut) - var(--bas) - 130px));
+    border-color: var(--souvenir);
+  }
+}
+
+@media (min-width: 900px) {
+  .ui-barre {
+    max-width: 360px;
+  }
+
+  .ui-droite {
+    width: 200px;
+  }
+
+  .ui-miniplan {
+    height: 156px;
+  }
+
+  .ui-retenue {
+    bottom: var(--bas);
+  }
+
+  .ui-annonces {
+    top: var(--haut);
+    left: 400px;
+    right: calc(var(--droite) + 220px);
+  }
+
+  .ui-tuto-bulle {
+    bottom: calc(var(--bas) + 72px);
+  }
+}
+
+/* Téléphone en portrait : la feuille du cartel couvre le bas, les options s'effacent dessous. */
+@media not ((min-width: 900px) or ((orientation: landscape) and (max-height: 520px))) {
+  .ui:has(.ui-feuille-cartel[data-ouverte='oui']) .ui-options {
+    visibility: hidden;
+  }
 }
 
 /* Téléphone : les grandes fenêtres prennent tout l'écran ; les petites se calent en haut, au-dessus du clavier virtuel. */
@@ -1294,650 +1788,32 @@ canvas:focus-visible {
   }
 }
 
-/* ───────── V2 : plan en direct, carnet par salle, tutoriel ───────── */
-
-.ui-temps {
-  grid-column: 1 / -1;
-  color: var(--texteDoux);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
-.ui-bouton-son .ui-icone-muet,
-.ui-bouton-son[data-actif='non'] .ui-icone-son {
-  display: none;
-}
-
-.ui-bouton-son[data-actif='non'] .ui-icone-muet {
-  display: block;
-}
-
-.ui-bouton-son[data-actif='non'] {
-  color: var(--texteDoux);
-}
-
-.ui-menu-interrupteur {
-  justify-content: flex-start;
-}
-
-.ui-interrupteur {
-  position: relative;
-  flex: none;
-  width: 36px;
-  height: 22px;
-  border: 1px solid var(--filet-fort);
-  border-radius: 11px;
-  background: var(--nuit);
-  transition: background-color 150ms ease-out;
-}
-
-.ui-interrupteur::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background: var(--texteDoux);
-  transition: translate 150ms ease-out, background-color 150ms ease-out;
-}
-
-[aria-checked='true'] > .ui-interrupteur {
-  border-color: var(--souvenir);
-  background: color-mix(in srgb, var(--souvenir) 25%, var(--nuit));
-}
-
-[aria-checked='true'] > .ui-interrupteur::after {
-  translate: 14px 0;
-  background: var(--souvenir);
-}
-
-/* Carte (mini et grande) */
-
-.ui-carte {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.ui-carte-forme {
-  fill: color-mix(in srgb, var(--pierre) 85%, var(--nuit));
-  stroke: color-mix(in srgb, var(--texteDoux) 50%, transparent);
-  stroke-width: 0.22;
-}
-
-.ui-carte-salle.est-courante .ui-carte-forme {
-  fill: color-mix(in srgb, var(--souvenir) 16%, var(--pierre));
-  stroke: var(--souvenir);
-  stroke-width: 0.35;
-}
-
-.ui-carte-portes rect {
-  fill: color-mix(in srgb, var(--pierre) 85%, var(--nuit));
-}
-
-.ui-carte-numero {
-  fill: var(--texteDoux);
-  font-family: var(--police-titre);
-  font-size: 1.9px;
-  pointer-events: none;
-}
-
-.ui-carte-point {
-  stroke: var(--nuit);
-  stroke-width: 0.2;
-}
-
-.ui-carte-point-reussite {
-  fill: var(--reussite);
-}
-
-.ui-carte-point-souvenir {
-  fill: var(--souvenir);
-}
-
-.ui-carte-point-ombre {
-  fill: var(--nuit);
-  stroke: color-mix(in srgb, var(--texteDoux) 70%, transparent);
-  stroke-width: 0.25;
-}
-
-.ui-carte-point-fantome {
-  fill: color-mix(in srgb, var(--fantome) 35%, transparent);
-  stroke: var(--fantome);
-  stroke-width: 0.25;
-  stroke-dasharray: 0.5 0.35;
-}
-
-.ui-carte-point.clignote {
-  fill: var(--indice);
-  stroke: var(--indice);
-  stroke-dasharray: none;
-  animation: ui-clignote 900ms ease-in-out infinite;
-}
-
-.ui-carte-onde {
-  fill: none;
-  stroke: var(--indice);
-  stroke-width: 0.25;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: ui-onde 1.4s ease-out infinite;
-}
-
-.ui-carte-joueur {
-  fill: var(--texte);
-  pointer-events: none;
-}
-
-.ui-carte-joueur circle {
-  stroke: var(--nuit);
-  stroke-width: 0.3;
-}
-
-.ui-carte-regard {
-  fill: color-mix(in srgb, var(--texte) 22%, transparent);
-}
-
-.ui-carte-grand .ui-carte-salle {
-  cursor: pointer;
-}
-
-.ui-carte-grand .ui-carte-salle:focus {
-  outline: none;
-}
-
-.ui-carte-grand .ui-carte-salle:focus-visible .ui-carte-forme {
-  stroke: var(--souvenir);
-  stroke-width: 0.6;
-}
-
-@media (hover: hover) {
-  .ui-carte-grand .ui-carte-salle:hover .ui-carte-forme {
-    fill: color-mix(in srgb, var(--pierre) 65%, var(--texteDoux));
+/* Téléphone en paysage */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ui-feuille-cartel {
+    inset: var(--haut) auto var(--bas) var(--gauche);
+    max-height: none;
   }
-}
 
-/* Mini-carte (téléphone) */
-
-.ui-minicarte {
-  position: absolute;
-  top: calc(var(--haut) + 60px);
-  right: var(--droite);
-  width: 132px;
-  height: 104px;
-  padding: 0;
-  border: 1px solid var(--filet-fort);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--nuit) 88%, transparent);
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
-  overflow: hidden;
-  cursor: pointer;
-}
-
-.ui-minicarte-etiquette {
-  position: absolute;
-  left: 6px;
-  bottom: 4px;
-  color: var(--texteDoux);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  pointer-events: none;
-}
-
-/* Panneau du plan (et du carnet sur grand écran) */
-
-.ui-panneau {
-  position: absolute;
-  top: calc(var(--haut) + 60px);
-  right: var(--droite);
-  bottom: var(--bas);
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  width: min(calc(100vw - var(--gauche) - var(--droite)), 420px);
-  border: 1px solid var(--filet-fort);
-  border-radius: 6px;
-  background: var(--panneau-plein);
-  box-shadow: 0 20px 48px rgb(0 0 0 / 0.5);
-  transform: translateX(calc(100% + 32px));
-  visibility: hidden;
-  transition:
-    transform 320ms var(--sortie),
-    visibility 0s linear 320ms;
-}
-
-.ui-panneau[data-ouvert='oui'] {
-  transform: none;
-  visibility: visible;
-  transition:
-    transform 320ms var(--sortie),
-    visibility 0s;
-}
-
-.ui-panneau-plan {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.ui-panneau-tete {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 8px 4px 16px;
-}
-
-.ui-panneau-titre {
-  flex: 1;
-  font-family: var(--police-titre);
-  font-size: 22px;
-  font-weight: 500;
-}
-
-.ui-panneau-titre:focus {
-  outline: none;
-}
-
-.ui-panneau-replier {
-  border-color: transparent;
-  background: transparent;
-  color: var(--texteDoux);
-}
-
-.ui-panneau-replier .ui-icone-replier,
-[data-ecran='large'] .ui-panneau-replier .ui-icone-fermer {
-  display: none;
-}
-
-[data-ecran='large'] .ui-panneau-replier .ui-icone-replier {
-  display: block;
-}
-
-.ui-panneau-carte {
-  flex: 1;
-  min-height: 160px;
-  margin: 0 12px;
-  border: 1px solid var(--filet);
-  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--pierre) 35%, transparent), transparent 75%), var(--nuit);
-}
-
-.ui-carte-legende {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  padding: 8px 16px 12px;
-  color: var(--texteDoux);
-  font-size: 14px;
-}
-
-.ui-legende::before {
-  content: '';
-  display: inline-block;
-  width: 10px;
-  height: 10px;
-  margin-right: 6px;
-  border-radius: 50%;
-  vertical-align: 0;
-}
-
-.ui-legende-joueur::before {
-  background: var(--texte);
-}
-.ui-legende-reussite::before {
-  background: var(--reussite);
-}
-.ui-legende-souvenir::before {
-  background: var(--souvenir);
-}
-.ui-legende-ombre::before {
-  border: 1.5px solid var(--texteDoux);
-}
-.ui-legende-fantome::before {
-  border: 1.5px dashed var(--fantome);
-  background: color-mix(in srgb, var(--fantome) 35%, transparent);
-}
-
-.ui-panneau-carnet {
-  display: none;
-}
-
-.ui-onglet {
-  display: none;
-}
-
-
-/* Carnet rangé par salle */
-
-.ui-carnet-section {
-  margin-bottom: 14px;
-}
-
-.ui-carnet-salle-titre {
-  margin: 0 0 2px;
-}
-
-.ui-carnet-salle {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 48px;
-  padding: 6px 4px;
-  border: 0;
-  border-bottom: 1px solid var(--filet-fort);
-  background: transparent;
-  color: var(--texte);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.ui-carnet-salle-texte {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.ui-carnet-salle-nom {
-  font-family: var(--police-titre);
-  font-size: 19px;
-  font-weight: 500;
-}
-
-.ui-carnet-salle-par {
-  color: var(--texteDoux);
-  font-size: 14px;
-  font-style: italic;
-}
-
-.ui-carnet-aller {
-  color: var(--texteDoux);
-}
-
-.ui-carnet-ici {
-  padding: 2px 8px;
-  border: 1px solid var(--souvenir);
-  border-radius: 2px;
-  color: var(--souvenir);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.ui-carnet-salle.est-courante .ui-carnet-salle-nom {
-  color: var(--souvenir);
-}
-
-.ui-carnet-item-reussite {
-  --accent: var(--reussite);
-}
-
-.ui-carnet-item-souvenir {
-  --accent: var(--souvenir);
-}
-
-.ui-carnet-item-fantome {
-  --accent: var(--fantome);
-}
-
-.ui-carnet-item-fantome .ui-carnet-emoji {
-  color: var(--fantome);
-  font-family: var(--police-titre);
-  font-size: 22px;
-}
-
-.ui-carnet-item-fantome .ui-masque {
-  font-size: 15px;
-  overflow-wrap: anywhere;
-}
-
-.ui-carnet-vide {
-  padding: 8px 4px;
-  color: var(--texteDoux);
-  font-size: 15px;
-}
-
-/* Toasts refermables */
-
-.ui-toast {
-  position: relative;
-}
-
-.ui-toast:has(.ui-toast-fermer) {
-  padding-right: 52px;
-}
-
-.ui-toast-fermer {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  border-color: transparent;
-  background: transparent;
-  color: var(--texteDoux);
-}
-
-/* Cartel : récit d'un souvenir */
-
-.ui-cartel-recit {
-  margin: 16px 0 4px;
-  padding: 10px 0 0 14px;
-  border-left: 2px solid var(--souvenir);
-}
-
-.ui-cartel-recit blockquote {
-  margin: 4px 0 0;
-  font-family: var(--police-titre);
-  font-size: 17px;
-  font-style: italic;
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-.ui-cartel-recit .ui-surtitre {
-  color: var(--souvenir);
-  font-size: 12px;
-}
-
-/* Moment « Souvenir retrouvé » : récit et bouton */
-
-.ui-moment-recit {
-  max-width: 34em;
-  margin-top: 18px;
-  font-family: var(--police-titre);
-  font-size: 19px;
-  font-style: italic;
-  line-height: 1.5;
-  text-wrap: pretty;
-  text-shadow: 0 1px 12px var(--nuit);
-}
-
-.ui-moment-continuer {
-  min-width: 180px;
-  min-height: 48px;
-  margin-top: 22px;
-}
-
-.ui-moment-voile {
-  position: fixed;
-  background: radial-gradient(ellipse 85% 70% at 50% 48%, color-mix(in srgb, var(--nuit) 90%, transparent), color-mix(in srgb, var(--nuit) 45%, transparent));
-}
-
-/* Intro : phrases de contexte */
-
-.ui-intro-phrase {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  max-width: 22em;
-  margin: auto;
-  padding: 0 24px;
-  color: var(--texte);
-  font-family: var(--police-titre);
-  font-size: clamp(24px, 6.4vw, 40px);
-  font-weight: 400;
-  line-height: 1.3;
-  text-align: center;
-  text-wrap: balance;
-  pointer-events: none;
-}
-
-.ui-intro-phrase.entre {
-  animation: ui-phrase 900ms var(--sortie) both;
-}
-
-.ui-intro.phrases .ui-intro-date {
-  opacity: 0;
-}
-
-.ui-intro-suite {
-  position: absolute;
-  left: var(--gauche);
-  bottom: calc(var(--bas) + 12px);
-  color: var(--texteDoux);
-  font-size: 14px;
-}
-
-/* Tutoriel */
-
-.ui-tuto {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  pointer-events: none;
-}
-
-.ui-tuto-anneau {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 0;
-  height: 0;
-}
-
-.ui-tuto[data-cible='non'] .ui-tuto-anneau {
-  display: none;
-}
-
-.ui-tuto-anneau::before,
-.ui-tuto-anneau::after {
-  content: '';
-  position: absolute;
-  left: -28px;
-  top: -28px;
-  width: 56px;
-  height: 56px;
-  border: 2px solid var(--souvenir);
-  border-radius: 50%;
-  box-shadow: 0 0 16px color-mix(in srgb, var(--souvenir) 60%, transparent);
-  animation: ui-anneau 1.6s ease-out infinite;
-}
-
-.ui-tuto-anneau::after {
-  animation-delay: 0.8s;
-}
-
-.ui-tuto-bulle {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: min(320px, calc(100vw - 24px));
-  padding: 12px 16px 14px;
-  border: 1px solid color-mix(in srgb, var(--souvenir) 60%, transparent);
-  border-radius: 4px;
-  background: var(--panneau-plein);
-  box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
-  will-change: transform;
-}
-
-.ui-tuto[data-cible='non'] .ui-tuto-bulle {
-  top: auto;
-  left: 50%;
-  bottom: calc(var(--bas) + 128px);
-  translate: -50% 0;
-}
-
-.ui-tuto-bulle .ui-surtitre {
-  font-size: 12px;
-  color: var(--souvenir);
-}
-
-.ui-tuto-texte {
-  margin-top: 2px;
-  text-wrap: pretty;
-}
-
-.ui-tuto-fleche {
-  position: absolute;
-  left: calc(var(--fleche, 50%) - 8px);
-  width: 16px;
-  height: 16px;
-  border: 1px solid color-mix(in srgb, var(--souvenir) 60%, transparent);
-  background: var(--panneau-plein);
-  rotate: 45deg;
-}
-
-.ui-tuto-bulle[data-cote='dessous'] .ui-tuto-fleche {
-  top: -9px;
-  border-right: 0;
-  border-bottom: 0;
-}
-
-.ui-tuto-bulle[data-cote='dessus'] .ui-tuto-fleche {
-  bottom: -9px;
-  border-top: 0;
-  border-left: 0;
-}
-
-.ui-tuto[data-cible='non'] .ui-tuto-fleche {
-  display: none;
-}
-
-.ui-tuto-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-top: 12px;
-}
-
-.ui-tuto-actions .ui-bouton {
-  pointer-events: auto;
-}
-
-.ui-tuto-actions .ui-bouton-plein {
-  flex: 1 1 auto;
-}
-
-@keyframes ui-clignote {
-  50% {
-    opacity: 0.25;
+  .ui-annonces {
+    top: var(--haut);
+    left: 50%;
+    right: auto;
+    width: min(400px, 44vw);
+    transform: translateX(-50%);
   }
-}
 
-@keyframes ui-anneau {
-  from {
-    opacity: 0.9;
-    transform: scale(0.6);
+  .ui-toast:nth-child(n + 3) {
+    display: none;
   }
-  to {
-    opacity: 0;
-    transform: scale(1.5);
-  }
-}
 
-@keyframes ui-phrase {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(8px);
+  .ui-retenue {
+    bottom: var(--bas);
+    width: min(340px, 40vw);
+  }
+
+  .ui-tuto-bulle {
+    bottom: calc(var(--bas) + 64px);
   }
 }
 
@@ -1956,10 +1832,11 @@ canvas:focus-visible {
   }
 }
 
-@keyframes ui-descend {
+@keyframes ui-menu-entree {
   from {
     opacity: 0;
-    transform: translateY(-10px);
+    scale: 0.97;
+    translate: 0 4px;
   }
 }
 
@@ -1970,110 +1847,33 @@ canvas:focus-visible {
   }
 }
 
-@keyframes ui-moment-sortie {
-  to {
-    opacity: 0;
-    visibility: hidden;
-  }
-}
-
-@keyframes ui-espace-lettres {
-  from {
-    opacity: 0;
-    letter-spacing: 0.7em;
-    filter: blur(4px);
-  }
-}
-
-@keyframes ui-materialise {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-    filter: blur(8px) brightness(2);
-  }
-  60% {
-    opacity: 1;
-    filter: blur(0) brightness(1.6);
-  }
-}
-
-@keyframes ui-halo {
-  from {
-    opacity: 0;
-    transform: scale(0.3);
-  }
-  40% {
-    opacity: 1;
-    transform: scale(1.3);
-  }
-  to {
-    opacity: 0.55;
-    transform: scale(1);
-  }
-}
-
-@keyframes ui-filet {
-  from {
-    transform: scaleX(0);
-  }
-}
-
-/* Le titre se matérialise de bas en haut, comme la sculpture. */
+/* Le titre se matérialise de bas en haut, comme la sculpture : seul clip-path bouge. */
 @keyframes ui-balayage {
   from {
     clip-path: inset(100% 0 0 0);
-    color: var(--souvenir);
-    text-shadow: 0 0 24px var(--souvenir);
-  }
-  70% {
-    clip-path: inset(0 0 0 0);
-    color: color-mix(in srgb, var(--souvenir) 50%, var(--texte));
-  }
-}
-
-@keyframes ui-glitch {
-  0% {
-    transform: translate(0);
-    text-shadow:
-      -3px 0 color-mix(in srgb, var(--indice) 80%, transparent),
-      3px 0 color-mix(in srgb, var(--souvenir) 80%, transparent);
-    clip-path: inset(0 0 0 0);
-  }
-  25% {
-    transform: translate(-2px, 1px) skewX(-4deg);
-    clip-path: inset(12% 0 48% 0);
-  }
-  50% {
-    transform: translate(2px, -1px);
-    text-shadow:
-      4px 0 color-mix(in srgb, var(--indice) 80%, transparent),
-      -4px 0 color-mix(in srgb, var(--souvenir) 80%, transparent);
-    clip-path: inset(0 0 0 0);
-  }
-  75% {
-    transform: translate(1px, 0) skewX(3deg);
-    clip-path: inset(55% 0 8% 0);
-  }
-  100% {
-    transform: translate(0);
-    clip-path: inset(0 0 0 0);
-  }
-}
-
-@keyframes ui-flash {
-  from {
-    opacity: 0.9;
   }
   to {
-    opacity: 0;
+    clip-path: inset(0 0 0 0);
   }
 }
 
 @keyframes ui-arrivee {
   from {
     opacity: 0.2;
-    letter-spacing: 0.06em;
-    filter: blur(6px);
+    transform: scale(1.06);
+  }
+}
+
+@keyframes ui-phrase {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes ui-clignote {
+  50% {
+    opacity: 0.25;
   }
 }
 
@@ -2088,11 +1888,24 @@ canvas:focus-visible {
   }
 }
 
+@keyframes ui-anneau {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
 /* ───────── Mouvement réduit : fondus courts, rien ne glisse ni ne clignote. ───────── */
 
 @media (prefers-reduced-motion: reduce) {
   .ui-feuille,
-  .ui-feuille[data-ouverte='oui'] {
+  .ui-feuille.ui-feuille-carnet,
+  .ui-feuille-cartel,
+  .ui-panneau {
     transform: none;
     opacity: 0;
     transition:
@@ -2100,42 +1913,60 @@ canvas:focus-visible {
       visibility 0s linear 160ms;
   }
 
-  .ui-feuille[data-ouverte='oui'] {
+  .ui-feuille[data-ouverte='oui'],
+  .ui-feuille.ui-feuille-carnet[data-ouverte='oui'],
+  .ui-panneau[data-ouvert='oui'] {
+    transform: none;
     opacity: 1;
     transition:
       opacity 160ms ease-out,
       visibility 0s;
   }
 
-  .ui-retenue,
   .ui-toast,
+  .ui-retenue,
+  .ui-fenetre {
+    transition: opacity 160ms ease-out;
+  }
+
+  .ui-toast[data-sortie],
+  .ui-retenue.sort,
+  .ui-fenetre.sort {
+    transform: none;
+    translate: none;
+  }
+
+  @starting-style {
+    .ui-toast,
+    .ui-retenue {
+      transform: none;
+    }
+  }
+
+  .ui-retenue {
+    translate: -50% 0;
+  }
+
+  .ui-menu,
   .ui-fenetre[open] {
     animation: ui-fondu 160ms ease-out;
   }
 
-  .ui-toast[data-sortie] {
-    transform: none;
-  }
-
-  .joue :is(.ui-moment-surtitre, .ui-moment-emoji, .ui-moment-filet, .ui-moment-titre, .ui-moment-annee, .ui-moment-salle, .ui-moment-recit, .ui-moment-continuer),
-  .joue .ui-moment-emoji::before {
+  .ui-feuille.joue :is(.ui-feuille-titre, .ui-souvenir-recit),
+  .ui-intro-phrase.entre {
     animation: ui-fondu 300ms ease-out both;
   }
 
-  .ui-carte-onde,
-  .ui-carte-point.clignote,
+  .ui-plan-onde,
+  .ui-plan-point.clignote,
   .ui-tuto-anneau::before,
   .ui-tuto-anneau::after {
     animation: none;
   }
 
-  .ui-carte-onde {
+  .ui-plan-onde {
     opacity: 0.7;
     transform: scale(2.2);
-  }
-
-  .ui-intro-phrase.entre {
-    animation: ui-fondu 300ms ease-out both;
   }
 
   .ui-jauge-remplie {
@@ -2143,410 +1974,9 @@ canvas:focus-visible {
   }
 
   .ui-bouton:active,
-  .ui-bouton-icone:active {
+  .ui-bouton-icone:active,
+  .ui-miniplan:active,
+  .ui-intro-passer:active {
     scale: 1;
   }
-}
-
-/* ───────── Téléphone en paysage ───────── */
-
-@media (orientation: landscape) and (max-height: 520px) {
-  .ui-feuille-carnet {
-    inset: calc(var(--haut) + 56px) var(--droite) var(--bas) auto;
-  }
-
-  .ui-feuille-cartel {
-    inset: calc(var(--haut) + 56px) auto var(--bas) var(--gauche);
-    max-height: none;
-  }
-
-  .ui-barre {
-    padding-bottom: 12px;
-  }
-
-  .ui-annonces {
-    top: var(--haut);
-    left: 50%;
-    right: auto;
-    width: min(400px, 48vw);
-    transform: translateX(-50%);
-  }
-
-  .ui-toast:nth-child(n + 3) {
-    display: none;
-  }
-
-  .ui-retenue {
-    position: absolute;
-    left: 50%;
-    bottom: var(--bas);
-    width: min(340px, 44vw);
-    translate: -50% 0;
-  }
-
-  .ui-moment {
-    padding: 8px var(--droite) 8px var(--gauche);
-  }
-
-  .ui-moment-emoji {
-    margin: 8px 0 6px;
-    font-size: 44px;
-  }
-
-  .ui-moment-titre {
-    font-size: 34px;
-  }
-
-  .ui-moment-salle {
-    margin-top: 10px;
-  }
-}
-
-/* ───────── V3 : le jeu en haut, les options en bas ───────── */
-
-.ui-barre {
-  right: auto;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  max-width: calc(100% - 132px - var(--droite) - var(--gauche) - 12px);
-  padding: var(--haut) 0 0 var(--gauche);
-  background: none;
-}
-
-.ui-progression {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px 12px 10px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--nuit) 72%, transparent);
-}
-
-.ui-compte {
-  color: var(--texteDoux);
-  font-family: var(--police-texte);
-  font-size: 15px;
-  line-height: 1.25;
-  white-space: normal;
-}
-
-.ui-compte strong {
-  margin-right: 4px;
-  color: var(--souvenir);
-  font-family: var(--police-titre);
-  font-size: 22px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
-.ui-jauge {
-  width: 100%;
-  min-width: 120px;
-}
-
-.ui-droite {
-  position: absolute;
-  top: var(--haut);
-  right: var(--droite);
-  z-index: 3;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-  width: 132px;
-}
-
-.ui-droite .ui-minicarte {
-  position: relative;
-  top: auto;
-  right: auto;
-  overflow: visible;
-}
-
-.ui-droite .ui-minicarte > svg {
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.ui-droite .ui-bouton-carnet {
-  justify-content: space-between;
-  padding: 0 8px 0 10px;
-}
-
-.ui-options {
-  position: absolute;
-  right: var(--droite);
-  bottom: var(--bas);
-  z-index: 3;
-  display: flex;
-  gap: 8px;
-}
-
-.ui-options .ui-menu {
-  top: auto;
-  bottom: calc(100% + 8px);
-}
-
-.ui-bouton-ecran .ui-icone-sortir,
-.ui-bouton-ecran[data-actif='oui'] .ui-icone-plein {
-  display: none;
-}
-
-.ui-bouton-ecran[data-actif='oui'] .ui-icone-sortir {
-  display: block;
-}
-
-.ui > .ui-retenue {
-  position: absolute;
-  left: 50%;
-  bottom: calc(var(--bas) + 56px);
-  width: min(calc(100% - var(--gauche) - var(--droite)), 420px);
-  translate: -50% 0;
-}
-
-.ui-annonces {
-  top: calc(var(--haut) + 168px);
-}
-
-/* Noms des boutons au survol (ordinateur) et au focus clavier. */
-@media (hover: hover) {
-  [data-infobulle] {
-    position: relative;
-  }
-
-  [data-infobulle]::after {
-    content: attr(data-infobulle);
-    position: absolute;
-    z-index: 5;
-    padding: 4px 8px;
-    border-radius: 3px;
-    background: var(--texte);
-    color: var(--nuit);
-    font: 700 14px var(--police-texte);
-    letter-spacing: normal;
-    text-transform: none;
-    white-space: nowrap;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 120ms ease-out;
-  }
-
-  .ui-options [data-infobulle]::after {
-    right: 0;
-    bottom: calc(100% + 8px);
-  }
-
-  .ui-droite [data-infobulle]::after {
-    top: 50%;
-    right: calc(100% + 8px);
-    translate: 0 -50%;
-  }
-
-  [data-infobulle]:hover::after,
-  [data-infobulle]:focus-visible::after {
-    opacity: 1;
-  }
-
-  [aria-expanded='true'][data-infobulle]::after {
-    display: none;
-  }
-}
-
-/* Plan et carnet : grands panneaux à droite, presque plein écran sur téléphone. */
-.ui-panneau,
-.ui-feuille.ui-feuille-carnet {
-  inset: calc(var(--haut) + 8px) var(--droite) calc(var(--bas) + 8px) var(--gauche);
-  z-index: 4;
-  width: auto;
-  max-height: none;
-  padding-bottom: 8px;
-  border: 1px solid var(--filet-fort);
-  border-radius: 6px;
-  box-shadow: 0 20px 48px rgb(0 0 0 / 0.55);
-  transform: translateX(calc(100% + 32px));
-}
-
-.ui-feuille.ui-feuille-carnet::before {
-  display: none;
-}
-
-.ui-feuille.ui-feuille-carnet[data-ouverte='oui'],
-.ui-panneau[data-ouvert='oui'] {
-  transform: none;
-}
-
-.ui-feuille-carnet .ui-feuille-tete {
-  padding-top: 14px;
-}
-
-.ui-panneau-aide {
-  padding: 0 16px 8px;
-  color: var(--texteDoux);
-  font-size: 15px;
-}
-
-.ui-carte-cible {
-  fill: transparent;
-  pointer-events: all;
-  cursor: pointer;
-}
-
-@media (min-width: 700px) {
-  .ui-panneau,
-  .ui-feuille.ui-feuille-carnet {
-    left: auto;
-    width: min(480px, 46vw);
-  }
-}
-
-@media (min-width: 900px) {
-  .ui-barre {
-    max-width: 360px;
-  }
-
-  .ui-droite {
-    width: 200px;
-  }
-
-  .ui-droite .ui-minicarte {
-    width: 200px;
-    height: 156px;
-  }
-
-  .ui > .ui-retenue {
-    bottom: var(--bas);
-  }
-
-  .ui-annonces {
-    top: var(--haut);
-    left: 400px;
-    right: calc(var(--droite) + 220px);
-  }
-}
-
-/* Toasts : corps touchable et texte en bloc. */
-.ui-toast {
-  padding: 0;
-}
-
-.ui-toast-corps {
-  display: block;
-  width: 100%;
-  min-height: 44px;
-  margin: 0;
-  padding: 10px 14px 12px;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-}
-
-.ui-toast-action {
-  cursor: pointer;
-}
-
-.ui-toast-action:focus-visible {
-  outline-offset: -2px;
-}
-
-.ui-toast-texte {
-  display: block;
-}
-
-.ui-toast-salle {
-  --accent: var(--souvenir);
-}
-
-/* Souvenir retrouvé, montré dans la feuille du cartel. */
-.ui-feuille-titres {
-  flex: 1;
-  min-width: 0;
-}
-
-.ui-feuille-surtitre {
-  margin: 0 0 2px;
-  color: var(--souvenir);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.24em;
-  text-transform: uppercase;
-  text-shadow: 0 0 14px color-mix(in srgb, var(--souvenir) 70%, transparent);
-}
-
-.ui-feuille-cartel[data-nature='retrouve'] {
-  --accent: var(--souvenir);
-  border-top-color: var(--souvenir);
-  box-shadow:
-    0 -16px 40px rgb(0 0 0 / 0.5),
-    0 -2px 28px color-mix(in srgb, var(--souvenir) 30%, transparent);
-}
-
-.ui-souvenir-recit {
-  margin: 4px 0 0;
-  font-family: var(--police-titre);
-  font-size: 19px;
-  font-style: italic;
-  line-height: 1.5;
-  text-wrap: pretty;
-}
-
-.ui-souvenir-continuer {
-  flex: 1 1 100%;
-}
-
-.ui-feuille-cartel.joue .ui-feuille-surtitre {
-  animation: ui-espace-lettres 900ms var(--sortie) both;
-}
-
-.ui-feuille-cartel.joue .ui-feuille-titre {
-  animation: ui-balayage 1000ms var(--sortie) 200ms both;
-}
-
-.ui-feuille-cartel.joue .ui-souvenir-recit {
-  animation: ui-monte 700ms var(--sortie) 700ms both;
-}
-
-/* Tutoriel : bulle fixe en bas, seul l'anneau suit la cible. */
-.ui-tuto-bulle,
-.ui-tuto[data-cible='non'] .ui-tuto-bulle {
-  top: auto;
-  left: 50%;
-  bottom: calc(var(--bas) + 128px);
-  width: min(380px, calc(100vw - var(--gauche) - var(--droite)));
-  translate: -50% 0;
-  transform: none;
-  will-change: auto;
-}
-
-@media (min-width: 900px) {
-  .ui-tuto-bulle,
-  .ui-tuto[data-cible='non'] .ui-tuto-bulle {
-    bottom: calc(var(--bas) + 72px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ui-panneau,
-  .ui-feuille.ui-feuille-carnet {
-    transform: none;
-  }
-
-  .ui-feuille-cartel.joue :is(.ui-feuille-surtitre, .ui-feuille-titre, .ui-souvenir-recit) {
-    animation: ui-fondu 300ms ease-out both;
-  }
-}
-
-.ui-feuille.ui-feuille-cartel {
-  z-index: 5;
-}
-
-.ui-tuto {
-  z-index: 6;
-}
-
-/* Le menu des options s'ouvre par-dessus la bulle du tutoriel. */
-.ui-options {
-  z-index: 7;
 }

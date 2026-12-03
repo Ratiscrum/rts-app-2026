@@ -161,6 +161,7 @@ ui.surFinTutoriel(() => (noter('surFinTutoriel'), ui.tutoriel(null)));
 ui.surTutoriel((actif) => (noter(`surTutoriel → ${actif}`), !actif && ui.tutoriel(null)));
 ui.surSon((actif) => noter(`surSon → ${actif}`));
 ui.surAllerOeuvre((id) => (noter(`surAllerOeuvre → ${id}`), cartel(id)));
+ui.surFeuilleBasse((f) => noter(`surFeuilleBasse → ${f}`));
 
 function invitation(nom = 'Le musée de la Nuit'): void {
   ui.afficherInvitation(
@@ -195,7 +196,7 @@ function tutoriel(finale: boolean): void {
   const image = (): void => {
     const r = socle.getBoundingClientRect();
     ui.tutoriel({
-      texte: finale ? 'Bravo ! Continuez ainsi : chaque bonne paire fait renaître un souvenir.' : 'Touchez le smartphone pour l’examiner, puis « Relier… ».',
+      texte: finale ? 'Votre premier souvenir est revenu, et une salle avec lui. Les étiquettes des fantômes disent quoi relier ; le plan vous mène partout.' : 'Touchez le smartphone pour l’examiner, puis « Relier ».',
       cible: finale ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 },
       finale,
     });
@@ -258,7 +259,7 @@ switch (etatDemande) {
     cliquer('.ui-bouton-carnet');
     break;
   case 'plan':
-    cliquer('.ui-minicarte');
+    cliquer('.ui-miniplan');
     annonceIndice();
     break;
   case 'cartel-reussite':

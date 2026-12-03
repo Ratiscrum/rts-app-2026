@@ -136,6 +136,11 @@ const allerPuis = async (id: Id, f: () => Promise<void> | void) => {
 };
 
 let retenue: Id | null = null;
+let feuille = false;
+// Simule la feuille du cartel : un panneau opaque sur la moitié basse de l'écran.
+const voileFeuille = document.createElement('div');
+Object.assign(voileFeuille.style, { position: 'fixed', left: '0', right: '0', bottom: '0', height: '50%', background: 'rgba(27, 35, 66, 0.96)', borderTop: '1px solid #ffc861', display: 'none', pointerEvents: 'none' });
+document.body.append(voileFeuille);
 const actions: Record<string, [string, () => Promise<void> | void]> = {
   materialiser: [
     'Matérialiser le fantôme de s1',
@@ -156,6 +161,15 @@ const actions: Record<string, [string, () => Promise<void> | void]> = {
       }),
   ],
   centre: ['Revenir au centre (vers le smartphone)', () => scene.revenirAuCentre('smartphone')],
+  feuille: [
+    'Feuille à 50 %',
+    () => {
+      feuille = !feuille;
+      scene.reserverBas(feuille ? 0.5 : 0);
+      voileFeuille.style.display = feuille ? 'block' : 'none';
+      noter(`reserverBas(${feuille ? 0.5 : 0})`);
+    },
+  ],
   reinit: [
     'Remettre les états',
     () => {

@@ -270,6 +270,11 @@ export interface Scene3D {
   allerA(pointDeVue: string): Promise<void>;
   /** Retour au point de vue central de la salle courante, regard tourné vers `regarder` s'il est dans cette salle. */
   revenirAuCentre(regarder: Id | null): Promise<void>; // null : garde la direction du regard (la caméra ne tourne jamais seule)
+  /**
+   * Une feuille couvre la part basse de l'écran (0 à 0,7 de sa hauteur) : la scène recentre son image dans la part
+   * visible au-dessus, sans bouger la caméra, pour que l'œuvre reste en vue. 0 rend tout l'écran.
+   */
+  reserverBas(fraction: number): void;
   /** Point de vue devant le socle de l'œuvre, s'il existe. */
   pointDeVueDe(id: Id): string | null;
   /** Position à l'écran (pixels CSS depuis le coin haut gauche de la fenêtre) du haut de l'œuvre ; null si elle n'est pas visible. */
@@ -367,6 +372,8 @@ export interface Interface2D {
   surAllerSalle(rappel: (salle: string) => void): void;
   /** Toucher le point d'une œuvre sur le plan : aller devant elle et l'ouvrir (jamais de lien depuis le plan). */
   surAllerOeuvre(rappel: (id: Id) => void): void;
+  /** Part basse de l'écran (0 à 1) couverte par une feuille (cartel, souvenir retrouvé), à chaque ouverture, fermeture ou redimensionnement. */
+  surFeuilleBasse(rappel: (fraction: number) => void): void;
   surInaugurer(rappel: () => void): void;
   surCreerMonMusee(rappel: () => void): void;
   /** Le joueur confirme vouloir recommencer une partie (la confirmation se fait dans l'interface). */

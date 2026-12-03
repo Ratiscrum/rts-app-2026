@@ -273,6 +273,8 @@ async function demarrer(): Promise<void> {
   scene.surApproche((id) => void decouvrir(id));
   scene.surChangementDeSalle(() => rafraichir());
   scene.surDeplacement((position) => ui.majPosition(position));
+  // Une feuille ouverte en bas : la scène recentre l'œuvre dans la part visible au-dessus.
+  ui.surFeuilleBasse((fraction) => scene.reserverBas(Math.min(0.7, fraction)));
   ui.surAllerSalle((id) => void scene.allerA(`${id}:centre`));
   ui.surInaugurer(async () => {
     const nom = await ui.demanderNom();

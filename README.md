@@ -1,4 +1,6 @@
-# Le musée des souvenirs
+# Ratiscope
+
+*Le musée des souvenirs*, par l’équipe Ratiscrum.
 
 Projet de La Nuit de l’Info 2026, sujet « le musée des réussites de l’Humanité » (`La Nuit de l’Info 2026 - Sujet.pdf`).
 

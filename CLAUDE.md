@@ -1,4 +1,4 @@
-# Le musée des souvenirs
+# Ratiscope
 
 Jeu web de La Nuit de l'Info 2026 : on visite à la première personne un musée des réussites 2006 → 2046 qu'on rebâtit en reliant des œuvres. Site 100 % statique (Vite, TypeScript, three.js), sans IA ni serveur à l'exécution.
 

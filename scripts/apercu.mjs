@@ -1,4 +1,5 @@
-// Image d'aperçu de partage (1200×630, public/apercu.png) : un musée à 5 souvenirs vu du hall, sans l'interface.
+// Image d'aperçu de partage (1200×630, public/apercu.png) : un musée à 5 souvenirs vu du hall, sans l'interface,
+// sous le logo Ratiscope (public/ratiscope-logo.png, rendu par captures/da/ratiscope.mjs).
 // Usage : node scripts/apercu.mjs [graine=7]
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
@@ -24,6 +25,12 @@ const page = await contexte.newPage();
 await page.goto(base, { waitUntil: 'load' });
 await page.addStyleTag({ content: '#ui{display:none!important}' });
 await page.waitForTimeout(5000);
+const vue = (await page.screenshot()).toString('base64');
+const logo = (await import('node:fs')).readFileSync(`${racine}/public/ratiscope-logo.png`).toString('base64');
+await page.setContent(`<body style="margin:0;width:1200px;height:630px;background:#070b1a url(data:image/png;base64,${vue}) center/cover">
+<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,11,26,.82) 0%,rgba(7,11,26,.45) 55%,rgba(7,11,26,0) 80%)"></div>
+<img src="data:image/png;base64,${logo}" style="position:absolute;left:30px;top:10px;width:900px"></body>`);
+await page.waitForTimeout(200);
 await page.screenshot({ path: `${racine}/public/apercu.png` });
 await navigateur.close();
 await serveur.close();

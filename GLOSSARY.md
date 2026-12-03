@@ -1,4 +1,4 @@
-# Le musée des souvenirs
+# Ratiscope
 
 Jeu web de La Nuit de l'Info 2026 : revenu du monde de 2046, le joueur bâtit, à la première personne, le musée des réussites de l'Humanité entre 2006 et 2046 avant que ses souvenirs ne s'effacent.
 

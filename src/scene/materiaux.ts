@@ -320,7 +320,7 @@ export function creerMateriaux(anisotropie: number): Materiaux {
     echelle,
     halo,
     mur: new THREE.MeshStandardMaterial({ color: PALETTE.pierre, vertexColors: true, roughness: 0.88, metalness: 0.0 }),
-    sol: new THREE.MeshStandardMaterial({ color: '#ffffff', map: texSol, roughness: 0.32, metalness: 0.35 }),
+    sol: new THREE.MeshStandardMaterial({ color: '#ffffff', map: texSol, roughness: 0.6, metalness: 0.1, envMapIntensity: 0.2 }),
     liseres: new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     socle: new THREE.MeshStandardMaterial({ color: PALETTE.socle, roughness: 0.55, metalness: 0.25 }),
     invisible: new THREE.MeshBasicMaterial({ visible: false }),

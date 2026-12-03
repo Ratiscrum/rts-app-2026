@@ -1,19 +1,22 @@
 #!/usr/bin/env node
 // Joue une vraie partie dans Chromium (format mobile) et capture chaque étape :
 // premier lien, nouvelle salle, indice, reprise après rechargement, inauguration, visite d'une invitation.
-// Usage : node scripts/parcours.mjs [dossier=captures/parcours]
+// Usage : node scripts/parcours.mjs [dossier=captures/parcours] [--webkit]  (--webkit : moteur de Safari, comme sur iPhone)
 import { mkdirSync, rmSync } from 'node:fs';
-import { chromium, devices } from '@playwright/test';
+import { chromium, devices, webkit } from '@playwright/test';
 import { createServer } from 'vite';
 
-const dossier = process.argv[2] ?? 'captures/parcours';
+const avecWebkit = process.argv.includes('--webkit');
+const dossier = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? 'captures/parcours';
 mkdirSync(dossier, { recursive: true });
 const CLE = 'musee-des-souvenirs:partie';
 const cache = `node_modules/.vite-parcours-${process.pid}`;
 const serveur = await createServer({ logLevel: 'error', cacheDir: cache, server: { host: '127.0.0.1' } });
 await serveur.listen();
 const base = serveur.resolvedUrls?.local[0] ?? 'http://127.0.0.1:5173/';
-const navigateur = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const navigateur = avecWebkit
+  ? await webkit.launch()
+  : await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const mobile = { ...devices['iPhone 13'], deviceScaleFactor: 2 };
 const erreurs = [];
 let etape = 0;

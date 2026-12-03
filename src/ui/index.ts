@@ -136,6 +136,21 @@ export const creerInterface: CreerInterface = (conteneur) => {
     return libelles.get(id) ?? id.replace(/-/g, ' ');
   }
 
+  /** Emblème et mot-symbole de Ratiscope ; l'image porte seule le nom pour les lecteurs d'écran. */
+  function marque(taille: 'grand' | 'petit'): HTMLElement {
+    return el(
+      'div',
+      { class: `ui-marque ui-marque-${taille}` },
+      el('img', { class: 'ui-marque-embleme', src: `${import.meta.env.BASE_URL}ratiscope-embleme.svg`, alt: 'Ratiscope', width: 512, height: 512 }),
+      el(
+        'div',
+        { class: 'ui-marque-textes', 'aria-hidden': 'true' },
+        el('p', { class: 'ui-marque-mot' }, el('span', { class: 'ui-marque-rati' }, 'Rati'), el('span', { class: 'ui-marque-scope' }, 'scope')),
+        el('p', { class: 'ui-marque-sous-titre' }, 'le musée des souvenirs'),
+      ),
+    );
+  }
+
   // ───────── En haut à gauche : progression, temps, inauguration ─────────
   const compte = el('span', { class: 'ui-compte' });
   const jauge = el('span', { class: 'ui-jauge-remplie' });
@@ -218,7 +233,8 @@ export const creerInterface: CreerInterface = (conteneur) => {
   itemAPropos.addEventListener('click', () => {
     ouvrirMenu(false);
     fenetreTexte('ui-fenetre-apropos', 'À propos', [
-      e('p', {}, e('em', { class: 'ui-apropos-titre' }, 'Le musée des souvenirs'), ' a été créé pendant La Nuit de l’Info 2026, sur le sujet « le musée des réussites de l’Humanité ».'),
+      marque('petit'),
+      e('p', {}, e('em', { class: 'ui-apropos-titre' }, 'Ratiscope'), ' a été créé pendant La Nuit de l’Info 2026, sur le sujet « le musée des réussites de l’Humanité ».'),
       e('p', {}, 'Les réussites de 2006 à 2026 sont des faits réels et sourcés : chaque cartel a son lien « Source ». Les souvenirs de 2027 à 2046 sont une fiction optimiste.'),
       e('p', {}, 'Aucune donnée ne quitte votre appareil : la partie est gardée dans ce navigateur, et l’invitation contient tout le musée.'),
       e('h3', { class: 'ui-apropos-sous-titre' }, 'Crédits'),
@@ -576,7 +592,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
   );
 
   racine.append(
-    el('h1', { class: 'ui-sr' }, 'Le musée des souvenirs'),
+    el('h1', { class: 'ui-sr' }, 'Ratiscope, le musée des souvenirs'),
     barre,
     droite,
     annonces,
@@ -602,7 +618,8 @@ export const creerInterface: CreerInterface = (conteneur) => {
         const phrase = el('p', { class: 'ui-intro-phrase', 'aria-live': 'polite' });
         const suite = el('p', { class: 'ui-intro-suite', 'aria-hidden': 'true' });
         const passer = bouton('ui-intro-passer', ['Passer']);
-        const intro = el('div', { class: `ui-intro${reduit ? ' reduit' : ''}`, role: 'presentation' }, date, phrase, suite, passer);
+        const titre = marque('grand');
+        const intro = el('div', { class: `ui-intro titre${reduit ? ' reduit' : ''}`, role: 'presentation' }, titre, date, phrase, suite, passer);
         racine.append(intro);
         passer.focus({ preventScroll: true });
         const minuteries: number[] = [];
@@ -613,6 +630,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
         };
         let fini = false;
         let etape = -1;
+        let enTitre = true;
         const finir = (): void => {
           if (fini) return;
           fini = true;
@@ -625,6 +643,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
         };
         /** Phrase suivante ; après la dernière, l'intro se termine. */
         const avancer = (): void => {
+          if (enTitre) return dates();
           annuler();
           etape++;
           const texte = PHRASES_INTRO[etape];
@@ -648,28 +667,35 @@ export const creerInterface: CreerInterface = (conteneur) => {
           ev.preventDefault();
           avancer();
         });
-        if (reduit) {
-          plus(1300, () => intro.classList.add('fondu'));
-          plus(1700, () => {
-            date.textContent = fr('3 décembre 2026');
-            intro.classList.remove('fondu');
-            intro.classList.add('arrivee');
-          });
-          plus(3200, avancer);
-          return;
-        }
-        // L'année remonte le temps, de plus en plus vite puis de plus en plus lentement, et vire du cyan à l'or.
-        let t = 1100;
-        for (let annee = 2045; annee >= 2026; annee--) {
-          const n = 2045 - annee;
-          t += 30 + Math.max(0, n - 12) * 9;
-          const a = annee;
-          plus(t, () => {
-            date.textContent = fr(`${a > 2026 ? 4 : 3} décembre ${a}`);
-          });
-        }
-        plus(t + 60, () => intro.classList.add('arrivee'));
-        plus(4000, avancer);
+        /** Après la carte de titre : le compte à rebours 2046 → 2026, puis les phrases. */
+        const dates = (): void => {
+          annuler();
+          enTitre = false;
+          intro.classList.remove('titre');
+          if (reduit) {
+            plus(1300, () => intro.classList.add('fondu'));
+            plus(1700, () => {
+              date.textContent = fr('3 décembre 2026');
+              intro.classList.remove('fondu');
+              intro.classList.add('arrivee');
+            });
+            plus(3200, avancer);
+            return;
+          }
+          // L'année remonte le temps, de plus en plus vite puis de plus en plus lentement, et vire du cyan à l'or.
+          let t = 1100;
+          for (let annee = 2045; annee >= 2026; annee--) {
+            const n = 2045 - annee;
+            t += 30 + Math.max(0, n - 12) * 9;
+            const a = annee;
+            plus(t, () => {
+              date.textContent = fr(`${a > 2026 ? 4 : 3} décembre ${a}`);
+            });
+          }
+          plus(t + 60, () => intro.classList.add('arrivee'));
+          plus(4000, avancer);
+        };
+        plus(1500, dates);
       });
     },
 
@@ -1078,7 +1104,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
       if (typeof navigator.share === 'function') {
         const partager = bouton('ui-bouton', [icone('partager'), 'Partager']);
         partager.addEventListener('click', () => {
-          navigator.share({ title: 'Le musée des souvenirs', text: plaque, url }).catch(() => {});
+          navigator.share({ title: 'Ratiscope', text: plaque, url }).catch(() => {});
         });
         actions.append(partager);
       }

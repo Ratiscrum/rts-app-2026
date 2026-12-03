@@ -1530,6 +1530,83 @@ canvas:focus-visible {
   scale: 0.96;
 }
 
+/* Marque Ratiscope : emblème et mot-symbole (« Rati » or, « scope » cyan, contour encre). */
+.ui-marque {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.ui-marque-embleme {
+  display: block;
+  width: 2.6em;
+  height: auto;
+}
+
+.ui-marque-textes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15em;
+}
+
+.ui-marque-mot {
+  font: 700 1em / 1 var(--police-titre);
+  letter-spacing: -0.01em;
+  -webkit-text-stroke: 0.05em #14101f;
+  paint-order: stroke fill;
+}
+
+.ui-marque-rati {
+  color: var(--reussite);
+}
+
+.ui-marque-scope {
+  color: var(--souvenir);
+}
+
+.ui-marque-sous-titre {
+  color: var(--texte);
+  font: 500 0.3em / 1.2 var(--police-titre);
+}
+
+.ui-marque-grand {
+  font-size: clamp(44px, 13vw, 96px);
+}
+
+.ui-marque-petit {
+  font-size: 34px;
+}
+
+.ui-marque-petit .ui-marque-sous-titre {
+  font-size: var(--t-meta);
+}
+
+/* Intro : la carte de titre, puis le compte à rebours. */
+.ui-intro .ui-marque {
+  position: absolute;
+  padding: 0 20px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 400ms ease-out;
+}
+
+.ui-intro.titre .ui-marque {
+  opacity: 1;
+  animation: ui-fondu 600ms ease-out;
+}
+
+.ui-intro.titre .ui-intro-date {
+  opacity: 0;
+  transition: none;
+}
+
+@media (max-width: 599px) {
+  .ui-marque-grand {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
 /* ───────── Fenêtres ───────── */
 
 .ui-fenetre {

@@ -16,6 +16,15 @@ const resultats = [];
 const erreurs = [];
 
 async function analyser(page, etat) {
+  // On mesure l'écran au repos : un contraste lu en plein fondu d'apparition serait faux.
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => Number.isFinite(a.effect?.getComputedTiming().endTime ?? Infinity))
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const r = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).exclude('canvas').analyze();
   for (const v of r.violations) resultats.push({ etat, regle: v.id, impact: v.impact, noeuds: v.nodes.map((n) => `${n.target.join(' ')} — ${n.failureSummary?.split('\n').slice(1, 3).join(' ').trim()}`) });
   const aVerifier = r.incomplete.map((i) => i.id);

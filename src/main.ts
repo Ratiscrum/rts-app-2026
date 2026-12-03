@@ -65,6 +65,7 @@ async function demarrer(): Promise<void> {
     fabriqueSculpture: (oeuvre) => fabriquerSculpture(oeuvre, mobile),
   });
   const ui = creerInterface(conteneurUi);
+  ui.definirEtiquettes(DONNEES.etiquettes);
 
   const oeuvre = (id: Id) => partie.oeuvre(id);
   const etatVisuel = (id: Id) => partie.etatVisuel(id);

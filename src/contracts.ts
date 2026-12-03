@@ -267,6 +267,8 @@ export interface ActionsCartel {
 }
 
 export interface Interface2D {
+  /** Vocabulaire des étiquettes, pour afficher leurs libellés accentués. */
+  definirEtiquettes(etiquettes: Etiquette[]): void;
   /** Flash « 2046 → 2026 », 5 s au plus, passable au clic ou au clavier. */
   intro(): Promise<void>;
   afficherCartel(oeuvre: Oeuvre, etat: EtatVisuel, mots: (string | null)[] | null, actions: ActionsCartel): void;

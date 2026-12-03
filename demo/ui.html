@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b1a" />
+    <title>Démo : interface 2D</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #070b1a; overflow: hidden; }
+      /* Faux musée : mur, sol en perspective, cônes de lumière sur trois socles. */
+      #scene {
+        position: fixed; inset: 0;
+        background:
+          radial-gradient(ellipse 18% 46% at 22% 40%, rgb(255 213 138 / 0.22), transparent 70%),
+          radial-gradient(ellipse 18% 46% at 50% 36%, rgb(126 232 255 / 0.18), transparent 70%),
+          radial-gradient(ellipse 18% 46% at 78% 40%, rgb(255 213 138 / 0.2), transparent 70%),
+          linear-gradient(to bottom, #070b1a 0%, #1b2342 18%, #1b2342 58%, #0f1530 58.2%, #0b1026 100%);
+        cursor: crosshair;
+      }
+      #scene::after {
+        content: ''; position: absolute; left: -50%; right: -50%; top: 58%; bottom: 0;
+        background:
+          repeating-linear-gradient(90deg, rgb(169 179 217 / 0.07) 0 1px, transparent 1px 80px),
+          repeating-linear-gradient(0deg, rgb(169 179 217 / 0.07) 0 1px, transparent 1px 60px);
+        transform: perspective(300px) rotateX(55deg); transform-origin: top;
+      }
+      .socle { position: absolute; top: 44%; width: 76px; height: 120px; margin-left: -38px; background: #2a3360; display: grid; justify-items: center; }
+      .socle span { font-size: 40px; transform: translateY(-52px); }
+      .socle.fantome span { opacity: 0.35; filter: grayscale(1) drop-shadow(0 0 6px #8aa4ff); }
+      .demo-panneau {
+        position: fixed; z-index: 50; left: 8px; top: 40%; max-width: min(320px, calc(100vw - 16px));
+        font: 14px/1.3 system-ui, sans-serif; color: #eef1ff;
+      }
+      .demo-panneau summary { cursor: pointer; padding: 8px 10px; background: #ff9de2; color: #070b1a; font-weight: 700; width: max-content; border-radius: 3px; }
+      .demo-panneau[open] .demo-contenu { display: flex; }
+      .demo-contenu { display: none; flex-direction: column; gap: 6px; margin-top: 6px; padding: 8px; background: rgb(7 11 26 / 0.95); border: 1px solid #ff9de2; max-height: 52vh; overflow: auto; }
+      .demo-contenu div { display: flex; flex-wrap: wrap; gap: 4px; }
+      .demo-contenu button { font: inherit; padding: 6px 8px; background: #1b2342; color: #eef1ff; border: 1px solid #a9b3d9; border-radius: 2px; cursor: pointer; }
+      .demo-journal { margin: 0; padding: 6px; max-height: 120px; overflow: auto; background: #000; color: #9be38f; font: 12px/1.35 ui-monospace, monospace; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <div id="scene" aria-hidden="true">
+      <div class="socle" style="left: 22%"><span>📱</span></div>
+      <div class="socle fantome" style="left: 50%"><span>🤟</span></div>
+      <div class="socle" style="left: 78%"><span>☀️</span></div>
+    </div>
+    <div id="ui"></div>
+    <script type="module" src="./ui.ts"></script>
+  </body>
+</html>

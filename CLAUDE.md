@@ -37,6 +37,7 @@ Frontières : `data`, `core` et `plan` n'importent ni three ni le DOM (ils sont 
 - `pnpm capture <chemin> [sortie]` : lance le site dans Chromium, capture desktop et mobile en PNG et liste les erreurs console. C'est le seul moyen de voir le rendu WebGL dans ce dépôt.
 - `pnpm parcours [-- --webkit]` joue une partie complète au format mobile (lien, salle, indice, reprise, inauguration, visite) ; `pnpm accessibilite` passe axe-core sur chaque écran. Les deux doivent passer avant un push qui touche `main.ts`, `ui` ou `scene`.
 - Le condenseur rtk casse la sortie de `vitest run <fichier>` : lancer `rtk proxy pnpm exec vitest run <chemin>`.
+- `pnpm deployer` met en ligne sur https://musee-des-souvenirs.vercel.app. Le dépôt privé d'organisation ne peut pas être relié à Vercel en offre gratuite : un push ne redéploie pas, il faut lancer cette commande (compte Vercel connecté sur la machine).
 
 ## Definition of Done
 

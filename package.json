@@ -12,7 +12,8 @@
     "capture": "node scripts/capture.mjs",
     "parcours": "node scripts/parcours.mjs",
     "accessibilite": "node scripts/accessibilite.mjs",
-    "apercu": "node scripts/apercu.mjs"
+    "apercu": "node scripts/apercu.mjs",
+    "deployer": "pnpm check && vercel deploy --prod --yes"
   },
   "dependencies": {
     "@fontsource-variable/fraunces": "^5.3.0",

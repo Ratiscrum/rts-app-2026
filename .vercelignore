@@ -1,0 +1,7 @@
+node_modules
+dist
+captures
+test-results
+playwright-report
+.env*.local
+research/3d-assets/downloads

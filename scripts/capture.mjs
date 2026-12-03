@@ -2,7 +2,7 @@
 // Lance le site, le capture en desktop et en mobile, puis liste les erreurs et avertissements console.
 // Usage : pnpm capture [chemin=/] [sortie=captures/capture] [--attente=4000] [--seul=mobile|desktop]
 // Exemple : pnpm capture demo/scene.html captures/scene --attente=6000
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { chromium, devices } from '@playwright/test';
 import { createServer } from 'vite';
@@ -23,7 +23,9 @@ const formats = {
 const choisis = options.seul ? [options.seul] : Object.keys(formats);
 
 mkdirSync(dirname(sortie), { recursive: true });
-const serveur = await createServer({ logLevel: 'error', server: { host: '127.0.0.1' } });
+// Un cache Vite par capture : plusieurs captures peuvent tourner en même temps sans se marcher dessus.
+const cache = `node_modules/.vite-capture-${process.pid}`;
+const serveur = await createServer({ logLevel: 'error', cacheDir: cache, server: { host: '127.0.0.1' } });
 await serveur.listen();
 const base = serveur.resolvedUrls?.local[0] ?? 'http://127.0.0.1:5173/';
 const navigateur = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -46,5 +48,6 @@ try {
 } finally {
   await navigateur.close();
   await serveur.close();
+  rmSync(cache, { recursive: true, force: true });
 }
 console.log(messages.length ? messages.join('\n') : 'Aucune erreur ni avertissement console.');

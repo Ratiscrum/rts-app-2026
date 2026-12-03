@@ -86,8 +86,9 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
     retrouvesSet.add(souvenir);
     const rng = aleatoire(deriver(graine, 'salle', n));
     const contenu = choisirContenu(etatContenu(), souvenir, rng);
-    const titre = index.parId.get(souvenir)?.titre ?? souvenir;
-    const salle = enCours.emboiter({ id: `s${n}`, souvenir, nom: nomDeSalle(titre), depuis: salleDepart, oeuvres: contenu, aleatoire: rng });
+    const oeuvre = index.parId.get(souvenir);
+    const nom = (oeuvre?.nature === 'souvenir' ? oeuvre.salle : undefined) ?? nomDeSalle(oeuvre?.titre ?? souvenir);
+    const salle = enCours.emboiter({ id: `s${n}`, souvenir, nom, depuis: salleDepart, oeuvres: contenu, aleatoire: rng });
     placer(salle);
   }
 

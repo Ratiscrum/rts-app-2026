@@ -36,6 +36,8 @@ export interface Reussite extends OeuvreCommune {
 /** Avancée imaginée, 2027 à 2046. */
 export interface Souvenir extends OeuvreCommune {
   nature: 'souvenir';
+  /** Nom de la salle qu'il fait naître, quand la règle automatique (« Le … » → « Salle du … ») sonne faux. */
+  salle?: string;
 }
 
 export type Oeuvre = Reussite | Souvenir;

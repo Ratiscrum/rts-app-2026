@@ -85,7 +85,8 @@ function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inatte
       expect(s.id).toBe(`s${av.salles}`);
       expect(apres.salles).toBe(av.salles + 1);
       expect(s.souvenir).toBe(recette.donne);
-      expect(s.nom).toBe(nomDeSalle(p.oeuvre(recette.donne).titre));
+      const donne = p.oeuvre(recette.donne);
+      expect(s.nom).toBe((donne.nature === 'souvenir' ? donne.salle : undefined) ?? nomDeSalle(donne.titre));
       expect(p.etat().retrouves.at(-1)).toEqual({ souvenir: recette.donne, depuis: coup.depuis });
       expect(apres.carnet).toContain(recette.donne);
       expect(p.etatVisuel(recette.donne)).toBe('trouvee');

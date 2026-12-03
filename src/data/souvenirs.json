@@ -9,6 +9,7 @@
   },
   {
     "id": "kit-solaire",
+    "salle": "Salle de la lumière pour tous",
     "titre": "Une lampe dans chaque maison",
     "annee": 2028,
     "cartel": "Un panneau, une batterie, trois ampoules, payés quelques centimes par jour depuis le téléphone : plus aucun foyer ne vit dans le noir.",
@@ -49,6 +50,7 @@
   },
   {
     "id": "internet-dernier-village",
+    "salle": "Salle d’Internet au dernier village",
     "titre": "Internet au dernier village",
     "annee": 2030,
     "cartel": "Le dernier village sans réseau se connecte : désormais, chaque habitant de la Terre peut appeler, apprendre et se soigner à distance.",
@@ -97,6 +99,7 @@
   },
   {
     "id": "tuteur-pour-chaque-enfant",
+    "salle": "Salle du tuteur pour chaque enfant",
     "titre": "Un tuteur pour chaque enfant",
     "annee": 2031,
     "cartel": "Chaque élève a un tuteur patient qui parle sa langue, repère ce qu’il n’a pas compris et l’explique autrement, aussi souvent qu’il le faut.",
@@ -185,6 +188,7 @@
   },
   {
     "id": "langues-sauvees",
+    "salle": "Salle des langues sauvées",
     "titre": "Aucune langue ne s’éteint",
     "annee": 2034,
     "cartel": "Comme les graines d’une réserve, les 7 000 langues du monde sont enregistrées, enseignées et parlées : plus aucune ne disparaît.",
@@ -193,6 +197,7 @@
   },
   {
     "id": "remarcher",
+    "salle": "Salle des fauteuils qui se lèvent",
     "titre": "Les fauteuils se lèvent",
     "annee": 2035,
     "cartel": "Le pont numérique entre cerveau et moelle épinière tient dans un bracelet : des milliers de personnes paralysées remarchent.",
@@ -257,6 +262,7 @@
   },
   {
     "id": "rendre-la-vue",
+    "salle": "Salle de la vue retrouvée",
     "titre": "Rendre la vue",
     "annee": 2037,
     "cartel": "Une seule injection dans l’œil corrige le gène d’une cécité héréditaire : des enfants découvrent pour la première fois le visage de leurs parents.",
@@ -265,6 +271,7 @@
   },
   {
     "id": "reseau-mondial",
+    "salle": "Salle du réseau mondial",
     "titre": "Le soleil ne se couche jamais",
     "annee": 2037,
     "cartel": "Des câbles relient les continents : quand il fait nuit à Paris, l’électricité arrive des panneaux solaires où il fait jour.",
@@ -329,6 +336,7 @@
   },
   {
     "id": "coraux",
+    "salle": "Salle des coraux",
     "titre": "Les coraux refleurissent",
     "annee": 2041,
     "cartel": "Des coraux qui supportent la chaleur, replantés à la main par des plongeurs, rendent leurs couleurs aux récifs blanchis.",
@@ -353,6 +361,7 @@
   },
   {
     "id": "planete-qui-respire",
+    "salle": "Salle de la planète qui respire",
     "titre": "Une planète qui respire",
     "annee": 2045,
     "cartel": "Autour d’une étoile voisine, une planète a de l’oxygène et de l’eau dans son air : la vie existe peut-être ailleurs.",

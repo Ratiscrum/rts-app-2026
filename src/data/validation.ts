@@ -50,6 +50,9 @@ export function valider(d: JeuDeDonnees): RapportValidation {
       if (!o.sources.length || o.sources.some((s) => !s.startsWith('https://'))) erreurs.push(`${ou} : au moins une source https attendue`);
     } else if (o.nature === 'souvenir') {
       if (!Number.isInteger(o.annee) || o.annee < 2027 || o.annee > 2046) erreurs.push(`${ou} : un souvenir date de 2027 à 2046 (${o.annee})`);
+      if (o.salle !== undefined && (!o.salle.startsWith('Salle ') || o.salle.length > 50 || /'/.test(o.salle))) {
+        erreurs.push(`${ou} : nom de salle invalide (« Salle … », 50 caractères au plus, apostrophe ’)`);
+      }
     } else {
       erreurs.push(`${ou} : nature inconnue`);
     }

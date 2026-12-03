@@ -35,6 +35,7 @@ Frontières : `data`, `core` et `plan` n'importent ni three ni le DOM (ils sont 
 - `pnpm dev` expose le site sur le réseau local, pour tester sur un téléphone.
 - `pnpm check` : types et tests. `pnpm build` : bundle dans `dist/`.
 - `pnpm capture <chemin> [sortie]` : lance le site dans Chromium, capture desktop et mobile en PNG et liste les erreurs console. C'est le seul moyen de voir le rendu WebGL dans ce dépôt.
+- `pnpm parcours [-- --webkit]` joue une partie complète au format mobile (lien, salle, indice, reprise, inauguration, visite) ; `pnpm accessibilite` passe axe-core sur chaque écran. Les deux doivent passer avant un push qui touche `main.ts`, `ui` ou `scene`.
 - Le condenseur rtk casse la sortie de `vitest run <fichier>` : lancer `rtk proxy pnpm exec vitest run <chemin>`.
 
 ## Definition of Done

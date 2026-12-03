@@ -72,7 +72,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
   const jauge = el('span', { class: 'ui-jauge-remplie' });
   const progression = el(
     'div',
-    { class: 'ui-progression' },
+    { class: 'ui-progression', role: 'group' },
     el('span', { class: 'ui-surtitre' }, 'Souvenirs'),
     compte,
     el('span', { class: 'ui-jauge', 'aria-hidden': 'true' }, jauge),
@@ -110,12 +110,13 @@ export const creerInterface: CreerInterface = (conteneur) => {
     ouvrirMenu(false);
     const ok = await confirmer('Recommencer une partie ?', 'Votre musée actuel sera effacé de ce navigateur. Cette action ne peut pas être annulée.', 'Recommencer');
     if (ok) rappels.recommencer();
+    else boutonMenu.focus({ preventScroll: true });
   });
 
   // ───────── Bas de l'écran ─────────
   const retenueEmoji = el('span', { class: 'ui-retenue-emoji', 'aria-hidden': 'true' });
   const retenueTitre = el('span', { class: 'ui-retenue-titre' });
-  const retenueCorps = bouton('ui-retenue-corps', [retenueEmoji, el('span', { class: 'ui-retenue-texte' }, el('span', { class: 'ui-surtitre' }, 'Œuvre retenue'), retenueTitre)]);
+  const retenueCorps = bouton('ui-retenue-corps', [retenueEmoji, el('span', { class: 'ui-retenue-texte' }, el('span', { class: 'ui-surtitre' }, 'Œuvre retenue'), retenueTitre, el('span', { class: 'ui-sr' }, '. Ouvrir son cartel'))]);
   const retenueLacher = bouton('ui-bouton-icone ui-retenue-lacher', [icone('fermer')]);
   const blocRetenue = el('div', { class: 'ui-retenue', hidden: true }, retenueCorps, retenueLacher);
   retenueCorps.addEventListener('click', () => retenue && rappels.selection(retenue.id));
@@ -351,7 +352,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
     if (carnet.ouverte) basculer(carnet, false);
   });
 
-  racine.append(barre, annonces, moment, bas, carnet.noeud, cartel.noeud, direct);
+  racine.append(el('h1', { class: 'ui-sr' }, 'Le musée des souvenirs'), barre, annonces, moment, bas, carnet.noeud, cartel.noeud, direct);
 
   function etroit(): boolean {
     return !window.matchMedia('(min-width: 900px), (orientation: landscape) and (max-height: 520px)').matches;
@@ -546,7 +547,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
       blocRetenue.dataset.nature = oeuvre.nature;
       retenueEmoji.textContent = oeuvre.emoji;
       retenueTitre.textContent = oeuvre.titre;
-      retenueCorps.setAttribute('aria-label', `Œuvre retenue : ${oeuvre.titre}. Ouvrir son cartel`);
       retenueLacher.setAttribute('aria-label', `Lâcher « ${oeuvre.titre} »`);
     },
 

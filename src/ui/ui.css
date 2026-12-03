@@ -52,6 +52,12 @@
   outline-offset: 2px;
 }
 
+/* Le canvas de la scène est hors de .ui et son style en ligne supprime l'anneau de focus : on le rétablit au clavier. */
+canvas:focus-visible {
+  outline: 3px solid #7ee8ff !important;
+  outline-offset: -3px;
+}
+
 .ui-sr {
   position: absolute !important;
   width: 1px;
@@ -175,7 +181,11 @@
   align-items: center;
   gap: 12px;
   padding: var(--haut) var(--droite) 24px var(--gauche);
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--nuit) 78%, transparent), transparent);
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--nuit) 88%, transparent), transparent);
+  /* Ce texte flotte sur la scène sans panneau : un halo sombre garde son contraste sur un décor clair. */
+  text-shadow:
+    0 0 3px var(--nuit),
+    0 0 10px var(--nuit);
 }
 
 .ui-progression {
@@ -192,7 +202,7 @@
   font-family: var(--police-titre);
   font-size: 20px;
   font-variant-numeric: tabular-nums lining-nums;
-  color: var(--texteDoux);
+  color: var(--texte);
   white-space: nowrap;
 }
 

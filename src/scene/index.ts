@@ -1,0 +1,1027 @@
+/** Rendu three.js du musée : architecture, œuvres et leurs états, effets, déplacement à la première personne. */
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { aleatoire } from '../aleatoire';
+import { HAUTEUR_YEUX, TAILLE_CELLULE } from '../contracts';
+import type { CreerScene, EtatVisuel, Id, Oeuvre, Ouverture, Plan, PointDeVue, Salle, Scene3D, Socle } from '../contracts';
+import { PALETTE } from '../palette';
+import { bordDe, construireArchitecture, EPAISSEUR, HAUTEUR_PORTE, LARGEUR_PORTE, type Architecture, type PorteLocale } from './architecture';
+import { Etincelles } from './etincelles';
+import { couleur, creerMateriaux, HAUT_CONE, HAUTEUR_SOCLE } from './materiaux';
+import { peindreCartel, texteCartel } from './textes';
+
+type Rappel<T> = (valeur: T) => void;
+type LireEtat = (id: Id) => EtatVisuel | null;
+type LireOeuvre = (id: Id) => Oeuvre;
+
+interface Exposition {
+  id: Id;
+  oeuvre: Oeuvre;
+  socle: Socle;
+  salle: string;
+  groupe: THREE.Group;
+  sculpture: THREE.Object3D;
+  originaux: Map<THREE.Mesh, THREE.Material | THREE.Material[]>;
+  /** Sprites, lignes et points de la sculpture : masqués hors de l'état trouvé. */
+  masques: THREE.Object3D[];
+  cone: THREE.Mesh;
+  flaque: THREE.Mesh;
+  cartel: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; materiau: THREE.MeshBasicMaterial };
+  zone: THREE.Mesh;
+  etat: EtatVisuel;
+  signalee: boolean;
+  animer: ((secondes: number) => void) | null;
+}
+
+interface SalleRendue {
+  salle: Salle;
+  groupe: THREE.Group;
+  archi: Architecture | null;
+  expositions: Exposition[];
+}
+
+interface Porte {
+  cle: string;
+  a: string;
+  b: string;
+  centre: THREE.Vector3;
+  /** Normale sortante depuis `a`. */
+  n: THREE.Vector3;
+  zone: THREE.Mesh;
+}
+
+interface Pose {
+  pos: THREE.Vector3;
+  lacet: number;
+  tangage: number;
+}
+
+interface Tache {
+  t: number;
+  duree: number;
+  maj: (p: number, dt: number) => void;
+  fin: () => void;
+}
+
+const TANGAGE_MAX = THREE.MathUtils.degToRad(30);
+const SEUIL_GLISSER_PX = 8;
+const DUREE_TOUCHER_MS = 450;
+const lisse = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const sortie = (t: number) => 1 - (1 - t) ** 3;
+const angleCourt = (de: number, vers: number) => THREE.MathUtils.euclideanModulo(vers - de + Math.PI, Math.PI * 2) - Math.PI;
+
+export const creerScene: CreerScene = (conteneur, options) => {
+  const { mobile, mouvementReduit } = options;
+  const duree = (s: number) => (mouvementReduit ? Math.min(s, 0.35) : s);
+  const rng = aleatoire(2026);
+
+  // ─────────────── Rendu ───────────────
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.localClippingEnabled = true;
+  renderer.info.autoReset = false;
+  const canvas = renderer.domElement;
+  Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none', outline: 'none', cursor: 'grab' });
+  canvas.tabIndex = 0;
+  canvas.setAttribute('role', 'application');
+  canvas.setAttribute('aria-label', 'Musée en 3D. Flèches pour regarder autour. Le carnet et le plan permettent de tout faire sans viser.');
+  if (getComputedStyle(conteneur).position === 'static') conteneur.style.position = 'relative';
+  const voile = document.createElement('div');
+  Object.assign(voile.style, { position: 'absolute', inset: '0', background: PALETTE.nuit, opacity: '0', pointerEvents: 'none' });
+  conteneur.append(canvas, voile);
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(PALETTE.nuit);
+  scene.fog = new THREE.FogExp2(PALETTE.nuit, 0.042);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 220);
+  camera.rotation.order = 'YXZ';
+
+  // Reflets doux sur les sculptures, calculés une fois (et de nouveau si le contexte WebGL est perdu).
+  function genererEnvironnement(): void {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const salleEnv = new RoomEnvironment();
+    scene.environment?.dispose();
+    scene.environment = pmrem.fromScene(salleEnv, 0.04).texture;
+    salleEnv.dispose();
+    pmrem.dispose();
+  }
+  genererEnvironnement();
+  scene.environmentIntensity = 0.3;
+  // Deux lumières réelles en tout ; les cônes et flaques de lumière sont des maillages additifs.
+  scene.add(new THREE.HemisphereLight('#8492ff', '#120c22', 1.3));
+  const soleil = new THREE.DirectionalLight('#ffe0b0', 1.4);
+  soleil.position.set(4, 10, 6);
+  scene.add(soleil);
+
+  const mats = creerMateriaux(mobile ? 2 : Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+  const etincelles = new Etincelles(mobile ? 280 : 720, mats.halo);
+  scene.add(etincelles.points);
+
+  let composer: EffectComposer | null = null;
+  if (!mobile) {
+    composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.82));
+    composer.addPass(new OutputPass());
+  }
+
+  // Voûte étoilée : suit la caméra, comme un ciel à l'infini.
+  const ciel = (() => {
+    const n = mobile ? 420 : 900;
+    const p = new Float32Array(n * 3);
+    const phase = new Float32Array(n);
+    const taille = new Float32Array(n);
+    const bande = new THREE.Vector3(0.35, 0.25, 1).normalize();
+    const v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      do {
+        v.set(rng() * 2 - 1, rng(), rng() * 2 - 1);
+        // Une étoile sur deux se range près d'une voie lactée inclinée.
+        if (i % 2 === 0) v.addScaledVector(bande, -v.dot(bande) * (0.75 + rng() * 0.25));
+      } while (v.lengthSq() < 0.01 || v.y < 0.08);
+      v.normalize().multiplyScalar(160).toArray(p, i * 3);
+      phase[i] = rng();
+      taille[i] = 1.2 + rng() ** 3 * 2.6;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+    g.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
+    g.setAttribute('aTaille', new THREE.BufferAttribute(taille, 1));
+    const pts = new THREE.Points(g, mats.etoiles);
+    pts.frustumCulled = false;
+    pts.renderOrder = -1;
+    scene.add(pts);
+    return pts;
+  })();
+
+  // Marque de l'œuvre retenue : deux anneaux roses en gyroscope et un fin faisceau.
+  const retenue = (() => {
+    const g = new THREE.Group();
+    const a1 = new THREE.Mesh(mats.geo.anneau, mats.lueur.indice);
+    const a2 = new THREE.Mesh(mats.geo.anneau, mats.lueur.indice);
+    a2.scale.setScalar(0.82);
+    const faisceau = new THREE.Mesh(mats.geo.cone, mats.cone.indice);
+    faisceau.scale.set(0.55, 1, 0.55);
+    faisceau.position.y = HAUT_CONE - HAUTEUR_SOCLE;
+    g.add(a1, a2, faisceau);
+    g.position.y = HAUTEUR_SOCLE + 0.04;
+    g.visible = false;
+    g.userData.anneaux = [a1, a2];
+    return g;
+  })();
+  let idRetenue: Id | null = null;
+
+  // ─────────────── État ───────────────
+  const salles = new Map<string, SalleRendue>();
+  const expositions = new Map<Id, Exposition>();
+  const portes = new Map<string, Porte>();
+  const cellules = new Map<string, string>();
+  const geoPorte = new THREE.BoxGeometry(LARGEUR_PORTE + 0.8, HAUTEUR_PORTE + 0.3, 1.2).translate(0, (HAUTEUR_PORTE + 0.3) / 2, 0);
+  const taches: Tache[] = [];
+  const rappels = { selection: [] as Rappel<Id>[], approche: [] as Rappel<Id>[], changement: [] as Rappel<string>[] };
+  let courante = '';
+  let pvCourant = '';
+  const pose: Pose = { pos: new THREE.Vector3(0, HAUTEUR_YEUX, 0), lacet: 0, tangage: 0 };
+  let transition: { courbe: THREE.Curve<THREE.Vector3>; de: Pose; vers: Pose; t: number; duree: number; pv: PointDeVue; fin: () => void } | null = null;
+  let temps = 0;
+  let detruit = false;
+
+  function anime(d: number, maj: (p: number, dt: number) => void): Promise<void> {
+    if (d <= 0 || detruit) {
+      maj(1, 0);
+      return Promise.resolve();
+    }
+    return new Promise((fin) => taches.push({ t: 0, duree: d, maj, fin }));
+  }
+
+  // ─────────────── Œuvres ───────────────
+  function appliquer(exp: Exposition, etat: EtatVisuel): void {
+    exp.etat = etat;
+    const m = etat === 'fantome' ? (exp.signalee ? mats.signal : mats.fantome) : etat === 'ombre' ? mats.ombre : null;
+    for (const [mesh, orig] of exp.originaux) mesh.material = m ?? orig;
+    for (const o of exp.masques) o.visible = etat === 'trouvee';
+    exp.cone.visible = exp.flaque.visible = etat === 'trouvee';
+    exp.cone.material = mats.cone[exp.oeuvre.nature];
+    exp.cone.scale.set(1, 1, 1);
+    exp.flaque.scale.set(1, 1, 1);
+    peindreCartel(exp.cartel.canvas, exp.oeuvre, etat);
+    exp.cartel.texture.needsUpdate = true;
+  }
+
+  function creerExposition(socle: Socle, salle: string, oeuvre: Oeuvre, etat: EtatVisuel): Exposition {
+    const groupe = new THREE.Group();
+    groupe.position.set(...socle.position);
+    groupe.rotation.y = socle.orientation;
+    const sculpture = options.fabriqueSculpture(oeuvre);
+    sculpture.position.y = HAUTEUR_SOCLE;
+    const originaux = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
+    const masques: THREE.Object3D[] = [];
+    sculpture.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) originaux.set(o as THREE.Mesh, (o as THREE.Mesh).material);
+      else if ((o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints || (o as THREE.Line).isLine) masques.push(o);
+    });
+    const cone = new THREE.Mesh(mats.geo.cone, mats.cone[oeuvre.nature]);
+    cone.position.y = HAUT_CONE;
+    cone.renderOrder = 5;
+    const flaque = new THREE.Mesh(mats.geo.flaque, mats.flaque[oeuvre.nature]);
+    flaque.position.y = 0.014;
+    flaque.renderOrder = 4;
+    const { canvas: cv, texture } = texteCartel();
+    const materiau = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
+    const cartel = new THREE.Mesh(mats.geo.cartel, materiau);
+    cartel.position.set(0, 0.42, 0.53);
+    cartel.rotation.x = -0.38;
+    const zone = new THREE.Mesh(mats.geo.zone, mats.invisible);
+    zone.userData = { genre: 'oeuvre', id: oeuvre.id };
+    groupe.add(new THREE.Mesh(mats.geo.socle, mats.socle), sculpture, cone, flaque, cartel, zone);
+    const animer = typeof sculpture.userData.animer === 'function' ? (sculpture.userData.animer as (s: number) => void) : null;
+    const exp: Exposition = { id: oeuvre.id, oeuvre, socle, salle, groupe, sculpture, originaux, masques, cone, flaque, cartel: { canvas: cv, texture, materiau }, zone, etat, signalee: false, animer };
+    appliquer(exp, etat);
+    void document.fonts?.ready.then(() => {
+      if (detruit) return;
+      peindreCartel(cv, oeuvre, exp.etat);
+      texture.needsUpdate = true;
+    });
+    return exp;
+  }
+
+  function libererExposition(exp: Exposition): void {
+    exp.cartel.texture.dispose();
+    exp.cartel.materiau.dispose();
+    for (const [mesh, orig] of exp.originaux) {
+      mesh.geometry.dispose();
+      for (const m of Array.isArray(orig) ? orig : [orig]) m.dispose();
+    }
+    for (const o of exp.masques) {
+      const s = o as THREE.Sprite;
+      s.geometry?.dispose();
+      const m = s.material as THREE.SpriteMaterial | undefined;
+      m?.map?.dispose();
+      m?.dispose();
+    }
+    if (idRetenue === exp.id) retenue.removeFromParent();
+    expositions.delete(exp.id);
+  }
+
+  function pointHaut(exp: Exposition): THREE.Vector3 {
+    return exp.groupe.position.clone().setY(HAUTEUR_SOCLE + 0.9);
+  }
+
+  function rafale(p: THREE.Vector3, c: THREE.Color, n: number, vitesse = 1.6, vie = 1.1): void {
+    const v = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      v.set(rng() * 2 - 1, rng() * 1.4 - 0.2, rng() * 2 - 1).normalize().multiplyScalar(vitesse * (0.4 + rng() * 0.6));
+      etincelles.emettre(p, v, c, vie * (0.6 + rng() * 0.6));
+    }
+  }
+
+  /** Fantôme → trouvée : un plan de coupe monte, l'œuvre réelle apparaît dessous, le fil de fer reste dessus. */
+  async function materialiser(exp: Exposition): Promise<void> {
+    exp.etat = 'trouvee';
+    const boite = new THREE.Box3().setFromObject(exp.sculpture);
+    const y0 = boite.min.y - 0.02;
+    const y1 = boite.max.y + 0.02;
+    const rayon = Math.max(0.35, Math.min(0.8, Math.max(boite.max.x - boite.min.x, boite.max.z - boite.min.z) / 2 + 0.12));
+    const planReel = new THREE.Plane(new THREE.Vector3(0, -1, 0), y0);
+    const planFantome = new THREE.Plane(new THREE.Vector3(0, 1, 0), -y0);
+    const clones: THREE.Material[] = [];
+    const cloner = (m: THREE.Material) => {
+      const c = m.clone();
+      c.clippingPlanes = [planReel];
+      clones.push(c);
+      return c;
+    };
+    for (const [mesh, orig] of exp.originaux) mesh.material = Array.isArray(orig) ? orig.map(cloner) : cloner(orig);
+    const matFantome = mats.clonerFantome();
+    matFantome.clippingPlanes = [planFantome];
+    clones.push(matFantome);
+    const copie = exp.sculpture.clone();
+    copie.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = matFantome;
+      else if (o !== copie && !(o as THREE.Group).isGroup) o.visible = false;
+    });
+    exp.groupe.add(copie);
+    const c = couleur(exp.oeuvre.nature === 'souvenir' ? PALETTE.souvenir : PALETTE.reussite, 1.8);
+    const matAnneau = new THREE.MeshBasicMaterial({ color: c, transparent: true, toneMapped: false, blending: THREE.AdditiveBlending, depthWrite: false });
+    clones.push(matAnneau);
+    const anneau = new THREE.Mesh(mats.geo.anneau, matAnneau);
+    anneau.scale.setScalar(rayon / 0.72);
+    exp.groupe.add(anneau);
+    const p = new THREE.Vector3();
+    const v = new THREE.Vector3();
+    const base = exp.groupe.position;
+    const parImage = mobile ? 2 : 4;
+    await anime(duree(1.5), (t) => {
+      const h = y0 + (y1 - y0) * lisse(t);
+      planReel.constant = h;
+      planFantome.constant = -h;
+      anneau.position.y = h - base.y;
+      matAnneau.opacity = Math.sin(Math.PI * Math.min(1, t * 1.15));
+      if (mouvementReduit) return;
+      for (let i = 0; i < parImage; i++) {
+        const a = rng() * Math.PI * 2;
+        p.set(base.x + Math.cos(a) * rayon, h, base.z + Math.sin(a) * rayon);
+        v.set(Math.cos(a) * 0.5, 0.4 + rng() * 0.8, Math.sin(a) * 0.5);
+        etincelles.emettre(p, v, c, 0.6 + rng() * 0.6);
+      }
+    });
+    copie.removeFromParent();
+    anneau.removeFromParent();
+    for (const m of clones) m.dispose();
+    appliquer(exp, 'trouvee');
+    if (!mouvementReduit) rafale(pointHaut(exp), c, mobile ? 30 : 60, 2.2);
+    exp.cone.scale.y = 0.001;
+    await anime(duree(0.5), (t) => {
+      exp.cone.scale.y = Math.max(0.001, sortie(t));
+      exp.flaque.scale.setScalar(Math.max(0.001, t));
+    });
+  }
+
+  /** Ombre → trouvée : la lumière se déverse du haut, puis l'œuvre s'éclaire dans une gerbe dorée. */
+  async function allumer(exp: Exposition): Promise<void> {
+    exp.etat = 'trouvee';
+    exp.cone.visible = exp.flaque.visible = true;
+    exp.cone.scale.y = 0.001;
+    exp.flaque.scale.setScalar(0.001);
+    let allumee = false;
+    await anime(duree(0.8), (t) => {
+      exp.cone.scale.y = Math.max(0.001, sortie(Math.min(1, t * 1.4)));
+      exp.flaque.scale.setScalar(Math.max(0.001, sortie(t)));
+      if (!allumee && t >= 0.4) {
+        allumee = true;
+        appliquer(exp, 'trouvee');
+        exp.cone.scale.y = Math.max(0.001, sortie(Math.min(1, t * 1.4)));
+        exp.flaque.scale.setScalar(sortie(t));
+        if (!mouvementReduit) rafale(pointHaut(exp), couleur(PALETTE.lumiere, 1.6), mobile ? 24 : 48, 1.4);
+      }
+    });
+  }
+
+  // ─────────────── Salles et portes ───────────────
+  function portesLocales(id: string): PorteLocale[] {
+    const liste: PorteLocale[] = [];
+    for (const p of portes.values()) {
+      if (p.a === id) liste.push({ cle: p.cle, cx: p.centre.x, cz: p.centre.z, nx: p.n.x, nz: p.n.z });
+      else if (p.b === id) liste.push({ cle: p.cle, cx: p.centre.x, cz: p.centre.z, nx: -p.n.x, nz: -p.n.z });
+    }
+    return liste;
+  }
+
+  function ajouterPorte(depuis: string, o: Ouverture, touchees: Set<string>): void {
+    const b = bordDe(o);
+    if (portes.has(b.cle) || !salles.has(o.versSalle) || !salles.has(depuis)) return;
+    const zone = new THREE.Mesh(geoPorte, mats.invisible);
+    zone.position.set(b.cx, 0, b.cz);
+    zone.rotation.y = Math.atan2(-b.nx, -b.nz);
+    zone.userData = { genre: 'porte', cle: b.cle };
+    scene.add(zone);
+    portes.set(b.cle, { cle: b.cle, a: depuis, b: o.versSalle, centre: new THREE.Vector3(b.cx, 0, b.cz), n: new THREE.Vector3(b.nx, 0, b.nz), zone });
+    touchees.add(depuis).add(o.versSalle);
+  }
+
+  function relierPortes(touchees: Set<string>): void {
+    for (const r of salles.values()) for (const o of r.salle.ouvertures) ajouterPorte(r.salle.id, o, touchees);
+  }
+
+  function inscrire(salle: Salle): SalleRendue {
+    const r: SalleRendue = { salle, groupe: new THREE.Group(), archi: null, expositions: [] };
+    r.groupe.name = `salle:${salle.id}`;
+    scene.add(r.groupe);
+    salles.set(salle.id, r);
+    for (const c of salle.cellules) cellules.set(`${c.x}:${c.z}`, salle.id);
+    return r;
+  }
+
+  function batir(r: SalleRendue): void {
+    if (r.archi) {
+      r.archi.liberer();
+      r.archi.groupe.removeFromParent();
+    }
+    r.archi = construireArchitecture(r.salle, portesLocales(r.salle.id), mats, mobile);
+    r.groupe.add(r.archi.groupe);
+  }
+
+  function exposer(r: SalleRendue, etatVisuel: LireEtat, oeuvre: LireOeuvre): void {
+    for (const socle of r.salle.socles) {
+      if (expositions.has(socle.oeuvre)) continue;
+      const etat = etatVisuel(socle.oeuvre) ?? (socle.role === 'fantome' ? 'fantome' : 'ombre');
+      const exp = creerExposition(socle, r.salle.id, oeuvre(socle.oeuvre), etat);
+      r.expositions.push(exp);
+      expositions.set(exp.id, exp);
+      r.groupe.add(exp.groupe);
+    }
+  }
+
+  function libererSalle(r: SalleRendue): void {
+    r.archi?.liberer();
+    for (const exp of r.expositions) libererExposition(exp);
+    r.groupe.removeFromParent();
+  }
+
+  function voisins(id: string): string[] {
+    const v: string[] = [];
+    for (const p of portes.values()) {
+      if (p.a === id) v.push(p.b);
+      else if (p.b === id) v.push(p.a);
+    }
+    return v;
+  }
+
+  function porteEntre(a: string, b: string): Porte | null {
+    for (const p of portes.values()) if ((p.a === a && p.b === b) || (p.a === b && p.b === a)) return p;
+    return null;
+  }
+
+  const visibles = new Set<string>();
+  function majVisibilite(): void {
+    visibles.clear();
+    visibles.add(courante);
+    for (const v of voisins(courante)) visibles.add(v);
+    if (transition) visibles.add(transition.pv.salle);
+    for (const [id, r] of salles) r.groupe.visible = visibles.has(id);
+  }
+
+  function changerSalle(id: string): void {
+    if (id === courante) return;
+    courante = id;
+    majVisibilite();
+    const r = salles.get(id);
+    const ombres = r ? r.expositions.filter((e) => e.etat === 'ombre' && e.socle.role === 'reussite').map((e) => e.id) : [];
+    queueMicrotask(() => {
+      if (detruit) return;
+      for (const f of rappels.changement) f(id);
+      for (const o of ombres) for (const f of rappels.approche) f(o);
+    });
+  }
+
+  /** Fondu d'apparition : matériaux clonés le temps du fondu ; les effets additifs apparaissent à la fin. */
+  async function fondu(objet: THREE.Object3D, d: number): Promise<void> {
+    const remplaces: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
+    const caches: THREE.Object3D[] = [];
+    const clones: THREE.Material[] = [];
+    objet.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.material || !(mesh.isMesh || (o as THREE.Points).isPoints)) return;
+      const liste = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (liste.some((m) => !m.visible)) return;
+      if (liste.some((m) => (m as THREE.ShaderMaterial).isShaderMaterial || m.blending === THREE.AdditiveBlending)) {
+        if (o.visible) {
+          o.visible = false;
+          caches.push(o);
+        }
+        return;
+      }
+      remplaces.push([mesh, mesh.material]);
+      const c = liste.map((m) => {
+        const k = m.clone();
+        k.transparent = true;
+        k.userData.opacite = m.opacity;
+        k.opacity = 0;
+        clones.push(k);
+        return k;
+      });
+      mesh.material = Array.isArray(mesh.material) ? c : (c[0] as THREE.Material);
+    });
+    await anime(d, (t) => {
+      for (const k of clones) k.opacity = (k.userData.opacite as number) * t;
+    });
+    for (const [mesh, m] of remplaces) mesh.material = m;
+    for (const k of clones) k.dispose();
+    for (const o of caches) o.visible = true;
+  }
+
+  // ─────────────── Caméra et déplacement ───────────────
+  function trouverPv(id: string): PointDeVue | null {
+    const salle = salles.get(id.split(':')[0] ?? '');
+    return salle?.salle.pointsDeVue.find((p) => p.id === id) ?? null;
+  }
+
+  function centreDe(salle: string): string | null {
+    const r = salles.get(salle);
+    if (!r) return null;
+    return (r.salle.pointsDeVue.find((p) => p.id === `${salle}:centre`) ?? r.salle.pointsDeVue[0])?.id ?? null;
+  }
+
+  function poseDe(pv: PointDeVue): Pose {
+    const [px, py, pz] = pv.position;
+    let [rx, ry, rz] = pv.regard;
+    // Devant un socle, on regarde le cœur de la sculpture, pas le pied.
+    if (pv.socle) ry = HAUTEUR_SOCLE + 0.75;
+    if (Math.hypot(rx - px, rz - pz) < 1e-3) [rx, rz] = [px, pz - 1];
+    const lacet = Math.atan2(-(rx - px), -(rz - pz));
+    const distance = Math.hypot(rx - px, rz - pz);
+    // Devant un socle, on recule assez pour que la sculpture entière tienne dans le champ, surtout en portrait.
+    let recul = 0;
+    if (pv.socle) {
+      const demiV = THREE.MathUtils.degToRad(camera.fov / 2);
+      const demiH = Math.atan(Math.tan(demiV) * camera.aspect);
+      const voulue = Math.max(0.9 / Math.tan(demiH * 0.75), 1.0 / Math.tan(demiV * 0.8));
+      recul = THREE.MathUtils.clamp(voulue - distance, 0, 1.6);
+    }
+    const pos = new THREE.Vector3(px + Math.sin(lacet) * recul, py, pz + Math.cos(lacet) * recul);
+    const tangage = THREE.MathUtils.clamp(Math.atan2(ry - py, distance + recul), -TANGAGE_MAX, TANGAGE_MAX);
+    return { pos, lacet, tangage };
+  }
+
+  function arriver(pv: PointDeVue): void {
+    pvCourant = pv.id;
+    changerSalle(pv.salle);
+  }
+
+  function finirTransition(): void {
+    if (!transition) return;
+    const t = transition;
+    transition = null;
+    arriver(t.pv);
+    t.fin();
+  }
+
+  function allerA(id: string): Promise<void> {
+    const pv = trouverPv(id);
+    if (!pv || detruit) return Promise.resolve();
+    // Une transition en cours s'arrête où elle en est, la suivante part de là.
+    if (transition) {
+      const t = transition;
+      transition = null;
+      t.fin();
+    }
+    const cible = poseDe(pv);
+    const porte = pv.salle !== courante ? porteEntre(courante, pv.salle) : null;
+    if (mouvementReduit || (pv.salle !== courante && !porte)) {
+      return (async () => {
+        await anime(0.18, (t) => (voile.style.opacity = String(t)));
+        Object.assign(pose, cible);
+        arriver(pv);
+        await anime(0.28, (t) => (voile.style.opacity = String(1 - t)));
+      })();
+    }
+    const points = [pose.pos.clone()];
+    if (porte) {
+      const n = porte.n.clone().multiplyScalar(porte.a === courante ? 1 : -1);
+      const seuil = porte.centre.clone().setY(HAUTEUR_YEUX);
+      points.push(seuil.clone().addScaledVector(n, -0.9), seuil.clone().addScaledVector(n, 0.9));
+    }
+    points.push(cible.pos);
+    const courbe = points.length > 2 ? new THREE.CatmullRomCurve3(points, false, 'centripetal') : new THREE.LineCurve3(points[0]!, cible.pos);
+    const d = porte ? 1.1 : Math.min(0.8, 0.35 + pose.pos.distanceTo(cible.pos) * 0.12);
+    return new Promise((fin) => {
+      transition = { courbe, de: { pos: pose.pos.clone(), lacet: pose.lacet, tangage: pose.tangage }, vers: cible, t: 0, duree: d, pv, fin };
+      majVisibilite();
+    });
+  }
+
+  function salleDuPoint(x: number, z: number): string {
+    return cellules.get(`${Math.floor(x / TAILLE_CELLULE)}:${Math.floor(z / TAILLE_CELLULE)}`) ?? courante;
+  }
+
+  const raycaster = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  function viser(x: number, y: number): THREE.Intersection | null {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const cibles: THREE.Object3D[] = [];
+    for (const id of visibles) {
+      const s = salles.get(id);
+      if (!s?.archi) continue;
+      cibles.push(s.archi.sol, s.archi.murs);
+      for (const e of s.expositions) cibles.push(e.zone);
+    }
+    for (const p of portes.values()) if (visibles.has(p.a) || visibles.has(p.b)) cibles.push(p.zone);
+    return raycaster.intersectObjects(cibles, false)[0] ?? null;
+  }
+
+  function toucher(x: number, y: number): void {
+    const h = viser(x, y);
+    if (!h) return;
+    const d = h.object.userData as { genre?: string; id?: string; cle?: string };
+    if (d.genre === 'oeuvre' && d.id) {
+      const id = d.id;
+      for (const f of rappels.selection) f(id);
+      const pv = scene3d.pointDeVueDe(id);
+      if (pv && pv !== pvCourant) void allerA(pv);
+      return;
+    }
+    if (d.genre === 'porte' && d.cle) {
+      const p = portes.get(d.cle);
+      if (!p) return;
+      const autre = p.a === courante ? p.b : p.a;
+      const pv = centreDe(autre);
+      if (pv) void allerA(pv);
+      return;
+    }
+    // Sol ou mur : le point de vue le plus proche dans la salle touchée.
+    const salle = salles.get(salleDuPoint(h.point.x, h.point.z));
+    if (!salle) return;
+    let meilleur: PointDeVue | null = null;
+    let dist = Infinity;
+    for (const pv of salle.salle.pointsDeVue) {
+      const dd = Math.hypot(pv.position[0] - h.point.x, pv.position[2] - h.point.z);
+      if (dd < dist) [meilleur, dist] = [pv, dd];
+    }
+    if (meilleur && meilleur.id !== pvCourant) void allerA(meilleur.id);
+  }
+
+  // Gestes : un seul pointeur actif ; toucher = moins de 8 px et 450 ms, sinon glisser pour regarder.
+  let geste: { id: number; x0: number; y0: number; x: number; y: number; t0: number; glisse: boolean } | null = null;
+  let survol: { x: number; y: number } | null = null;
+  const touches = new Set<string>();
+  const ecoutes: [EventTarget, string, EventListener][] = [];
+  function ecouter<K extends keyof HTMLElementEventMap>(cible: EventTarget, type: K | 'orientationchange' | 'webglcontextlost' | 'webglcontextrestored', f: (e: HTMLElementEventMap[K]) => void): void {
+    cible.addEventListener(type, f as EventListener);
+    ecoutes.push([cible, type, f as EventListener]);
+  }
+  ecouter(canvas, 'pointerdown', (e) => {
+    if (geste) return;
+    canvas.focus({ preventScroll: true });
+    geste = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now(), glisse: false };
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Pointeur synthétique ou déjà relâché : le geste fonctionne sans capture.
+    }
+  });
+  ecouter(canvas, 'pointermove', (e) => {
+    if (!geste || e.pointerId !== geste.id) {
+      if (!geste && e.pointerType === 'mouse') survol = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    const seuil = e.pointerType === 'mouse' ? 4 : SEUIL_GLISSER_PX;
+    if (!geste.glisse && Math.hypot(e.clientX - geste.x0, e.clientY - geste.y0) > seuil) {
+      geste.glisse = true;
+      canvas.style.cursor = 'grabbing';
+    }
+    if (geste.glisse && !transition) {
+      const k = THREE.MathUtils.degToRad(camera.fov) / Math.max(1, canvas.clientHeight);
+      pose.lacet += (e.clientX - geste.x) * k;
+      pose.tangage = THREE.MathUtils.clamp(pose.tangage + (e.clientY - geste.y) * k, -TANGAGE_MAX, TANGAGE_MAX);
+    }
+    geste.x = e.clientX;
+    geste.y = e.clientY;
+  });
+  const lacher = (e: PointerEvent, valide: boolean) => {
+    if (!geste || e.pointerId !== geste.id) return;
+    const g = geste;
+    geste = null;
+    canvas.style.cursor = 'grab';
+    if (valide && !g.glisse && performance.now() - g.t0 < DUREE_TOUCHER_MS) toucher(e.clientX, e.clientY);
+  };
+  ecouter(canvas, 'pointerup', (e) => lacher(e, true));
+  ecouter(canvas, 'pointercancel', (e) => lacher(e, false));
+  ecouter(canvas, 'contextmenu', (e) => e.preventDefault());
+  const FLECHES = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
+  ecouter(canvas, 'keydown', (e) => {
+    if (!FLECHES.has(e.key)) return;
+    e.preventDefault();
+    touches.add(e.key);
+  });
+  ecouter(canvas, 'keyup', (e) => touches.delete(e.key));
+  ecouter(canvas, 'blur', () => touches.clear());
+
+  // ─────────────── Taille, contexte, boucle ───────────────
+  function redimensionner(): void {
+    const l = conteneur.clientWidth || window.innerWidth;
+    const h = conteneur.clientHeight || window.innerHeight;
+    renderer.setSize(l, h, false);
+    composer?.setPixelRatio(renderer.getPixelRatio());
+    composer?.setSize(l, h);
+    camera.aspect = l / h;
+    // Champ horizontal d'environ 80° en paysage ; en portrait, le champ vertical plafonne à 78°.
+    const vertical = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(40)) / camera.aspect);
+    camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vertical), 52, 78);
+    camera.updateProjectionMatrix();
+    mats.echelle.value = renderer.getPixelRatio();
+  }
+  const observateur = new ResizeObserver(() => redimensionner());
+  observateur.observe(conteneur);
+  ecouter(window, 'orientationchange', () => redimensionner());
+  ecouter(canvas, 'webglcontextlost', (e) => {
+    e.preventDefault();
+    renderer.setAnimationLoop(null);
+  });
+  ecouter(canvas, 'webglcontextrestored', () => {
+    genererEnvironnement();
+    redimensionner();
+    renderer.setAnimationLoop(image);
+  });
+  redimensionner();
+
+  let precedente = performance.now();
+  let prochaineInfo = 0;
+  function image(): void {
+    const maintenant = performance.now();
+    const dt = Math.min((maintenant - precedente) / 1000, 0.1);
+    precedente = maintenant;
+    temps += dt;
+    mats.temps.value = temps;
+
+    if (touches.size && !transition) {
+      const g = (touches.has('ArrowLeft') ? 1 : 0) - (touches.has('ArrowRight') ? 1 : 0);
+      const v = (touches.has('ArrowUp') ? 1 : 0) - (touches.has('ArrowDown') ? 1 : 0);
+      pose.lacet += g * 1.7 * dt;
+      pose.tangage = THREE.MathUtils.clamp(pose.tangage + v * 1.1 * dt, -TANGAGE_MAX, TANGAGE_MAX);
+    }
+    if (transition) {
+      const tr = transition;
+      tr.t += dt;
+      const p = Math.min(1, tr.t / tr.duree);
+      const e = lisse(p);
+      tr.courbe.getPoint(e, pose.pos);
+      pose.lacet = tr.de.lacet + angleCourt(tr.de.lacet, tr.vers.lacet) * e;
+      pose.tangage = tr.de.tangage + (tr.vers.tangage - tr.de.tangage) * e;
+      if (p >= 1) {
+        pose.lacet = tr.vers.lacet;
+        finirTransition();
+      }
+    }
+    for (let i = taches.length - 1; i >= 0; i--) {
+      const t = taches[i]!;
+      t.t += dt;
+      const p = Math.min(1, t.t / t.duree);
+      t.maj(p, dt);
+      if (p >= 1) {
+        taches.splice(i, 1);
+        t.fin();
+      }
+    }
+    etincelles.maj(dt);
+    for (const id of visibles) for (const e of salles.get(id)?.expositions ?? []) e.animer?.(temps);
+    if (retenue.visible) {
+      const [a1, a2] = retenue.userData.anneaux as THREE.Mesh[];
+      a1!.rotation.set(0.22 * Math.sin(temps * 1.3), temps * 0.9, 0.22 * Math.cos(temps * 1.3));
+      a2!.rotation.set(-0.3 * Math.cos(temps * 1.1), -temps * 1.2, 0.3 * Math.sin(temps * 1.1));
+      retenue.position.y = HAUTEUR_SOCLE + 0.05 + (mouvementReduit ? 0 : 0.03 * Math.sin(temps * 2.4));
+    }
+    if (survol && !geste) {
+      const h = viser(survol.x, survol.y);
+      const g = h?.object.userData.genre;
+      canvas.style.cursor = g === 'oeuvre' || g === 'porte' ? 'pointer' : 'grab';
+      survol = null;
+    }
+
+    camera.position.copy(pose.pos);
+    camera.rotation.set(pose.tangage, pose.lacet, 0);
+    ciel.position.copy(pose.pos);
+    renderer.info.reset();
+    if (composer) composer.render(dt);
+    else renderer.render(scene, camera);
+    if (temps >= prochaineInfo) {
+      prochaineInfo = temps + 1;
+      canvas.dispatchEvent(new CustomEvent('scene-infos', { bubbles: true, detail: { appels: renderer.info.render.calls, triangles: renderer.info.render.triangles } }));
+    }
+  }
+  renderer.setAnimationLoop(image);
+
+  // ─────────────── Contrat ───────────────
+  function vider(): void {
+    if (transition) finirTransition();
+    for (const r of salles.values()) libererSalle(r);
+    salles.clear();
+    expositions.clear();
+    cellules.clear();
+    for (const p of portes.values()) p.zone.removeFromParent();
+    portes.clear();
+    courante = '';
+    pvCourant = '';
+  }
+
+  const scene3d: Scene3D = {
+    monter(plan: Readonly<Plan>, etatVisuel, oeuvre) {
+      vider();
+      for (const s of plan.salles) inscrire(s);
+      relierPortes(new Set());
+      for (const r of salles.values()) {
+        batir(r);
+        exposer(r, etatVisuel, oeuvre);
+      }
+      const premiere = plan.salles[0];
+      const pv = premiere ? trouverPv(centreDe(premiere.id) ?? '') : null;
+      if (pv) {
+        Object.assign(pose, poseDe(pv));
+        arriver(pv);
+      }
+    },
+
+    async ajouterSalle(salle, etatVisuel, oeuvre) {
+      if (salles.has(salle.id)) return;
+      const r = inscrire(salle);
+      const touchees = new Set<string>();
+      relierPortes(touchees);
+      batir(r);
+      exposer(r, etatVisuel, oeuvre);
+      touchees.delete(salle.id);
+      for (const id of touchees) {
+        const t = salles.get(id);
+        if (t) batir(t);
+      }
+      majVisibilite();
+      // Le mur s'ouvre : un panneau qui bouchait l'embrasure s'enfonce dans le sol dans un nuage de poussière.
+      const panneaux: THREE.Mesh[] = [];
+      const matPanneau = new THREE.MeshStandardMaterial({ color: PALETTE.pierre, roughness: 0.9 });
+      const geoPanneau = new THREE.BoxGeometry(LARGEUR_PORTE + 0.02, HAUTEUR_PORTE, EPAISSEUR * 2 + 0.02).translate(0, HAUTEUR_PORTE / 2, 0);
+      for (const p of portes.values()) {
+        if (p.a !== salle.id && p.b !== salle.id) continue;
+        const m = new THREE.Mesh(geoPanneau, matPanneau);
+        m.position.copy(p.centre);
+        m.rotation.y = Math.atan2(-p.n.x, -p.n.z);
+        scene.add(m);
+        panneaux.push(m);
+      }
+      const poussiere = couleur(PALETTE.texteDoux, 0.8);
+      const lueur = couleur(PALETTE.reussite, 1.4);
+      const pt = new THREE.Vector3();
+      const vit = new THREE.Vector3();
+      const ouverture = anime(duree(1.2), (t) => {
+        for (const m of panneaux) {
+          m.position.y = -HAUTEUR_PORTE * lisse(t);
+          if (mouvementReduit) continue;
+          for (let i = 0; i < (mobile ? 2 : 4); i++) {
+            const s = rng() - 0.5;
+            const tx = Math.cos(m.rotation.y);
+            const tz = -Math.sin(m.rotation.y);
+            pt.set(m.position.x + tx * s * LARGEUR_PORTE, 0.05 + m.position.y + HAUTEUR_PORTE, m.position.z + tz * s * LARGEUR_PORTE);
+            if (t > 0.98) pt.y = 0.05;
+            vit.set((rng() - 0.5) * 0.8, 0.2 + rng() * 0.6, (rng() - 0.5) * 0.8);
+            etincelles.emettre(pt, vit, i % 2 ? lueur : poussiere, 0.9);
+          }
+        }
+      });
+      const apparition = fondu(r.groupe, duree(1.4));
+      await Promise.all([ouverture, apparition]);
+      for (const m of panneaux) m.removeFromParent();
+      geoPanneau.dispose();
+      matPanneau.dispose();
+    },
+
+    async majOeuvre(id, etat, animer) {
+      const exp = expositions.get(id);
+      if (!exp || exp.etat === etat) return;
+      const de = exp.etat;
+      if (animer && visibles.has(exp.salle) && etat === 'trouvee') {
+        if (de === 'fantome') return materialiser(exp);
+        if (de === 'ombre') return allumer(exp);
+      }
+      appliquer(exp, etat);
+    },
+
+    async filDeLumiere(a, b, reussi) {
+      const ea = expositions.get(a);
+      const eb = expositions.get(b);
+      if (!ea || !eb || detruit) return;
+      const A = pointHaut(ea);
+      const B = pointHaut(eb);
+      const milieu = A.clone().lerp(B, 0.5);
+      milieu.y += 0.8 + A.distanceTo(B) * 0.18;
+      const courbe = new THREE.QuadraticBezierCurve3(A, milieu, B);
+      const seg = 72;
+      const rad = 6;
+      const parSeg = rad * 6;
+      const geo = new THREE.TubeGeometry(courbe, seg, 0.022, rad, false);
+      const geoHalo = new THREE.TubeGeometry(courbe, seg, 0.075, rad, false);
+      const base = couleur(PALETTE.indice, 1.8);
+      const mat = new THREE.MeshBasicMaterial({ color: base, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      const matHalo = new THREE.MeshBasicMaterial({ color: couleur(PALETTE.indice, 0.7), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      const fil = new THREE.Mesh(geo, mat);
+      const halo = new THREE.Mesh(geoHalo, matHalo);
+      fil.frustumCulled = halo.frustumCulled = false;
+      fil.renderOrder = halo.renderOrder = 8;
+      scene.add(fil, halo);
+      const plage = (debut: number, fin: number) => {
+        geo.setDrawRange(debut * parSeg, (fin - debut) * parSeg);
+        geoHalo.setDrawRange(debut * parSeg, (fin - debut) * parSeg);
+      };
+      plage(0, 0);
+      const p = new THREE.Vector3();
+      const v = new THREE.Vector3();
+      const n = mobile ? 2 : 3;
+      await anime(duree(0.7), (t) => {
+        const e = sortie(t);
+        plage(0, Math.ceil(e * seg));
+        if (mouvementReduit) return;
+        courbe.getPoint(e, p);
+        for (let i = 0; i < n; i++) {
+          v.set(rng() - 0.5, rng() - 0.3, rng() - 0.5).multiplyScalar(0.6);
+          etincelles.emettre(p, v, base, 0.5 + rng() * 0.4);
+        }
+      });
+      if (reussi) {
+        const or = couleur(PALETTE.reussite, 2);
+        await anime(duree(0.5), (t) => {
+          const k = Math.floor(lisse(t) * (seg / 2));
+          plage(k, seg - k);
+          mat.color.copy(base).lerp(or, t);
+          matHalo.opacity = 0.4 + 0.4 * t;
+        });
+        courbe.getPoint(0.5, p);
+        if (!mouvementReduit) {
+          rafale(p, or, mobile ? 30 : 60, 2.4, 1.2);
+          rafale(p, couleur(PALETTE.souvenir, 1.8), mobile ? 16 : 30, 1.6, 1.2);
+        }
+      } else {
+        const gris = couleur(PALETTE.texteDoux, 0.9);
+        await anime(duree(0.6), (t) => {
+          const f = (1 - t) * (0.55 + 0.45 * Math.abs(Math.sin(t * 38)));
+          mat.opacity = f;
+          matHalo.opacity = 0.4 * f;
+          if (mouvementReduit) return;
+          for (let i = 0; i < n; i++) {
+            courbe.getPoint(rng(), p);
+            v.set(rng() - 0.5, -0.1 - rng() * 0.3, rng() - 0.5).multiplyScalar(0.5);
+            etincelles.emettre(p, v, i % 2 ? gris : base, 0.8);
+          }
+        });
+      }
+      fil.removeFromParent();
+      halo.removeFromParent();
+      geo.dispose();
+      geoHalo.dispose();
+      mat.dispose();
+      matHalo.dispose();
+    },
+
+    signaler(id) {
+      const exp = expositions.get(id);
+      if (!exp || exp.etat !== 'fantome' || exp.signalee) return;
+      exp.signalee = true;
+      appliquer(exp, 'fantome');
+      exp.cone.material = mats.cone.indice;
+      exp.cone.visible = true;
+      const c = couleur(PALETTE.indice, 1.6);
+      const pt = new THREE.Vector3();
+      const v = new THREE.Vector3();
+      const base = exp.sculpture.position.clone();
+      void anime(duree(3), (t) => {
+        if (exp.etat !== 'fantome') return;
+        const force = Math.sin(Math.PI * Math.min(1, t * 1.2));
+        exp.cone.scale.set(1, Math.max(0.001, sortie(Math.min(1, t * 4))), 1);
+        if (mouvementReduit) return;
+        // Grésillement : petits sauts de position par à-coups.
+        if (rng() < 0.35) exp.sculpture.position.set(base.x + (rng() - 0.5) * 0.06 * force, base.y + (rng() - 0.5) * 0.03 * force, base.z + (rng() - 0.5) * 0.06 * force);
+        if (rng() < 0.5) {
+          const a = rng() * Math.PI * 2;
+          pt.set(exp.groupe.position.x + Math.cos(a) * 0.55, HAUTEUR_SOCLE + rng() * 1.5, exp.groupe.position.z + Math.sin(a) * 0.55);
+          v.set(0, 0.3 + rng() * 0.4, 0);
+          etincelles.emettre(pt, v, c, 0.9);
+        }
+      }).then(() => {
+        exp.signalee = false;
+        exp.sculpture.position.copy(base);
+        if (expositions.get(id) === exp) appliquer(exp, exp.etat);
+      });
+    },
+
+    definirRetenue(id) {
+      idRetenue = id;
+      const exp = id ? expositions.get(id) : undefined;
+      if (!exp) {
+        retenue.removeFromParent();
+        retenue.visible = false;
+        return;
+      }
+      exp.groupe.add(retenue);
+      retenue.visible = true;
+    },
+
+    allerA,
+
+    pointDeVueDe(id) {
+      const exp = expositions.get(id);
+      if (!exp) return null;
+      const salle = salles.get(exp.salle)?.salle;
+      return salle?.pointsDeVue.find((p) => p.socle === exp.socle.id)?.id ?? null;
+    },
+
+    salleCourante: () => courante,
+    surSelection: (f) => void rappels.selection.push(f),
+    surApproche: (f) => void rappels.approche.push(f),
+    surChangementDeSalle: (f) => void rappels.changement.push(f),
+
+    detruire() {
+      if (detruit) return;
+      renderer.setAnimationLoop(null);
+      vider();
+      detruit = true;
+      for (const t of taches.splice(0)) t.fin();
+      observateur.disconnect();
+      for (const [cible, type, f] of ecoutes) cible.removeEventListener(type, f);
+      ciel.geometry.dispose();
+      geoPorte.dispose();
+      etincelles.liberer();
+      mats.liberer();
+      scene.environment?.dispose();
+      composer?.renderTarget1.dispose();
+      composer?.renderTarget2.dispose();
+      composer?.dispose();
+      renderer.dispose();
+      canvas.remove();
+      voile.remove();
+    },
+  };
+  return scene3d;
+};

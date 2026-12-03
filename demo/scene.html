@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Démo — scène 3D</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #070b1a; color: #eef1ff; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+      #scene { position: fixed; inset: 0; }
+      #outils { position: fixed; top: 8px; left: 8px; right: 8px; display: flex; flex-wrap: wrap; gap: 4px; pointer-events: none; }
+      #outils button { pointer-events: auto; background: rgba(27, 35, 66, 0.85); color: inherit; border: 1px solid #2a3360; border-radius: 6px; padding: 4px 8px; font: inherit; cursor: pointer; }
+      #outils button:hover { border-color: #ffc861; }
+      #journal { position: fixed; left: 8px; bottom: 8px; max-width: min(420px, calc(100% - 16px)); max-height: 30vh; overflow: auto; background: rgba(7, 11, 26, 0.75); border: 1px solid #2a3360; border-radius: 6px; padding: 6px 8px; pointer-events: none; }
+      #journal p { margin: 0; color: #a9b3d9; }
+      #journal p:first-child { color: #eef1ff; }
+      #infos { position: fixed; right: 8px; bottom: 8px; background: rgba(7, 11, 26, 0.75); border-radius: 6px; padding: 4px 8px; color: #7ee8ff; font-variant-numeric: tabular-nums; }
+    </style>
+  </head>
+  <body>
+    <div id="scene"></div>
+    <div id="outils"></div>
+    <div id="journal" aria-live="polite"></div>
+    <div id="infos"></div>
+    <script type="module" src="./scene.ts"></script>
+  </body>
+</html>

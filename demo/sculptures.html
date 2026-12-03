@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Galerie des sculptures</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; background: #070b1a; color: #eef1ff; font: 14px/1.3 system-ui, sans-serif; }
+      canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 0; pointer-events: none; }
+      header { position: relative; z-index: 1; padding: 12px 16px 0; }
+      h1 { margin: 0; font-size: 18px; font-weight: 600; }
+      header p { margin: 4px 0 0; color: #a9b3d9; font-size: 12px; }
+      #galerie { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; padding: 12px 16px; }
+      .case { aspect-ratio: 3 / 4; border: 1px solid #1b2342; border-radius: 8px; display: flex; flex-direction: column; justify-content: flex-end; padding: 6px 8px; }
+      .case.generique { border-style: dashed; border-color: #ff9de2; }
+      .titre { font-weight: 600; font-size: 12px; }
+      .mesure { color: #a9b3d9; font-size: 11px; }
+      .generique .mesure::before { content: 'générique · '; color: #ff9de2; }
+    </style>
+  </head>
+  <body>
+    <canvas id="toile"></canvas>
+    <header>
+      <h1>Galerie des sculptures</h1>
+      <p>Bordure rose en tirets : œuvre sans sculpture faite à la main. Paramètres : <code>?leger</code>, <code>?ids=a,b</code>, <code>?generique</code>, <code>?fixe</code>.</p>
+    </header>
+    <main id="galerie"></main>
+    <script type="module" src="./sculptures.ts"></script>
+  </body>
+</html>

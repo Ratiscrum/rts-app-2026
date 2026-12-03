@@ -21,7 +21,7 @@
     "id": "solaire-bon-marche",
     "titre": "Le solaire bon marché",
     "annee": 2020,
-    "cartel": "Selon l’Agence internationale de l’énergie, les meilleures centrales solaires produisent désormais l’électricité la moins chère de l’histoire.",
+    "cartel": "Selon l’Agence internationale de l’énergie, les meilleures centrales solaires offrent désormais l’une des électricités les moins chères jamais vues.",
     "etiquettes": ["energie", "soleil", "climat"],
     "emoji": "☀️",
     "sources": ["https://www.iea.org/reports/world-energy-outlook-2020"]
@@ -66,7 +66,7 @@
     "id": "svalbard",
     "titre": "La réserve mondiale de semences",
     "annee": 2008,
-    "cartel": "Le 26 février 2008 ouvre au Svalbard, en Norvège, une chambre forte creusée dans le sol gelé, qui garde à l’abri les graines des cultures du monde entier.",
+    "cartel": "Le 26 février 2008 ouvre au Svalbard, en Norvège, une chambre forte creusée dans une montagne gelée, qui garde à l’abri les graines des cultures du monde entier.",
     "etiquettes": ["alimentation", "vivant", "protection", "cooperation"],
     "emoji": "🌱",
     "sources": ["https://fr.wikipedia.org/wiki/R%C3%A9serve_mondiale_de_semences_du_Svalbard"]
@@ -102,7 +102,7 @@
     "id": "boson-de-higgs",
     "titre": "Le boson de Higgs",
     "annee": 2012,
-    "cartel": "Le 4 juillet 2012, des milliers de chercheuses et chercheurs du CERN annoncent la découverte d’une particule prédite depuis près de cinquante ans.",
+    "cartel": "Le 4 juillet 2012, les expériences ATLAS et CMS du CERN annoncent la découverte d’une particule prédite en 1964.",
     "etiquettes": ["matiere", "exploration", "cooperation"],
     "emoji": "⚛️",
     "sources": ["https://home.cern/fr/science/physics/higgs-boson"]
@@ -120,7 +120,7 @@
     "id": "be-my-eyes",
     "titre": "Be My Eyes, des yeux prêtés",
     "annee": 2015,
-    "cartel": "Une appli danoise met une personne aveugle en appel vidéo avec un bénévole voyant, qui lui prête ses yeux le temps de lire une étiquette.",
+    "cartel": "Une appli danoise met une personne aveugle en vidéo en direct avec un bénévole voyant, qui lui prête ses yeux le temps de lire une étiquette.",
     "etiquettes": ["accessibilite", "communication", "cooperation"],
     "emoji": "👁️",
     "sources": ["https://en.wikipedia.org/wiki/Be_My_Eyes"]
@@ -156,14 +156,14 @@
     "id": "zipline",
     "titre": "Des drones livrent du sang",
     "annee": 2016,
-    "cartel": "Au Rwanda, des drones larguent des poches de sang près des centres de santé : environ 30 minutes au lieu d’une à plusieurs heures de route.",
+    "cartel": "Au Rwanda, des drones larguent des poches de sang près des centres de santé : environ 30 minutes, au lieu de plusieurs heures par la route.",
     "etiquettes": ["sante", "transport", "accessibilite"],
     "emoji": "🪂",
-    "sources": ["https://www.gavi.org/news/media-room/rwanda-launches-worlds-first-national-drone-delivery-service-powered-zipline"]
+    "sources": ["https://www.gavi.org/news/media-room/rwanda-launches-worlds-first-national-drone-delivery-service-powered-zipline", "https://www.itu.int/hub/2020/04/how-medical-delivery-drones-are-improving-lives-in-rwanda/"]
   },
   {
     "id": "diagnostic-ia",
-    "titre": "Le premier diagnostic par IA",
+    "titre": "Le premier diagnostic autonome par IA",
     "annee": 2018,
     "cartel": "En avril 2018, les États-Unis autorisent une IA qui repère seule, sur une photo de l’œil, les lésions du diabète qui peuvent rendre aveugle.",
     "etiquettes": ["sante", "intelligence", "medecine"],
@@ -199,9 +199,9 @@
   },
   {
     "id": "polio-afrique",
-    "titre": "L’Afrique libérée de la polio",
+    "titre": "L’Afrique libérée de la polio sauvage",
     "annee": 2020,
-    "cartel": "Le 25 août 2020, l’Afrique est déclarée libre de la poliomyélite sauvage, grâce à des années de vaccination de village en village.",
+    "cartel": "Le 25 août 2020, la région Afrique de l’OMS est déclarée libre de la poliomyélite sauvage, après quatre ans sans aucun cas et des années de vaccination des enfants.",
     "etiquettes": ["sante", "cooperation", "protection"],
     "emoji": "🧒",
     "sources": ["https://www.who.int/news/item/25-08-2020-global-polio-eradication-initiative-applauds-who-african-region-for-wild-polio-free-certification"]
@@ -237,7 +237,7 @@
     "id": "james-webb",
     "titre": "Le télescope James-Webb",
     "annee": 2022,
-    "cartel": "Lancé le jour de Noël 2021, il dévoile ses premières images en juillet 2022, puis des galaxies dont la lumière voyage depuis plus de 13 milliards d’années.",
+    "cartel": "Lancé le jour de Noël 2021, il dévoile ses premières images en juillet 2022, puis des galaxies vues telles qu’elles étaient moins de 400 millions d’années après le Big Bang.",
     "etiquettes": ["astronomie", "espace", "exploration"],
     "emoji": "🔭",
     "sources": ["https://fr.wikipedia.org/wiki/T%C3%A9lescope_spatial_James-Webb", "https://science.nasa.gov/missions/webb/nasas-webb-sees-galaxy-mysteriously-clearing-fog-of-early-universe/"]
@@ -267,7 +267,7 @@
     "cartel": "En 2023, l’équipe de Jocelyne Bloch et Grégoire Courtine relie par un implant le cerveau et la moelle épinière de Gert-Jan, paralysé : il remarche.",
     "etiquettes": ["medecine", "accessibilite", "intelligence"],
     "emoji": "🚶",
-    "sources": ["https://www.nature.com/articles/s41586-023-06094-5", "https://actu.epfl.ch/news/thought-controlled-walking-again-after-spinal-co-3/"]
+    "sources": ["https://actu.epfl.ch/news/thought-controlled-walking-again-after-spinal-co-3/"]
   },
   {
     "id": "chandrayaan-3",
@@ -285,7 +285,7 @@
     "cartel": "En novembre 2023, le Royaume-Uni autorise le premier traitement issu de CRISPR, contre la drépanocytose et la bêta-thalassémie.",
     "etiquettes": ["genetique", "medecine", "sante"],
     "emoji": "🩸",
-    "sources": ["https://en.wikipedia.org/wiki/Exagamglogene_autotemcel"]
+    "sources": ["https://en.wikipedia.org/wiki/Exagamglogene_autotemcel", "https://www.gov.uk/government/news/mhra-authorises-world-first-gene-therapy-that-aims-to-cure-sickle-cell-disease-and-transfusion-dependent-thalassemia"]
   },
   {
     "id": "prevention-vih",

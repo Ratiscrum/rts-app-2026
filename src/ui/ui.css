@@ -24,7 +24,9 @@
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
+  /* clip et non hidden : un focus ou un défilement vers un élément hors champ ne doit jamais faire glisser toute l'interface. */
   overflow: hidden;
+  overflow: clip;
 }
 
 .ui *,

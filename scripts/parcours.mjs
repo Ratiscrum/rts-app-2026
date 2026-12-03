@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+// Joue une vraie partie dans Chromium (format mobile) et capture chaque étape :
+// premier lien, nouvelle salle, indice, reprise après rechargement, inauguration, visite d'une invitation.
+// Usage : node scripts/parcours.mjs [dossier=captures/parcours]
+import { mkdirSync, rmSync } from 'node:fs';
+import { chromium, devices } from '@playwright/test';
+import { createServer } from 'vite';
+
+const dossier = process.argv[2] ?? 'captures/parcours';
+mkdirSync(dossier, { recursive: true });
+const CLE = 'musee-des-souvenirs:partie';
+const cache = `node_modules/.vite-parcours-${process.pid}`;
+const serveur = await createServer({ logLevel: 'error', cacheDir: cache, server: { host: '127.0.0.1' } });
+await serveur.listen();
+const base = serveur.resolvedUrls?.local[0] ?? 'http://127.0.0.1:5173/';
+const navigateur = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const mobile = { ...devices['iPhone 13'], deviceScaleFactor: 2 };
+const erreurs = [];
+let etape = 0;
+
+function surveiller(page, nom) {
+  page.on('console', (m) => {
+    if (m.type() === 'error' || (m.type() === 'warning' && !m.text().includes('GPU stall'))) erreurs.push(`[${nom}] ${m.type()} : ${m.text()}`);
+  });
+  page.on('pageerror', (e) => erreurs.push(`[${nom}] exception : ${e.message}`));
+}
+
+async function capture(page, nom) {
+  etape += 1;
+  const fichier = `${dossier}/${String(etape).padStart(2, '0')}-${nom}.png`;
+  await page.screenshot({ path: fichier });
+  console.log(`✓ ${nom} → ${fichier}`);
+}
+
+async function choisirDansLeCarnet(page, titre) {
+  await page.getByRole('button', { name: /^Carnet/ }).first().click();
+  await page.getByRole('button', { name: new RegExp(titre) }).first().click();
+}
+
+/** Partie simulée avec le vrai cœur du jeu, jusqu'à `objectif` souvenirs retrouvés. */
+async function partieSimulee(objectif) {
+  const { nouvellePartie } = await serveur.ssrLoadModule('/src/core/index.ts');
+  const { DONNEES } = await serveur.ssrLoadModule('/src/data/index.ts');
+  const partie = nouvellePartie(DONNEES, 2026);
+  while (partie.etat().retrouves.length < objectif) {
+    for (const salle of partie.plan().salles) for (const s of salle.socles) if (partie.etatVisuel(s.oeuvre) === 'ombre') partie.decouvrir(s.oeuvre);
+    const carnet = new Set(partie.etat().carnet);
+    const recette = DONNEES.recettes.find((r) => partie.etatVisuel(r.donne) === 'fantome' && carnet.has(r.a) && carnet.has(r.b));
+    if (!recette) throw new Error('Simulation bloquée : aucune recette possible');
+    const salle = partie.plan().salles.find((s) => s.socles.some((x) => x.oeuvre === recette.donne));
+    partie.lier(recette.a, recette.b, salle.id);
+  }
+  return partie.etat();
+}
+
+try {
+  // 1. Nouvelle partie : premier lien depuis le carnet, puis indice, puis reprise.
+  const contexte = await navigateur.newContext(mobile);
+  const page = await contexte.newPage();
+  surveiller(page, 'partie');
+  await page.goto(base, { waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Passer' }).click({ timeout: 15000 });
+  await page.waitForTimeout(500);
+  await capture(page, 'hall');
+  await choisirDansLeCarnet(page, 'Le smartphone tactile');
+  await page.getByRole('button', { name: 'Retenir' }).click();
+  await choisirDansLeCarnet(page, 'L’IA générative grand public');
+  await page.getByRole('button', { name: 'Relier' }).click();
+  await page.getByText('Souvenir retrouvé', { exact: false }).first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(1200);
+  await capture(page, 'souvenir-retrouve');
+  await page.waitForTimeout(7000);
+  await capture(page, 'salle-nee');
+  const sauvegarde = await page.evaluate((cle) => JSON.parse(localStorage.getItem(cle) ?? 'null'), CLE);
+  if (sauvegarde?.retrouves?.length !== 1) throw new Error(`Sauvegarde inattendue : ${JSON.stringify(sauvegarde?.retrouves)}`);
+
+  await choisirDansLeCarnet(page, 'Le smartphone tactile');
+  await page.getByRole('button', { name: 'Retenir' }).click();
+  await choisirDansLeCarnet(page, 'Le solaire bon marché');
+  await page.getByRole('button', { name: 'Relier' }).click();
+  await page.getByText('Indice', { exact: true }).first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(1500);
+  await capture(page, 'indice');
+
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForTimeout(4000);
+  if (await page.getByRole('button', { name: 'Passer' }).isVisible()) throw new Error('L’intro rejoue après une reprise');
+  await capture(page, 'reprise');
+  await contexte.close();
+
+  // 2. Partie avancée (5 souvenirs) : inauguration et invitation.
+  const etat = await partieSimulee(5);
+  const contexte2 = await navigateur.newContext(mobile);
+  await contexte2.addInitScript(([cle, valeur]) => localStorage.setItem(cle, valeur), [CLE, JSON.stringify(etat)]);
+  const page2 = await contexte2.newPage();
+  surveiller(page2, 'inauguration');
+  await page2.goto(base, { waitUntil: 'load' });
+  await page2.waitForTimeout(4000);
+  await capture(page2, 'cinq-souvenirs');
+  await page2.getByRole('button', { name: /^Inaugurer/ }).first().click();
+  await page2.getByLabel('Nom du musée').fill('Le musée de la 20e Nuit');
+  await page2.getByRole('dialog').getByRole('button', { name: 'Inaugurer' }).click();
+  const champ = page2.getByLabel('Invitation à partager');
+  await champ.waitFor({ timeout: 10000 });
+  const invitation = await champ.inputValue();
+  await page2.waitForTimeout(800);
+  await capture(page2, 'invitation');
+  await contexte2.close();
+
+  // 3. Un visiteur ouvre l'invitation.
+  const contexte3 = await navigateur.newContext(mobile);
+  const page3 = await contexte3.newPage();
+  surveiller(page3, 'visite');
+  await page3.goto(invitation, { waitUntil: 'load' });
+  await page3.getByText('Vous visitez', { exact: false }).first().waitFor({ timeout: 15000 });
+  await page3.waitForTimeout(3000);
+  await capture(page3, 'visite');
+  await contexte3.close();
+} catch (e) {
+  erreurs.push(`ÉCHEC à l’étape ${etape + 1} : ${e.message}`);
+} finally {
+  await navigateur.close();
+  await serveur.close();
+  rmSync(cache, { recursive: true, force: true });
+}
+
+if (erreurs.length) {
+  console.log(erreurs.join('\n'));
+  process.exitCode = 1;
+} else {
+  console.log('Parcours complet, aucune erreur.');
+}

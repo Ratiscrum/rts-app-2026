@@ -75,6 +75,8 @@ async function demarrer(): Promise<void> {
     return trouvee;
   };
 
+  const salleDe = (id: Id): string | null => partie.plan().salles.find((s) => s.socles.some((socle) => socle.oeuvre === id))?.id ?? null;
+
   let retenue: Id | null = null;
   let occupe = false;
   let aideVisible = !visite && partie.etat().retrouves.length === 0;
@@ -105,11 +107,19 @@ async function demarrer(): Promise<void> {
       switch (resultat.genre) {
         case 'retrouve': {
           if (aideVisible) aideVisible = false;
-          const dejaExpose = scene.pointDeVueDe(resultat.souvenir) !== null;
+          const ici = scene.salleCourante();
+          const nouvelle = resultat.nouvelleSalle;
+          const pointDeVueSouvenir = scene.pointDeVueDe(resultat.souvenir);
           await scene.filDeLumiere(a, b, true);
-          if (dejaExpose) await scene.majOeuvre(resultat.souvenir, 'trouvee', true);
-          ui.annoncer({ genre: 'retrouve', oeuvre: oeuvre(resultat.souvenir), salle: resultat.nouvelleSalle });
-          await scene.ajouterSalle(resultat.nouvelleSalle, etatVisuel, oeuvre);
+          if (pointDeVueSouvenir) {
+            // La caméra ne se déplace que dans la salle courante, pour ne jamais traverser un mur.
+            if (salleDe(resultat.souvenir) === ici) await scene.allerA(pointDeVueSouvenir);
+            await scene.majOeuvre(resultat.souvenir, 'trouvee', true);
+          }
+          ui.annoncer({ genre: 'retrouve', oeuvre: oeuvre(resultat.souvenir), salle: nouvelle });
+          const naissance = scene.ajouterSalle(nouvelle, etatVisuel, oeuvre);
+          if (nouvelle.parent === ici) void scene.allerA(`${ici}:porte:${nouvelle.id}`);
+          await naissance;
           break;
         }
         case 'indice': {
@@ -195,6 +205,11 @@ async function demarrer(): Promise<void> {
   });
   addEventListener('hashchange', () => location.reload());
 
+  // Les cartels 3D sont dessinés sur canvas : leurs polices doivent être chargées avant (1,5 s au plus).
+  await Promise.race([
+    Promise.all([document.fonts.load('700 32px "Fraunces Variable"'), document.fonts.load('400 16px "Atkinson Hyperlegible"')]),
+    new Promise((resoudre) => setTimeout(resoudre, 1500)),
+  ]).catch(() => undefined);
   scene.monter(partie.plan(), etatVisuel, oeuvre);
   rafraichir();
 
@@ -202,8 +217,28 @@ async function demarrer(): Promise<void> {
     ui.modeVisite(partie.etat().nom ?? 'Musée sans nom');
   } else if (aideVisible) {
     await ui.intro();
+    await faireLeTourDuHall(scene, DONNEES.hall.reussites);
     ui.annoncer({ genre: 'info', texte: AIDE_PREMIER_LIEN });
   }
+}
+
+/** Premier regard : la caméra passe devant chaque réussite du hall puis revient face au fantôme. Un toucher l'interrompt. */
+async function faireLeTourDuHall(scene: ReturnType<typeof creerScene>, reussites: readonly Id[]): Promise<void> {
+  let interrompu = false;
+  const interrompre = () => {
+    interrompu = true;
+  };
+  addEventListener('pointerdown', interrompre, { once: true });
+  addEventListener('keydown', interrompre, { once: true });
+  for (const id of reussites) {
+    const pointDeVue = scene.pointDeVueDe(id);
+    if (interrompu || !pointDeVue) break;
+    await scene.allerA(pointDeVue);
+    await new Promise((resoudre) => setTimeout(resoudre, 700));
+  }
+  if (!interrompu) await scene.allerA('hall:centre');
+  removeEventListener('pointerdown', interrompre);
+  removeEventListener('keydown', interrompre);
 }
 
 demarrer().catch((erreur: unknown) => {

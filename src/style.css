@@ -14,6 +14,7 @@ body {
 #ui {
   position: fixed;
   inset: 0;
+  overflow: clip;
 }
 
 /* L'interface laisse passer les touchers vers la scène ; ses éléments interactifs les reprennent. */

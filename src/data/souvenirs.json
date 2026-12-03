@@ -1,5 +1,29 @@
 [
   {
+    "id": "bibliotheque-vaccins",
+    "titre": "La bibliothèque des vaccins",
+    "annee": 2028,
+    "cartel": "Des laboratoires du monde entier préparent un vaccin à ARN pour chaque famille de virus connue, prêt à être adapté en quelques semaines.",
+    "etiquettes": ["sante", "medecine", "cooperation", "intelligence"],
+    "emoji": "🧪"
+  },
+  {
+    "id": "kit-solaire",
+    "titre": "Une lampe dans chaque maison",
+    "annee": 2028,
+    "cartel": "Un panneau, une batterie, trois ampoules, payés quelques centimes par jour depuis le téléphone : plus aucun foyer ne vit dans le noir.",
+    "etiquettes": ["soleil", "energie", "accessibilite"],
+    "emoji": "💡"
+  },
+  {
+    "id": "premiere-femme-lune",
+    "titre": "La première femme sur la Lune",
+    "annee": 2028,
+    "cartel": "Une astronaute laisse la première empreinte féminine dans la poussière lunaire, près du pôle Sud, là où dort la glace.",
+    "etiquettes": ["espace", "exploration", "cooperation"],
+    "emoji": "👩‍🚀"
+  },
+  {
     "id": "traducteur-universel",
     "titre": "Le traducteur universel",
     "annee": 2029,
@@ -8,11 +32,339 @@
     "emoji": "🤟"
   },
   {
+    "id": "materiaux-ia",
+    "titre": "Les matériaux inventés par l’IA",
+    "annee": 2029,
+    "cartel": "Une IA essaie des millions d’assemblages d’atomes par jour et propose des matériaux que personne n’avait imaginés.",
+    "etiquettes": ["matiere", "intelligence", "calcul"],
+    "emoji": "💎"
+  },
+  {
+    "id": "medecin-de-poche",
+    "titre": "Le médecin de poche",
+    "annee": 2030,
+    "cartel": "Un téléphone, même sans réseau, écoute la toux, regarde la peau et l’œil, et dit quand il faut voir un médecin, dans 300 langues.",
+    "etiquettes": ["sante", "intelligence", "accessibilite"],
+    "emoji": "🩻"
+  },
+  {
+    "id": "internet-dernier-village",
+    "titre": "Internet au dernier village",
+    "annee": 2030,
+    "cartel": "Le dernier village sans réseau se connecte : désormais, chaque habitant de la Terre peut appeler, apprendre et se soigner à distance.",
+    "etiquettes": ["communication", "accessibilite", "cooperation"],
+    "emoji": "📶"
+  },
+  {
+    "id": "ia-sobre",
+    "titre": "L’IA qui tient dans une pile",
+    "annee": 2030,
+    "cartel": "Une IA aussi utile que celles des grands centres de calcul tourne sur un petit ordinateur alimenté par un panneau solaire.",
+    "etiquettes": ["intelligence", "energie", "calcul"],
+    "emoji": "🧠"
+  },
+  {
+    "id": "traite-plastique",
+    "titre": "Le traité du plastique",
+    "annee": 2030,
+    "cartel": "Les pays du monde s’accordent pour en finir avec le plastique jetable : gobelets, pailles et sachets entrent au musée.",
+    "etiquettes": ["recyclage", "ocean", "cooperation"],
+    "emoji": "📜"
+  },
+  {
+    "id": "greniers-partages",
+    "titre": "Les greniers partagés",
+    "annee": 2031,
+    "cartel": "Pendant les étés brûlants de 2031, les récoltes manquent sur trois continents. Des réserves de grain mises en commun évitent la famine.",
+    "etiquettes": ["alimentation", "cooperation", "climat"],
+    "emoji": "🧺"
+  },
+  {
+    "id": "batterie-sel",
+    "titre": "La batterie au sel",
+    "annee": 2031,
+    "cartel": "Faite de sel, de fer et d’eau, elle garde l’électricité du soleil pour la nuit, ne brûle pas et se recycle entièrement.",
+    "etiquettes": ["energie", "matiere", "recyclage"],
+    "emoji": "🔋"
+  },
+  {
+    "id": "vaccin-cancer",
+    "titre": "Le vaccin sur mesure contre le cancer",
+    "annee": 2031,
+    "cartel": "On lit les gènes d’une tumeur, puis on fabrique en une semaine un vaccin à ARN qui apprend au corps à la reconnaître et à la détruire.",
+    "etiquettes": ["medecine", "sante", "genetique"],
+    "emoji": "🌸"
+  },
+  {
+    "id": "tuteur-pour-chaque-enfant",
+    "titre": "Un tuteur pour chaque enfant",
+    "annee": 2031,
+    "cartel": "Chaque élève a un tuteur patient qui parle sa langue, repère ce qu’il n’a pas compris et l’explique autrement, aussi souvent qu’il le faut.",
+    "etiquettes": ["education", "intelligence", "accessibilite"],
+    "emoji": "🧑‍🏫"
+  },
+  {
+    "id": "bouclier-planetaire",
+    "titre": "Le bouclier planétaire",
+    "annee": 2032,
+    "cartel": "Un astéroïde de 60 mètres fonce vers la Terre. Prévenue sept ans plus tôt, une mission internationale le pousse doucement de côté.",
+    "etiquettes": ["espace", "protection", "cooperation"],
+    "emoji": "🛡️"
+  },
+  {
+    "id": "cargos-a-voile",
+    "titre": "Le retour des cargos à voile",
+    "annee": 2032,
+    "cartel": "D’immenses voiles rigides et le soleil propulsent les navires de commerce : traverser l’océan ne réchauffe plus la planète.",
+    "etiquettes": ["transport", "ocean", "climat"],
+    "emoji": "⛵"
+  },
+  {
+    "id": "ordinateur-30-ans",
+    "titre": "L’ordinateur qui dure trente ans",
+    "annee": 2032,
+    "cartel": "Chaque pièce se démonte avec un seul tournevis et se remplace : on garde son ordinateur toute une vie, et on apprend à le réparer à l’école.",
+    "etiquettes": ["recyclage", "calcul", "education"],
+    "emoji": "🔧"
+  },
+  {
+    "id": "therapie-genique-pour-tous",
+    "titre": "La thérapie génique pour tous",
+    "annee": 2033,
+    "cartel": "Corriger un gène malade coûte désormais le prix d’une opération ordinaire : la drépanocytose se soigne jusque dans les petits hôpitaux.",
+    "etiquettes": ["genetique", "medecine", "sante"],
+    "emoji": "🧬"
+  },
+  {
+    "id": "beton-qui-respire",
+    "titre": "Le béton qui respire",
+    "annee": 2033,
+    "cartel": "Un nouveau béton absorbe le carbone de l’air en durcissant : chaque immeuble construit nettoie un peu le ciel.",
+    "etiquettes": ["matiere", "climat", "ville"],
+    "emoji": "🧱"
+  },
+  {
+    "id": "villes-fraiches",
+    "titre": "Les villes-forêts",
+    "annee": 2033,
+    "cartel": "Après les étés brûlants, les villes plantent un arbre par habitant et rendent la terre aux cours d’école : il y fait 5 °C de moins.",
+    "etiquettes": ["ville", "climat", "vivant"],
+    "emoji": "🌳"
+  },
+  {
+    "id": "ble-resistant",
+    "titre": "Le blé qui résiste à la soif",
+    "annee": 2033,
+    "cartel": "À partir de vieilles graines sauvées au Svalbard, des chercheuses retrouvent un blé qui pousse avec deux fois moins d’eau.",
+    "etiquettes": ["alimentation", "genetique", "climat", "vivant"],
+    "emoji": "🌾"
+  },
+  {
+    "id": "navettes-autonomes",
+    "titre": "Les navettes sans chauffeur",
+    "annee": 2033,
+    "cartel": "De petites navettes électriques passent toutes les cinq minutes, de jour comme de nuit, même dans les villages : la voiture devient facultative.",
+    "etiquettes": ["transport", "ville", "intelligence"],
+    "emoji": "🚐"
+  },
+  {
+    "id": "pandemie-stoppee",
+    "titre": "Le virus arrêté en cent jours",
+    "annee": 2034,
+    "cartel": "En 2034, une grippe nouvelle se répand. Cent jours plus tard, grâce aux vaccins déjà prêts et livrés par drone, elle est stoppée.",
+    "etiquettes": ["sante", "protection", "cooperation"],
+    "emoji": "😷"
+  },
+  {
+    "id": "vol-electrique",
+    "titre": "Le premier vol de ligne électrique",
+    "annee": 2034,
+    "cartel": "Un avion de 90 places relie Paris à Alger sans carburant, porté par des batteries chargées au soleil.",
+    "etiquettes": ["transport", "energie", "soleil"],
+    "emoji": "🛩️"
+  },
+  {
+    "id": "langues-sauvees",
+    "titre": "Aucune langue ne s’éteint",
+    "annee": 2034,
+    "cartel": "Comme les graines d’une réserve, les 7 000 langues du monde sont enregistrées, enseignées et parlées : plus aucune ne disparaît.",
+    "etiquettes": ["langage", "protection", "cooperation", "education"],
+    "emoji": "🗣️"
+  },
+  {
+    "id": "remarcher",
+    "titre": "Les fauteuils se lèvent",
+    "annee": 2035,
+    "cartel": "Le pont numérique entre cerveau et moelle épinière tient dans un bracelet : des milliers de personnes paralysées remarchent.",
+    "etiquettes": ["accessibilite", "medecine", "intelligence"],
+    "emoji": "🦿"
+  },
+  {
+    "id": "fermes-sur-les-toits",
+    "titre": "Les potagers sur les toits",
+    "annee": 2035,
+    "cartel": "Sur les toits des villes-forêts poussent salades, tomates et blé économe en eau : chaque quartier nourrit une partie de ses habitants.",
+    "etiquettes": ["alimentation", "ville", "eau"],
+    "emoji": "🥬"
+  },
+  {
+    "id": "forets-algues",
+    "titre": "Les forêts d’algues",
+    "annee": 2035,
+    "cartel": "Le long des côtes, des forêts d’algues replantées abritent les poissons, captent le carbone et nourrissent les villages de pêcheurs.",
+    "etiquettes": ["ocean", "climat", "alimentation"],
+    "emoji": "🌊"
+  },
+  {
+    "id": "fleuves-partages",
+    "titre": "Les fleuves partagés",
+    "annee": 2035,
+    "cartel": "Du Nil au Mékong, les pays d’un même fleuve partagent son eau selon des règles communes : plus aucune guerre de l’eau.",
+    "etiquettes": ["eau", "cooperation", "protection"],
+    "emoji": "🏞️"
+  },
+  {
     "id": "eau-douce-pour-tous",
     "titre": "L’eau douce pour tous",
     "annee": 2036,
     "cartel": "Des dessalinisateurs solaires de la taille d’un frigo donnent de l’eau potable à chaque village côtier.",
     "etiquettes": ["eau", "soleil", "cooperation"],
     "emoji": "💧"
+  },
+  {
+    "id": "enzymes-plastique",
+    "titre": "Les enzymes mangeuses de plastique",
+    "annee": 2036,
+    "cartel": "Des enzymes dessinées par ordinateur digèrent le vieux plastique en quelques heures et le changent en matière neuve.",
+    "etiquettes": ["recyclage", "vivant", "matiere"],
+    "emoji": "🦠"
+  },
+  {
+    "id": "ville-sans-marche",
+    "titre": "La ville sans marche",
+    "annee": 2036,
+    "cartel": "Rampes, ascenseurs, navettes et panneaux qui parlent : on traverse la ville en fauteuil, avec une canne blanche ou une poussette, sans aide.",
+    "etiquettes": ["accessibilite", "ville", "transport"],
+    "emoji": "🛗"
+  },
+  {
+    "id": "fin-du-sida",
+    "titre": "La fin du sida",
+    "annee": 2036,
+    "cartel": "Une seule injection protège désormais du VIH pour des années : l’ONU annonce que l’épidémie de sida est terminée.",
+    "etiquettes": ["sante", "medecine", "protection"],
+    "emoji": "❤️‍🩹"
+  },
+  {
+    "id": "rendre-la-vue",
+    "titre": "Rendre la vue",
+    "annee": 2037,
+    "cartel": "Une seule injection dans l’œil corrige le gène d’une cécité héréditaire : des enfants découvrent pour la première fois le visage de leurs parents.",
+    "etiquettes": ["accessibilite", "medecine", "genetique"],
+    "emoji": "👓"
+  },
+  {
+    "id": "reseau-mondial",
+    "titre": "Le soleil ne se couche jamais",
+    "annee": 2037,
+    "cartel": "Des câbles relient les continents : quand il fait nuit à Paris, l’électricité arrive des panneaux solaires où il fait jour.",
+    "etiquettes": ["energie", "soleil", "cooperation"],
+    "emoji": "🔌"
+  },
+  {
+    "id": "oreille-espace",
+    "titre": "Le chant des trous noirs",
+    "annee": 2037,
+    "cartel": "Trois satellites séparés de millions de kilomètres écoutent les ondes gravitationnelles de tout l’Univers, jusqu’à l’écho du Big Bang.",
+    "etiquettes": ["astronomie", "espace", "cooperation"],
+    "emoji": "👂"
+  },
+  {
+    "id": "paludisme-vaincu",
+    "titre": "Le paludisme vaincu",
+    "annee": 2038,
+    "cartel": "Après des milliers d’années, plus aucun enfant ne meurt du paludisme : le dernier cas est soigné dans un village du Sahel.",
+    "etiquettes": ["sante", "vivant", "protection"],
+    "emoji": "🌴"
+  },
+  {
+    "id": "retour-des-baleines",
+    "titre": "Le retour des baleines",
+    "annee": 2038,
+    "cartel": "Dans une haute mer protégée et devenue silencieuse, les baleines sont redevenues aussi nombreuses qu’il y a deux siècles.",
+    "etiquettes": ["ocean", "vivant", "protection"],
+    "emoji": "🐳"
+  },
+  {
+    "id": "dernier-charbon",
+    "titre": "La dernière centrale à charbon",
+    "annee": 2039,
+    "cartel": "La dernière centrale à charbon du monde s’arrête. Sa cheminée, gardée debout, est devenue un belvédère.",
+    "etiquettes": ["climat", "energie", "cooperation"],
+    "emoji": "🏭"
+  },
+  {
+    "id": "fusion-pilote",
+    "titre": "La première centrale à fusion",
+    "annee": 2040,
+    "cartel": "Un soleil miniature, confiné dans des aimants, alimente une ville entière sans fumée et presque sans déchets.",
+    "etiquettes": ["energie", "matiere", "cooperation"],
+    "emoji": "🌟"
+  },
+  {
+    "id": "radiotelescope-lunaire",
+    "titre": "Le télescope de la face cachée",
+    "annee": 2040,
+    "cartel": "Posé dans un cratère de la face cachée de la Lune, à l’abri du bruit de la Terre, il écoute le ciel comme jamais.",
+    "etiquettes": ["astronomie", "espace", "exploration"],
+    "emoji": "📡"
+  },
+  {
+    "id": "tempete-solaire",
+    "titre": "La tempête solaire de 2041",
+    "annee": 2041,
+    "cartel": "Une éruption géante du Soleil frappe la Terre. Prévenu trois jours avant par des sondes, le réseau électrique se met à l’abri : aucune grande panne.",
+    "etiquettes": ["soleil", "protection", "espace", "energie"],
+    "emoji": "🌞"
+  },
+  {
+    "id": "coraux",
+    "titre": "Les coraux refleurissent",
+    "annee": 2041,
+    "cartel": "Des coraux qui supportent la chaleur, replantés à la main par des plongeurs, rendent leurs couleurs aux récifs blanchis.",
+    "etiquettes": ["ocean", "vivant", "climat"],
+    "emoji": "🪸"
+  },
+  {
+    "id": "village-lunaire",
+    "titre": "Le village lunaire",
+    "annee": 2042,
+    "cartel": "Vingt chercheuses et chercheurs de quinze pays vivent sur la Lune, boivent l’eau de sa glace et cultivent leur propre salade.",
+    "etiquettes": ["espace", "exploration", "cooperation", "eau"],
+    "emoji": "🏘️"
+  },
+  {
+    "id": "fin-de-la-faim",
+    "titre": "La faim vaincue",
+    "annee": 2044,
+    "cartel": "Pour la première fois de l’histoire, l’ONU ne compte plus personne qui souffre de la faim sur Terre.",
+    "etiquettes": ["alimentation", "cooperation", "vivant"],
+    "emoji": "🍲"
+  },
+  {
+    "id": "planete-qui-respire",
+    "titre": "Une planète qui respire",
+    "annee": 2045,
+    "cartel": "Autour d’une étoile voisine, une planète a de l’oxygène et de l’eau dans son air : la vie existe peut-être ailleurs.",
+    "etiquettes": ["astronomie", "vivant", "exploration"],
+    "emoji": "🪐"
+  },
+  {
+    "id": "nuit-de-l-info-40",
+    "titre": "La 40ᵉ Nuit de l’Info",
+    "annee": 2046,
+    "cartel": "Une nuit, des étudiants de tous les continents codent ensemble, chacun dans sa langue, pour rendre le monde un peu meilleur. Et rebâtissent ce musée.",
+    "etiquettes": ["education", "cooperation", "information"],
+    "emoji": "🌃"
   }
 ]

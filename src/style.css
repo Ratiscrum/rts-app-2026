@@ -1,0 +1,32 @@
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #070b1a;
+  color: #eef1ff;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+
+#scene,
+#ui {
+  position: fixed;
+  inset: 0;
+}
+
+/* L'interface laisse passer les touchers vers la scène ; ses éléments interactifs les reprennent. */
+#ui {
+  pointer-events: none;
+}
+
+#erreur {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  font: 16px/1.5 system-ui, sans-serif;
+  text-align: center;
+}

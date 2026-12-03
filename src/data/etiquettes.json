@@ -24,5 +24,6 @@
   { "id": "vivant", "libelle": "vivant" },
   { "id": "alimentation", "libelle": "alimentation" },
   { "id": "ville", "libelle": "ville" },
-  { "id": "education", "libelle": "éducation" }
+  { "id": "education", "libelle": "éducation" },
+  { "id": "droits", "libelle": "droits" }
 ]

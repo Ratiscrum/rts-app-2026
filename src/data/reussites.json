@@ -34,5 +34,266 @@
     "etiquettes": ["climat", "cooperation"],
     "emoji": "🌍",
     "sources": ["https://unfccc.int/process-and-meetings/the-paris-agreement"]
+  },
+  {
+    "id": "convention-handicap",
+    "titre": "Les droits des personnes handicapées",
+    "annee": 2006,
+    "cartel": "Le 13 décembre 2006, l’ONU adopte une convention : chaque personne handicapée a le droit d’étudier, de travailler et de vivre parmi les autres.",
+    "etiquettes": ["accessibilite", "droits", "cooperation"],
+    "emoji": "♿",
+    "sources": ["https://fr.wikipedia.org/wiki/Convention_relative_aux_droits_des_personnes_handicap%C3%A9es"]
+  },
+  {
+    "id": "m-pesa",
+    "titre": "M-Pesa, la banque dans un SMS",
+    "annee": 2007,
+    "cartel": "Au Kenya, un simple téléphone à touches suffit pour envoyer et recevoir de l’argent : des millions de personnes sans banque y ont enfin accès.",
+    "etiquettes": ["communication", "information", "accessibilite"],
+    "emoji": "💸",
+    "sources": ["https://fr.wikipedia.org/wiki/M-Pesa"]
+  },
+  {
+    "id": "khan-academy",
+    "titre": "La Khan Academy",
+    "annee": 2008,
+    "cartel": "Salman Khan filme des leçons pour aider sa cousine en maths, puis fonde une école en ligne gratuite, ouverte aux élèves du monde entier.",
+    "etiquettes": ["education", "accessibilite", "information"],
+    "emoji": "🎓",
+    "sources": ["https://fr.wikipedia.org/wiki/Khan_Academy"]
+  },
+  {
+    "id": "svalbard",
+    "titre": "La réserve mondiale de semences",
+    "annee": 2008,
+    "cartel": "Le 26 février 2008 ouvre au Svalbard, en Norvège, une chambre forte creusée dans le sol gelé, qui garde à l’abri les graines des cultures du monde entier.",
+    "etiquettes": ["alimentation", "vivant", "protection", "cooperation"],
+    "emoji": "🌱",
+    "sources": ["https://fr.wikipedia.org/wiki/R%C3%A9serve_mondiale_de_semences_du_Svalbard"]
+  },
+  {
+    "id": "droit-a-l-eau",
+    "titre": "Le droit à l’eau",
+    "annee": 2010,
+    "cartel": "Le 28 juillet 2010, l’Assemblée générale de l’ONU reconnaît que l’accès à l’eau potable et à des toilettes est un droit humain.",
+    "etiquettes": ["eau", "droits", "cooperation"],
+    "emoji": "🚰",
+    "sources": ["https://en.wikipedia.org/wiki/Human_right_to_water_and_sanitation"]
+  },
+  {
+    "id": "raspberry-pi",
+    "titre": "Le Raspberry Pi",
+    "annee": 2012,
+    "cartel": "Un ordinateur grand comme une carte bancaire, vendu 35 dollars, pour que chaque élève puisse ouvrir la machine et apprendre à programmer.",
+    "etiquettes": ["calcul", "education", "information"],
+    "emoji": "🍓",
+    "sources": ["https://fr.wikipedia.org/wiki/Raspberry_Pi"]
+  },
+  {
+    "id": "crispr",
+    "titre": "Les ciseaux génétiques CRISPR",
+    "annee": 2012,
+    "cartel": "Emmanuelle Charpentier et Jennifer Doudna montrent comment couper l’ADN à l’endroit voulu. Elles reçoivent le prix Nobel de chimie 2020.",
+    "etiquettes": ["genetique", "medecine", "vivant"],
+    "emoji": "✂️",
+    "sources": ["https://www.nobelprize.org/prizes/chemistry/2020/press-release/"]
+  },
+  {
+    "id": "boson-de-higgs",
+    "titre": "Le boson de Higgs",
+    "annee": 2012,
+    "cartel": "Le 4 juillet 2012, des milliers de chercheuses et chercheurs du CERN annoncent la découverte d’une particule prédite depuis près de cinquante ans.",
+    "etiquettes": ["matiere", "exploration", "cooperation"],
+    "emoji": "⚛️",
+    "sources": ["https://home.cern/fr/science/physics/higgs-boson"]
+  },
+  {
+    "id": "philae",
+    "titre": "Philae se pose sur une comète",
+    "annee": 2014,
+    "cartel": "Le 12 novembre 2014, le petit robot européen Philae, lâché par la sonde Rosetta, réussit le premier atterrissage sur une comète.",
+    "etiquettes": ["espace", "exploration", "astronomie"],
+    "emoji": "☄️",
+    "sources": ["https://fr.wikipedia.org/wiki/Philae_(atterrisseur)"]
+  },
+  {
+    "id": "be-my-eyes",
+    "titre": "Be My Eyes, des yeux prêtés",
+    "annee": 2015,
+    "cartel": "Une appli danoise met une personne aveugle en appel vidéo avec un bénévole voyant, qui lui prête ses yeux le temps de lire une étiquette.",
+    "etiquettes": ["accessibilite", "communication", "cooperation"],
+    "emoji": "👁️",
+    "sources": ["https://en.wikipedia.org/wiki/Be_My_Eyes"]
+  },
+  {
+    "id": "ondes-gravitationnelles",
+    "titre": "Les ondes gravitationnelles",
+    "annee": 2015,
+    "cartel": "Le 14 septembre 2015, les détecteurs LIGO captent le frisson de l’espace-temps causé par la fusion de deux trous noirs, prédit par Einstein un siècle plus tôt.",
+    "etiquettes": ["astronomie", "espace", "cooperation"],
+    "emoji": "🎵",
+    "sources": ["https://en.wikipedia.org/wiki/First_observation_of_gravitational_waves"]
+  },
+  {
+    "id": "solar-impulse",
+    "titre": "Le tour du monde solaire",
+    "annee": 2016,
+    "cartel": "Le 26 juillet 2016, l’avion Solar Impulse 2 de Bertrand Piccard et André Borschberg boucle le tour du monde sans une goutte de carburant.",
+    "etiquettes": ["soleil", "transport", "energie"],
+    "emoji": "✈️",
+    "sources": ["https://fr.wikipedia.org/wiki/Solar_Impulse"]
+  },
+  {
+    "id": "kigali",
+    "titre": "L’amendement de Kigali",
+    "annee": 2016,
+    "cartel": "En octobre 2016 à Kigali, près de 200 pays s’accordent pour éliminer peu à peu les HFC, des gaz de climatiseurs qui réchauffent la planète.",
+    "etiquettes": ["climat", "protection", "cooperation"],
+    "emoji": "❄️",
+    "sources": ["https://en.wikipedia.org/wiki/Kigali_Amendment"]
+  },
+  {
+    "id": "zipline",
+    "titre": "Des drones livrent du sang",
+    "annee": 2016,
+    "cartel": "Au Rwanda, des drones parachutent des poches de sang aux hôpitaux isolés : quelques dizaines de minutes au lieu de plusieurs heures de route.",
+    "etiquettes": ["sante", "transport", "accessibilite"],
+    "emoji": "🪂",
+    "sources": ["https://www.gavi.org/news/media-room/rwanda-launches-worlds-first-national-drone-delivery-service-powered-zipline"]
+  },
+  {
+    "id": "diagnostic-ia",
+    "titre": "Le premier diagnostic par IA",
+    "annee": 2018,
+    "cartel": "En avril 2018, les États-Unis autorisent une IA qui repère seule, sur une photo de l’œil, les lésions du diabète qui peuvent rendre aveugle.",
+    "etiquettes": ["sante", "intelligence", "medecine"],
+    "emoji": "🩺",
+    "sources": ["https://www.aao.org/headline/first-ai-screen-diabetic-retinopathy-approved-by-f"]
+  },
+  {
+    "id": "trou-noir",
+    "titre": "La première photo d’un trou noir",
+    "annee": 2019,
+    "cartel": "Le 10 avril 2019, des radiotélescopes du monde entier, reliés en un œil grand comme la Terre, dévoilent l’ombre du trou noir de la galaxie M87.",
+    "etiquettes": ["astronomie", "espace", "cooperation"],
+    "emoji": "🕳️",
+    "sources": ["https://en.wikipedia.org/wiki/Event_Horizon_Telescope"]
+  },
+  {
+    "id": "vaccins-arnm",
+    "titre": "Les vaccins à ARN messager",
+    "annee": 2020,
+    "cartel": "Grâce aux travaux de Katalin Karikó et Drew Weissman, des vaccins contre la Covid-19 sont prêts en moins d’un an. Prix Nobel de médecine 2023.",
+    "etiquettes": ["sante", "medecine", "genetique"],
+    "emoji": "💉",
+    "sources": ["https://www.nobelprize.org/prizes/medicine/2023/press-release/"]
+  },
+  {
+    "id": "alphafold",
+    "titre": "AlphaFold plie les protéines",
+    "annee": 2020,
+    "cartel": "L’IA AlphaFold prédit la forme des protéines, une énigme vieille de cinquante ans. Ses créateurs partagent le prix Nobel de chimie 2024.",
+    "etiquettes": ["vivant", "intelligence", "calcul", "sante"],
+    "emoji": "🧩",
+    "sources": ["https://www.nobelprize.org/prizes/chemistry/2024/press-release/"]
+  },
+  {
+    "id": "polio-afrique",
+    "titre": "L’Afrique libérée de la polio",
+    "annee": 2020,
+    "cartel": "Le 25 août 2020, l’Afrique est déclarée libre de la poliomyélite sauvage, grâce à des années de vaccination de village en village.",
+    "etiquettes": ["sante", "cooperation", "protection"],
+    "emoji": "🧒",
+    "sources": ["https://www.who.int/news/item/25-08-2020-global-polio-eradication-initiative-applauds-who-african-region-for-wild-polio-free-certification"]
+  },
+  {
+    "id": "vaccin-paludisme",
+    "titre": "Le premier vaccin contre le paludisme",
+    "annee": 2021,
+    "cartel": "En octobre 2021, l’OMS recommande le vaccin RTS,S pour les enfants : pour la première fois, on peut vacciner contre le paludisme.",
+    "etiquettes": ["sante", "medecine", "protection"],
+    "emoji": "🦟",
+    "sources": ["https://www.who.int/news/item/06-10-2021-who-recommends-groundbreaking-malaria-vaccine-for-children-at-risk"]
+  },
+  {
+    "id": "dart",
+    "titre": "DART dévie un astéroïde",
+    "annee": 2022,
+    "cartel": "Le 26 septembre 2022, la sonde DART de la NASA percute l’astéroïde Dimorphos et modifie son orbite : on sait enfin pousser un astéroïde.",
+    "etiquettes": ["espace", "protection", "exploration"],
+    "emoji": "🎯",
+    "sources": ["https://en.wikipedia.org/wiki/Double_Asteroid_Redirection_Test"]
+  },
+  {
+    "id": "fusion-nif",
+    "titre": "L’allumage de la fusion",
+    "annee": 2022,
+    "cartel": "Le 5 décembre 2022, en Californie, une réaction de fusion nucléaire produit pour la première fois plus d’énergie que les lasers ne lui en ont apporté.",
+    "etiquettes": ["energie", "matiere"],
+    "emoji": "🔥",
+    "sources": ["https://en.wikipedia.org/wiki/National_Ignition_Facility"]
+  },
+  {
+    "id": "james-webb",
+    "titre": "Le télescope James-Webb",
+    "annee": 2022,
+    "cartel": "Lancé le jour de Noël 2021, il dévoile en juillet 2022 ses premières images : des galaxies si lointaines qu’on les voit telles qu’elles étaient il y a 13 milliards d’années.",
+    "etiquettes": ["astronomie", "espace", "exploration"],
+    "emoji": "🔭",
+    "sources": ["https://fr.wikipedia.org/wiki/T%C3%A9lescope_spatial_James-Webb"]
+  },
+  {
+    "id": "biodiversite-30x30",
+    "titre": "Protéger 30 % de la planète",
+    "annee": 2022,
+    "cartel": "En décembre 2022 à Montréal, presque tous les pays du monde s’engagent à protéger 30 % des terres et des mers d’ici 2030.",
+    "etiquettes": ["vivant", "protection", "cooperation"],
+    "emoji": "🦋",
+    "sources": ["https://en.wikipedia.org/wiki/Kunming-Montreal_Global_Biodiversity_Framework"]
+  },
+  {
+    "id": "haute-mer",
+    "titre": "Le traité de la haute mer",
+    "annee": 2023,
+    "cartel": "Le 19 juin 2023, l’ONU adopte le premier traité pour protéger la vie en haute mer, ces eaux qui n’appartiennent à aucun pays.",
+    "etiquettes": ["ocean", "protection", "cooperation", "vivant"],
+    "emoji": "🐋",
+    "sources": ["https://en.wikipedia.org/wiki/High_Seas_Treaty"]
+  },
+  {
+    "id": "pont-digital",
+    "titre": "Remarcher par la pensée",
+    "annee": 2023,
+    "cartel": "En 2023, l’équipe de Jocelyne Bloch et Grégoire Courtine relie par un implant le cerveau et la moelle épinière de Gert-Jan, paralysé : il remarche.",
+    "etiquettes": ["medecine", "accessibilite", "intelligence"],
+    "emoji": "🚶",
+    "sources": ["https://www.nature.com/articles/s41586-023-06094-5", "https://actu.epfl.ch/news/thought-controlled-walking-again-after-spinal-co-3/"]
+  },
+  {
+    "id": "chandrayaan-3",
+    "titre": "L’Inde au pôle Sud de la Lune",
+    "annee": 2023,
+    "cartel": "Le 23 août 2023, la mission indienne Chandrayaan-3 réussit le premier atterrissage près du pôle Sud de la Lune.",
+    "etiquettes": ["espace", "exploration"],
+    "emoji": "🌙",
+    "sources": ["https://en.wikipedia.org/wiki/Chandrayaan-3"]
+  },
+  {
+    "id": "casgevy",
+    "titre": "Une maladie du sang guérie",
+    "annee": 2023,
+    "cartel": "En novembre 2023, le Royaume-Uni autorise le premier traitement issu de CRISPR, contre la drépanocytose et la bêta-thalassémie.",
+    "etiquettes": ["genetique", "medecine", "sante"],
+    "emoji": "🩸",
+    "sources": ["https://en.wikipedia.org/wiki/Exagamglogene_autotemcel"]
+  },
+  {
+    "id": "prevention-vih",
+    "titre": "Deux piqûres par an contre le VIH",
+    "annee": 2025,
+    "cartel": "En juin 2025, les États-Unis autorisent le lénacapavir : deux injections par an protègent du VIH presque à coup sûr.",
+    "etiquettes": ["sante", "medecine", "protection"],
+    "emoji": "🎗️",
+    "sources": ["https://en.wikipedia.org/wiki/Lenacapavir", "https://www.gilead.com/news/news-details/2025/yeztugo-lenacapavir-is-now-the-first-and-only-fda-approved-hiv-prevention-option-offering-6-months-of-protection"]
   }
 ]

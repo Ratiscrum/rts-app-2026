@@ -35,14 +35,18 @@ const ondesGravitationnelles: FabriqueSculpture = (c) => {
 
   // Deux trous noirs cerclés de lumière.
   const couple = new Group();
-  couple.position.y = NAPPE + 0.14;
+  couple.position.y = NAPPE + 0.16;
   racine.add(couple);
   const trous = [0, 1].map((i) => {
     const t = new Group();
     couple.add(t);
-    maillage(new SphereGeometry(0.07, segments(c, 10, 6), segments(c, 6, 4)), socle, t);
-    const anneau = maillage(new TorusGeometry(0.12, 0.016, 3, segments(c, 16, 8)), disque, t);
-    anneau.rotation.x = Math.PI / 2 - 0.5 + (i ? 0.2 : -0.2);
+    t.position.y = i ? -0.05 : 0.07;
+    maillage(new SphereGeometry(0.075, segments(c, 10, 6), segments(c, 6, 4)), socle, t);
+    const disqueAccr = maillage(new TorusGeometry(0.125, 0.03, 4, segments(c, 20, 10)), disque, t);
+    disqueAccr.rotation.x = Math.PI / 2 - 0.3 + (i ? 0.15 : -0.15);
+    disqueAccr.scale.z = 0.5;
+    const lisere = maillage(new TorusGeometry(0.09, 0.014, 3, segments(c, 16, 8)), disque, t);
+    lisere.rotation.x = Math.PI / 2 - 0.3 + (i ? 0.15 : -0.15);
     return t;
   });
   const depart = c.aleatoire() * Math.PI * 2;
@@ -54,7 +58,7 @@ const ondesGravitationnelles: FabriqueSculpture = (c) => {
     }
     pos.needsUpdate = true;
     const a = depart + s * 1.6;
-    trous.forEach((t, i) => t.position.set(Math.cos(a + i * Math.PI) * 0.2, 0, Math.sin(a + i * Math.PI) * 0.2));
+    trous.forEach((t, i) => t.position.set(Math.cos(a + i * Math.PI) * 0.25, t.position.y, Math.sin(a + i * Math.PI) * 0.25));
   });
   return racine;
 };

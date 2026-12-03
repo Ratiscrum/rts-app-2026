@@ -53,11 +53,11 @@ const zipline: FabriqueSculpture = (c) => {
   const phase = c.aleatoire();
 
   animer(racine, (s) => {
-    drone.position.set(Math.sin(s * 0.5) * 0.04, 1.3 + Math.sin(s * 1.3) * 0.02, 0);
+    drone.position.set(Math.sin(s * 0.5) * 0.04, 1.2 + Math.sin(s * 1.3) * 0.02, 0);
     drone.rotation.set(0.45, 0, Math.sin(s * 0.5) * 0.05);
     helices.forEach((h, i) => (h.rotation.z = s * 14 + i));
     const k = (s * 0.18 + phase) % 1;
-    colis.position.set(Math.sin(s * 1.5) * 0.06 * (1 - k), 1.06 - k * 0.55, 0.12);
+    colis.position.set(Math.sin(s * 1.5) * 0.06 * (1 - k), 0.92 - k * 0.45, 0.14);
     colis.rotation.z = Math.sin(s * 1.5) * 0.12 * (1 - k);
   });
   return racine;

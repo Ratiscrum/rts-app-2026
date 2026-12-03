@@ -1,5 +1,5 @@
 /** Les droits des personnes handicapées : une personne en fauteuil roulant doré, bras levés, parmi deux amis, sous une étoile. */
-import { BoxGeometry, ConeGeometry, CylinderGeometry, Group, IcosahedronGeometry, OctahedronGeometry, TorusGeometry, Vector3 } from 'three';
+import { BoxGeometry, CylinderGeometry, Group, IcosahedronGeometry, OctahedronGeometry, TorusGeometry, Vector3 } from 'three';
 import type { FabriqueSculpture } from '../../contracts';
 import { PALETTE } from '../../palette';
 import { animer, lueur, maillage, matiere, metal, segments, tige } from '../outils';
@@ -13,6 +13,8 @@ const conventionHandicap: FabriqueSculpture = (c) => {
   const clair = matiere(PALETTE.texte);
   const etoile = lueur(PALETTE.indice, 0.9);
   const tour = segments(c, 18, 8);
+  const detail = c.leger ? 0 : 1;
+  const faces = segments(c, 8, 5);
 
   maillage(new CylinderGeometry(0.46, 0.52, 0.07, segments(c, 16, 6)), socle, racine, 0, 0.035, 0);
 
@@ -43,18 +45,36 @@ const conventionHandicap: FabriqueSculpture = (c) => {
 
   // La personne assise, bras levés.
   tige(new Vector3(-0.06, 0.33, 0), new Vector3(-0.08, 0.66, 0), 0.075, clair, fauteuil, 7);
-  maillage(new IcosahedronGeometry(0.08, 1), clair, fauteuil, -0.06, 0.8, 0);
+  maillage(new IcosahedronGeometry(0.08, detail), clair, fauteuil, -0.06, 0.8, 0);
   for (const z of [-0.07, 0.07]) {
-    tige(new Vector3(-0.05, 0.37, z), new Vector3(0.18, 0.39, z), 0.045, clair, fauteuil, 6);
-    tige(new Vector3(0.18, 0.39, z), new Vector3(0.25, 0.15, z), 0.04, clair, fauteuil, 6);
-    tige(new Vector3(-0.07, 0.62, z * 1.4), new Vector3(0.04, 0.95, z * 2.4), 0.03, clair, fauteuil, 6);
+    tige(new Vector3(-0.05, 0.37, z), new Vector3(0.18, 0.39, z), 0.05, clair, fauteuil, faces);
+    tige(new Vector3(0.18, 0.39, z), new Vector3(0.25, 0.15, z), 0.042, clair, fauteuil, faces);
+    maillage(new IcosahedronGeometry(0.05, detail), clair, fauteuil, 0.18, 0.39, z);
+    // Bras levé : épaule, coude, main, manche dorée.
+    const epaule = new Vector3(-0.07, 0.62, z * 1.5);
+    const coude = new Vector3(-0.01, 0.78, z * 2.2);
+    const main = new Vector3(0.03, 0.97, z * 2.5);
+    maillage(new IcosahedronGeometry(0.052, detail), or, fauteuil, epaule.x, epaule.y, epaule.z);
+    tige(epaule, coude, 0.04, or, fauteuil, faces);
+    maillage(new IcosahedronGeometry(0.044, detail), or, fauteuil, coude.x, coude.y, coude.z);
+    tige(coude, main, 0.034, clair, fauteuil, faces);
+    maillage(new IcosahedronGeometry(0.048, detail), clair, fauteuil, main.x, main.y, main.z);
   }
 
   // Deux amis debout derrière, qui font signe.
   for (const x of [-0.36, 0.36]) {
-    maillage(new ConeGeometry(0.1, 0.5, 7), clair, racine, x, 0.32, -0.36);
-    maillage(new IcosahedronGeometry(0.07, 1), clair, racine, x, 0.65, -0.36);
-    tige(new Vector3(x * 0.85, 0.48, -0.36), new Vector3(x * 0.55, 0.62, -0.26), 0.022, clair, racine, 5);
+    const s = Math.sign(x);
+    maillage(new CylinderGeometry(0.075, 0.1, 0.42, faces), clair, racine, x, 0.28, -0.36);
+    maillage(new IcosahedronGeometry(0.07, detail), clair, racine, x, 0.6, -0.36);
+    // Bras qui salue vers le centre, bras le long du corps.
+    const epaule = new Vector3(x - s * 0.08, 0.46, -0.36);
+    const coude = new Vector3(x - s * 0.16, 0.56, -0.34);
+    const main = new Vector3(x - s * 0.18, 0.74, -0.32);
+    tige(epaule, coude, 0.03, or, racine, faces);
+    tige(coude, main, 0.028, clair, racine, faces);
+    maillage(new IcosahedronGeometry(0.04, detail), clair, racine, main.x, main.y, main.z);
+    tige(new Vector3(x + s * 0.08, 0.46, -0.36), new Vector3(x + s * 0.11, 0.24, -0.35), 0.03, or, racine, faces);
+    maillage(new IcosahedronGeometry(0.036, detail), clair, racine, x + s * 0.11, 0.22, -0.35);
   }
 
   // Étoile de la convention.

@@ -2,7 +2,7 @@
 import { BoxGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, IcosahedronGeometry, OctahedronGeometry, TorusGeometry, Vector3 } from 'three';
 import type { FabriqueSculpture } from '../../contracts';
 import { PALETTE } from '../../palette';
-import { animer, lueur, maillage, matiere, metal, segments, tige } from '../outils';
+import { animer, lueur, maillage, matiere, metal, peindre, segments, tige } from '../outils';
 
 const OCEAN = new Color(PALETTE.souvenir);
 const TERRE = new Color('#9be38f');
@@ -55,11 +55,16 @@ const tempeteSolaire: FabriqueSculpture = (c) => {
 
   // La sonde sentinelle entre les deux, qui clignote.
   const sonde = new Group();
-  sonde.position.set(0.02, 1.12, 0.1);
+  sonde.position.set(0.14, 1.06, 0.2);
+  sonde.rotation.set(0.3, -0.4, 0);
   racine.add(sonde);
-  maillage(new BoxGeometry(0.06, 0.06, 0.06), socle, sonde);
-  maillage(new BoxGeometry(0.22, 0.04, 0.008), bouclier, sonde);
-  const alerte = maillage(new OctahedronGeometry(0.025, 0), soleil, sonde, 0, 0.06, 0);
+  maillage(peindre(new BoxGeometry(0.11, 0.11, 0.11), PALETTE.texte), globe, sonde);
+  for (const s of [-1, 1]) {
+    maillage(peindre(new BoxGeometry(0.2, 0.012, 0.12), PALETTE.souvenir), globe, sonde, s * 0.16, 0, 0);
+    maillage(peindre(new BoxGeometry(0.06, 0.012, 0.012), PALETTE.texte), globe, sonde, s * 0.085, 0, 0);
+  }
+  tige(new Vector3(0, 0.055, 0), new Vector3(0, 0.12, 0), 0.007, socle, sonde, 4);
+  const alerte = maillage(new OctahedronGeometry(0.035, 0), soleil, sonde, 0, 0.14, 0);
 
   // Les particules de l'éruption, arrêtées par le bouclier.
   const direction = T.clone().sub(S);

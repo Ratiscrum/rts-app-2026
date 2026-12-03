@@ -156,7 +156,7 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
       .etiquettes.filter((e) => etiquettesDuLien.has(e))
       .map((e) => parIdEtiquette.get(e))
       .filter((e): e is Etiquette => e !== undefined);
-    return { genre: 'indice', fantome, salle: placement.get(fantome) as string, mot, etiquettesCommunes };
+    return { genre: 'indice', fantome, salle: placement.get(fantome) as string, mot, etiquettesCommunes, proche: max >= 10 };
   }
 
   const partie: Partie = {

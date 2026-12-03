@@ -167,7 +167,8 @@ export type EtatVisuel = 'trouvee' | 'ombre' | 'fantome';
 
 export type ResultatLien =
   | { genre: 'retrouve'; souvenir: Id; nouvelleSalle: Salle }
-  | { genre: 'indice'; fantome: Id; salle: string; mot: string | null; etiquettesCommunes: Etiquette[] }
+  /** `proche` : l'une des deux œuvres reliées sert à une recette du fantôme désigné (« vous brûlez »). */
+  | { genre: 'indice'; fantome: Id; salle: string; mot: string | null; etiquettesCommunes: Etiquette[]; proche: boolean }
   | { genre: 'deja-retrouve'; souvenir: Id }
   | { genre: 'refuse'; raison: 'hors-carnet' | 'meme-oeuvre' | 'musee-complet' };
 
@@ -258,7 +259,7 @@ export type CreerScene = (conteneur: HTMLElement, options: OptionsScene) => Scen
 
 export type Annonce =
   | { genre: 'retrouve'; oeuvre: Oeuvre; salle: Salle }
-  | { genre: 'indice'; fantome: Oeuvre; salle: Salle; etiquettes: Etiquette[] }
+  | { genre: 'indice'; fantome: Oeuvre; salle: Salle; etiquettes: Etiquette[]; proche: boolean }
   | { genre: 'decouverte'; oeuvre: Oeuvre }
   /** `persistante` : reste affichée jusqu'à l'annonce suivante (ligne d'aide) ; sinon s'efface après quelques secondes. */
   | { genre: 'info'; texte: string; persistante?: boolean };

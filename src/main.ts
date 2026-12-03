@@ -130,7 +130,7 @@ async function demarrer(): Promise<void> {
         case 'indice': {
           await scene.filDeLumiere(a, b, false);
           scene.signaler(resultat.fantome);
-          ui.annoncer({ genre: 'indice', fantome: oeuvre(resultat.fantome), salle: salle(resultat.salle), etiquettes: resultat.etiquettesCommunes });
+          ui.annoncer({ genre: 'indice', fantome: oeuvre(resultat.fantome), salle: salle(resultat.salle), etiquettes: resultat.etiquettesCommunes, proche: resultat.proche });
           break;
         }
         case 'deja-retrouve':

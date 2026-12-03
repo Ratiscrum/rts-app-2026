@@ -124,7 +124,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
         { class: 'ui-aide-liste' },
         el('li', {}, fr('Touchez une œuvre pour la retenir, puis une autre pour les relier. Le carnet permet les mêmes gestes sans viser.')),
         el('li', {}, fr('Une bonne paire fait retrouver un fantôme : le souvenir se matérialise et une salle naît.')),
-        el('li', {}, fr('Une paire sans lien donne un indice : un fantôme grésille et un mot de son cartel se révèle.')),
+        el('li', {}, fr('Les étiquettes d’un fantôme disent quelles œuvres chercher. Une paire sans lien donne un indice : un fantôme grésille, un mot de son cartel se révèle, et « Vous brûlez » signale que l’une des deux œuvres est la bonne.')),
         el('li', {}, fr('Dès 5 souvenirs retrouvés, inaugurez votre musée et partagez l’invitation.')),
       ),
       el('p', { class: 'ui-fenetre-texte' }, fr('Glissez pour regarder autour de vous, touchez le sol ou une porte pour avancer. Au clavier : les flèches.')),
@@ -507,10 +507,20 @@ export const creerInterface: CreerInterface = (conteneur) => {
           el('span', { class: 'ui-cartel-emoji', 'aria-hidden': 'true' }, fantome ? '?' : oeuvre.emoji),
           el('p', { class: 'ui-cartel-nature' }, el('span', {}, libelleEtat(oeuvre, etat)), el('span', { class: 'ui-cartel-annee' }, String(oeuvre.annee))),
         ),
-        texte,
       ];
+      if (fantome) {
+        contenu.push(
+          el(
+            'p',
+            { class: 'ui-cartel-evoque' },
+            el('span', { class: 'ui-cartel-evoque-intro' }, fr('Ce souvenir évoque : ')),
+            ...oeuvre.etiquettes.flatMap((id, i) => [...(i > 0 ? [' · '] : []), el('strong', {}, libelleEtiquette(id))]),
+          ),
+        );
+      }
+      contenu.push(texte);
       if (fantome && nbMasques > 0) {
-        contenu.push(el('p', { class: 'ui-cartel-aide' }, `${nbMasques} mot${nbMasques > 1 ? 's' : ''} encore effacé${nbMasques > 1 ? 's' : ''}. Reliez deux œuvres qui lui ressemblent pour en révéler.`));
+        contenu.push(el('p', { class: 'ui-cartel-aide' }, `${nbMasques} mot${nbMasques > 1 ? 's' : ''} encore effacé${nbMasques > 1 ? 's' : ''}. Reliez deux œuvres qui partagent ces thèmes pour le retrouver ou en révéler.`));
       }
       if (!fantome && oeuvre.nature === 'reussite') {
         contenu.push(el('ul', { class: 'ui-etiquettes', 'aria-label': 'Étiquettes' }, ...oeuvre.etiquettes.map((id) => el('li', {}, libelleEtiquette(id)))));
@@ -558,6 +568,18 @@ export const creerInterface: CreerInterface = (conteneur) => {
 
     majCarnet(oeuvres, idRetenue, fantomes) {
       nbCarnet.textContent = String(oeuvres.length);
+      // Les étiquettes que portent les fantômes présents ressortent sur les autres lignes : ce sont des pistes.
+      const pistes = new Set(fantomes.flatMap((f) => f.etiquettes));
+      const ligneEtiquettes = (o: Oeuvre, surligner: boolean): HTMLElement =>
+        el(
+          'span',
+          { class: 'ui-carnet-etiquettes' },
+          el('span', { class: 'ui-sr' }, 'Étiquettes : '),
+          ...o.etiquettes.flatMap((id, i) => {
+            const piste = surligner && pistes.has(id);
+            return [...(i > 0 ? [' · '] : []), piste ? el('strong', { class: 'ui-carnet-piste' }, libelleEtiquette(id), el('span', { class: 'ui-sr' }, ' (piste)')) : libelleEtiquette(id)];
+          }),
+        );
       const groupe = (nature: Oeuvre['nature'], titre: string): HTMLElement | null => {
         const liste = oeuvres.filter((o) => o.nature === nature);
         if (!liste.length) return null;
@@ -575,7 +597,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
                 `ui-carnet-item${estRetenue ? ' est-retenue' : ''}`,
                 [
                   el('span', { class: 'ui-carnet-emoji', 'aria-hidden': 'true' }, o.emoji),
-                  el('span', { class: 'ui-carnet-texte' }, el('span', { class: 'ui-carnet-nom' }, o.titre), el('span', { class: 'ui-carnet-annee' }, String(o.annee))),
+                  el('span', { class: 'ui-carnet-texte' }, el('span', { class: 'ui-carnet-nom' }, o.titre), el('span', { class: 'ui-carnet-annee' }, String(o.annee)), ligneEtiquettes(o, true)),
                   ...(estRetenue ? [el('span', { class: 'ui-carnet-marque' }, 'Retenue')] : []),
                 ],
                 estRetenue ? { 'aria-current': 'true' } : {},
@@ -602,6 +624,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
                     { class: 'ui-carnet-texte' },
                     el('span', { class: 'ui-carnet-nom' }, el('span', { class: 'ui-masque', 'aria-hidden': 'true' }, o.titre.split(' ').map(masquer).join(' ')), el('span', { class: 'ui-sr' }, 'Fantôme, titre effacé')),
                     el('span', { class: 'ui-carnet-annee' }, String(o.annee)),
+                    ligneEtiquettes(o, false),
                   ),
                 ]);
                 b.addEventListener('click', () => rappels.selection(o.id));
@@ -641,8 +664,13 @@ export const creerInterface: CreerInterface = (conteneur) => {
           annonce.etiquettes.forEach((e) => libelles.set(e.id, e.libelle));
           const mots = annonce.etiquettes.map((e) => `« ${e.libelle} »`).join(', ');
           const ou = `un fantôme grésille ${dansLaSalle(annonce.salle)}.`;
-          const texte = mots ? `Ces œuvres évoquent ${mots}… ${ou}` : `Ces œuvres ne se répondent pas… mais ${ou}`;
-          toast('indice', 'Indice', [texte], 6500);
+          const texte = annonce.proche
+            ? `Vous brûlez : l’une de ces deux œuvres appartient au fantôme qui grésille ${dansLaSalle(annonce.salle)}.`
+            : mots
+              ? `Ces œuvres évoquent ${mots}… ${ou}`
+              : `Ces œuvres ne se répondent pas… mais ${ou}`;
+          if (annonce.proche) toast('indice ui-toast-brule', 'Indice', [texte], 8000);
+          else toast('indice', 'Indice', [texte], 6500);
           dire(texte);
           break;
         }

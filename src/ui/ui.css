@@ -557,6 +557,22 @@ canvas:focus-visible {
   overflow-wrap: anywhere;
 }
 
+.ui-cartel-evoque {
+  margin: -2px 0 14px;
+  padding: 8px 12px;
+  border-left: 3px solid var(--fantome);
+  background: color-mix(in srgb, var(--fantome) 10%, transparent);
+  line-height: 1.5;
+}
+
+.ui-cartel-evoque-intro {
+  color: var(--texteDoux);
+}
+
+.ui-cartel-evoque strong {
+  color: var(--fantome);
+}
+
 .ui-cartel-aide {
   margin-top: 12px;
   color: var(--texteDoux);
@@ -732,6 +748,18 @@ canvas:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+.ui-carnet-etiquettes {
+  margin-top: 1px;
+  color: var(--texteDoux);
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+.ui-carnet-piste {
+  color: var(--fantome);
+  font-weight: 700;
+}
+
 .ui-carnet-marque {
   padding: 2px 8px;
   border: 1px solid var(--accent);
@@ -819,6 +847,13 @@ canvas:focus-visible {
 
 .ui-toast-indice {
   --accent: var(--indice);
+}
+
+.ui-toast-brule {
+  --accent: var(--alerte);
+  box-shadow:
+    0 10px 28px rgb(0 0 0 / 0.4),
+    0 0 22px color-mix(in srgb, var(--alerte) 30%, transparent);
 }
 
 .ui-toast-decouverte {

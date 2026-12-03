@@ -8,6 +8,7 @@ import type { ActionsCartel, Id, Plan, Salle } from '../src/contracts';
 import { DONNEES_EXEMPLE, ETAT_EXEMPLE, PLAN_EXEMPLE, etatVisuelExemple, motsVisiblesExemple, oeuvreExemple } from '../src/fixtures/exemple';
 
 const ui = creerInterface(document.querySelector<HTMLElement>('#ui')!);
+ui.definirEtiquettes(DONNEES_EXEMPLE.etiquettes);
 
 // ───────── Journal et panneau ─────────
 const panneau = document.createElement('details');
@@ -96,9 +97,9 @@ function annonceRetrouve(): void {
   ui.majProgression(retrouves, total, retrouves >= 5);
 }
 
-function annonceIndice(): void {
+function annonceIndice(proche = false): void {
   const etiquettes = DONNEES_EXEMPLE.etiquettes.filter((e) => e.id === 'energie' || e.id === 'soleil');
-  ui.annoncer({ genre: 'indice', fantome: oeuvreExemple('eau-douce-pour-tous'), salle: PLAN_EXEMPLE.salles[1]!, etiquettes });
+  ui.annoncer({ genre: 'indice', fantome: oeuvreExemple('eau-douce-pour-tous'), salle: PLAN_EXEMPLE.salles[1]!, etiquettes, proche });
 }
 
 ui.surSelectionCarnet((id) => (noter(`surSelectionCarnet → ${id}`), cartel(id)));
@@ -144,7 +145,8 @@ groupe('Retenue', [
 ]);
 groupe('Annonces', [
   ['retrouve', annonceRetrouve],
-  ['indice', annonceIndice],
+  ['indice', () => annonceIndice()],
+  ['indice proche', () => annonceIndice(true)],
   ['decouverte', () => ui.annoncer({ genre: 'decouverte', oeuvre: oeuvreExemple('accord-de-paris') })],
   ['info', () => ui.annoncer({ genre: 'info', texte: 'Ces deux œuvres ont déjà fait retrouver un souvenir.' })],
 ]);
@@ -187,7 +189,7 @@ switch (etat) {
     retenir('smartphone');
     ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.', persistante: true });
     if (etat === 'annonces') ui.annoncer({ genre: 'decouverte', oeuvre: oeuvreExemple('accord-de-paris') });
-    annonceIndice();
+    annonceIndice(etat === 'indice');
     ui.majProgression(5, total, true);
     break;
   case 'nom':

@@ -133,6 +133,8 @@ function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inatte
       expect(p.etatVisuel(resultat.fantome)).toBe('fantome');
       expect(p.plan().salles.find((s) => s.id === resultat.salle)?.socles.some((so) => so.oeuvre === resultat.fantome)).toBe(true);
       expect(resultat.etiquettesCommunes.map((e) => e.id)).toEqual(p.oeuvre(resultat.fantome).etiquettes.filter((e) => etiq.has(e)));
+      // « Proche » : l'une des deux œuvres sert à une recette du fantôme désigné.
+      expect(resultat.proche).toBe(score(resultat.fantome) >= 10);
       // Un mot de plus se révèle, sauf si tout est déjà révélé.
       const avant = av.revelations[resultat.fantome] ?? 0;
       const apresR = apres.revelations[resultat.fantome] ?? 0;

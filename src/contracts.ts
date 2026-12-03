@@ -158,10 +158,31 @@ export interface EtatPartie {
   carnet: Id[];
   /** Fantôme → nombre de mots de son cartel révélés par des indices. */
   revelations: Record<Id, number>;
+  /** Fantôme → nombre d'indices reçus ; règle la précision des pistes (absent des sauvegardes anciennes : {}). */
+  indices: Record<Id, number>;
   /** Donné à l'inauguration. */
   nom: string | null;
   /** Temps de visite cumulé, en secondes (absent des sauvegardes anciennes : compter 0). */
   duree: number;
+}
+
+/**
+ * Ce que dit un indice : une œuvre qui manque au fantôme désigné, jamais nommée au joueur, décrite par son thème
+ * puis par sa salle, de plus en plus précisément au fil des liens ratés sur ce fantôme.
+ */
+export interface Piste {
+  /** L'œuvre qui manque (sert au calcul, jamais affichée). */
+  oeuvre: Id;
+  /** Salle où elle se trouve. */
+  salle: string;
+  /** Une de ses étiquettes, de préférence partagée avec le fantôme. */
+  etiquette: Etiquette;
+  /** 1 : le thème seulement ; 2 : la salle seulement ; 3 : les deux, et si elle est encore éteinte. */
+  precision: 1 | 2 | 3;
+  /** L'œuvre est encore dans l'ombre. */
+  eteinte: boolean;
+  /** L'œuvre du lien raté qui sert vraiment au fantôme (« Gardez … »), sinon null. */
+  garder: Id | null;
 }
 
 /** État d'une œuvre placée dans le musée, tel que le joueur le voit. */
@@ -170,7 +191,7 @@ export type EtatVisuel = 'trouvee' | 'ombre' | 'fantome';
 export type ResultatLien =
   | { genre: 'retrouve'; souvenir: Id; nouvelleSalle: Salle }
   /** `proche` : l'une des deux œuvres reliées sert à une recette du fantôme désigné (« vous brûlez »). */
-  | { genre: 'indice'; fantome: Id; salle: string; mot: string | null; etiquettesCommunes: Etiquette[]; proche: boolean }
+  | { genre: 'indice'; fantome: Id; salle: string; mot: string | null; etiquettesCommunes: Etiquette[]; proche: boolean; piste: Piste }
   | { genre: 'deja-retrouve'; souvenir: Id }
   | { genre: 'refuse'; raison: 'hors-carnet' | 'meme-oeuvre' | 'musee-complet' };
 
@@ -248,14 +269,15 @@ export interface Scene3D {
   /** Va à un point de vue. Vers une salle qui n'est pas voisine de la salle courante : fondu au noir, jamais à travers un mur. */
   allerA(pointDeVue: string): Promise<void>;
   /** Retour au point de vue central de la salle courante, regard tourné vers `regarder` s'il est dans cette salle. */
-  revenirAuCentre(regarder: Id | null): Promise<void>;
+  revenirAuCentre(regarder: Id | null): Promise<void>; // null : garde la direction du regard (la caméra ne tourne jamais seule)
   /** Point de vue devant le socle de l'œuvre, s'il existe. */
   pointDeVueDe(id: Id): string | null;
   /** Position à l'écran (pixels CSS depuis le coin haut gauche de la fenêtre) du haut de l'œuvre ; null si elle n'est pas visible. */
   positionEcran(id: Id): { x: number; y: number } | null;
   salleCourante(): string;
+  /** Toucher une œuvre, ou l'anneau au sol devant elle (la caméra s'en approche). */
   surSelection(rappel: (id: Id) => void): void;
-  /** Une réussite dans l'ombre entre dans le champ de vision proche du joueur. */
+  /** Le joueur arrive devant une réussite dans l'ombre (jamais en entrant simplement dans une salle). */
   surApproche(rappel: (id: Id) => void): void;
   surChangementDeSalle(rappel: (salle: string) => void): void;
   /** Position du joueur au sol (mètres, monde) et cap (radians, 0 = regarde vers +z), 10 fois par seconde au plus. */
@@ -269,8 +291,14 @@ export type CreerScene = (conteneur: HTMLElement, options: OptionsScene) => Scen
 // ───────────────────────────── Interface 2D ─────────────────────────────
 
 export type Annonce =
-  | { genre: 'retrouve'; oeuvre: Oeuvre; salle: Salle }
-  | { genre: 'indice'; fantome: Oeuvre; salle: Salle; etiquettes: Etiquette[]; proche: boolean }
+  /** Après « Continuer » sur un souvenir retrouvé : une salle est née. */
+  | { genre: 'salle'; salle: Salle; ouvertePar: Oeuvre }
+  /** Une piste vers une œuvre qui manque (voir `Piste`) ; toucher l'annonce appelle `surAllerSalle(piste.salle.id)`. */
+  | {
+      genre: 'indice';
+      fantome: Oeuvre;
+      piste: { salle: Salle; etiquette: Etiquette; precision: 1 | 2 | 3; eteinte: boolean; garder: Oeuvre | null };
+    }
   | { genre: 'decouverte'; oeuvre: Oeuvre }
   /** `persistante` : reste affichée jusqu'à l'annonce suivante (ligne d'aide) ; sinon s'efface après quelques secondes. */
   | { genre: 'info'; texte: string; persistante?: boolean };
@@ -317,10 +345,13 @@ export interface Interface2D {
   majPlan(plan: Readonly<Plan>, salleCourante: string, etats: Readonly<Record<Id, EtatVisuel>>): void;
   /** Position et cap du joueur sur le plan (voir `Scene3D.surDeplacement`). */
   majPosition(position: { x: number; z: number; cap: number }): void;
-  majProgression(retrouves: number, total: number, peutInaugurer: boolean): void;
+  /** Avant l'inauguration : « 3 / 5 souvenirs pour inaugurer » (SOUVENIRS_POUR_INAUGURER) ; ensuite « 8 souvenirs retrouvés », sans total. */
+  majProgression(retrouves: number, peutInaugurer: boolean, inaugure: boolean): void;
+  /** Souvenir retrouvé, montré sur l'œuvre : titre « Souvenir retrouvé » et récit dans la feuille du cartel ; résolue sur « Continuer ». */
+  afficherSouvenirRetrouve(souvenir: Oeuvre): Promise<void>;
   /** Temps de visite affiché dans la barre haute. */
   majTemps(secondes: number): void;
-  /** Bulle du premier lien guidé ; null la retire. Appelée à chaque image tant que la cible bouge. */
+  /** Bulle du premier lien guidé, fixe en bas de l'écran ; seul l'anneau suit `cible`. null la retire. Appelée à chaque image. */
   tutoriel(etape: EtapeTutoriel | null): void;
   /** État de l'interrupteur « Afficher le tutoriel » du menu. */
   definirTutoriel(actif: boolean): void;
@@ -334,6 +365,8 @@ export interface Interface2D {
   surSelectionCarnet(rappel: (id: Id) => void): void;
   surLacher(rappel: () => void): void;
   surAllerSalle(rappel: (salle: string) => void): void;
+  /** Toucher le point d'une œuvre sur le plan : aller devant elle et l'ouvrir (jamais de lien depuis le plan). */
+  surAllerOeuvre(rappel: (id: Id) => void): void;
   surInaugurer(rappel: () => void): void;
   surCreerMonMusee(rappel: () => void): void;
   /** Le joueur confirme vouloir recommencer une partie (la confirmation se fait dans l'interface). */

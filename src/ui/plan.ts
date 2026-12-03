@@ -57,12 +57,12 @@ function repere(salle: Salle): string {
   return numero?.[1] ?? salle.nom.charAt(0);
 }
 
-export function creerCarte(mode: 'mini' | 'grand', aller: (salle: string) => void = () => {}): Carte {
+export function creerCarte(mode: 'mini' | 'grand', aller: (salle: string) => void = () => {}, allerOeuvre: (id: Id) => void = () => {}): Carte {
   const grand = mode === 'grand';
   const racine = svg('svg', {
     class: `ui-carte ui-carte-${mode}`,
     preserveAspectRatio: 'xMidYMid meet',
-    ...(grand ? { role: 'group', 'aria-label': 'Plan du musée : touchez une salle pour y aller' } : { 'aria-hidden': 'true', focusable: 'false' }),
+    ...(grand ? { role: 'group', 'aria-label': 'Plan du musée : touchez une salle pour y aller, ou une œuvre pour la voir' } : { 'aria-hidden': 'true', focusable: 'false' }),
   });
   const calqueSalles = svg('g');
   const calquePoints = svg('g', { class: 'ui-carte-points' });
@@ -139,6 +139,13 @@ export function creerCarte(mode: 'mini' | 'grand', aller: (salle: string) => voi
           const [x, , z] = s.position;
           if (s.oeuvre === clignote) calquePoints.append(svg('circle', { class: 'ui-carte-onde', cx: x, cy: z, r }));
           calquePoints.append(svg('circle', { class: `ui-carte-point ui-carte-point-${genre}${s.oeuvre === clignote ? ' clignote' : ''}`, cx: x, cy: z, r }));
+          if (grand) {
+            // Zone de toucher généreuse autour du point : aller devant l'œuvre (le carnet offre le même geste au clavier).
+            const cible = svg('circle', { class: 'ui-carte-cible', cx: x, cy: z, r: 2.2 });
+            const id = s.oeuvre;
+            cible.addEventListener('click', () => allerOeuvre(id));
+            calquePoints.append(cible);
+          }
         }
       });
       calqueSalles.append(portes);

@@ -59,7 +59,11 @@ Un souvenir pas encore retrouvé : présent dans une salle, mais effacé.
 _Avoid_: souvenir brouillé, œuvre cachée
 
 **Dans l'ombre** :
-Se dit d'une réussite que le joueur n'a pas encore découverte.
+Se dit d'une réussite que le joueur n'a pas encore découverte : visible en silhouette, éteinte.
+
+**Découvrir** :
+Aller voir une réussite dans l'ombre : elle s'allume et rejoint le carnet. Entrer dans sa salle ne suffit pas.
+_Avoid_: débloquer, trouver
 
 **Étiquette** :
 Une notion attachée à une œuvre (thème, matière, idée) qui permet de rapprocher deux œuvres.
@@ -82,7 +86,8 @@ _Avoid_: débloquer, restaurer, déverrouiller
 La première œuvre choisie pour un lien, en attente de la seconde.
 
 **Indice** :
-Ce que rapporte un lien qui ne correspond à aucune recette ; il désigne un fantôme, et il est brûlant quand l'une des deux œuvres sert vraiment à le retrouver.
+Ce que rapporte un lien qui ne correspond à aucune recette : une piste vers une œuvre qui manque à un fantôme, décrite par son thème puis par sa salle, sans jamais la nommer.
+_Avoid_: aide, solution
 
 **Carnet** :
 La liste, rangée par salle, des fantômes à retrouver et des œuvres que le joueur a trouvées.

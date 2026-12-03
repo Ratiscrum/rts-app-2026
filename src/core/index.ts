@@ -10,7 +10,9 @@ import type {
   NouvellePartie,
   Oeuvre,
   Partie,
+  Piste,
   Plan,
+  Recette,
   ReprendrePartie,
   ResultatLien,
   Retrouve,
@@ -18,7 +20,7 @@ import type {
 } from '../contracts';
 import { clePaire } from '../data/validation';
 import { nouveauPlan } from '../plan';
-import { choisirContenu, fantomes as fantomesPresents } from './contenu';
+import { acces, choisirContenu, estDisponible, fantomes as fantomesPresents } from './contenu';
 import type { EtatContenu } from './contenu';
 import { indexer } from './donnees';
 import { decoderTexte, encoderTexte } from './invitation';
@@ -28,6 +30,8 @@ import { rediger } from './plaque';
 export const LONGUEUR_NOM = 40;
 export const NOM_PAR_DEFAUT = 'Le musée des souvenirs';
 const VERSION_INVITATION = 1;
+/** Mots du cartel d'un fantôme révélés par chaque indice. */
+export const MOTS_PAR_INDICE = 2;
 /** Au-delà (plus de 11 jours), une durée est tenue pour absurde. */
 export const DUREE_MAX = 1_000_000;
 
@@ -64,6 +68,9 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
   const carnet: Id[] = [];
   const carnetSet = new Set<Id>();
   const revelations: Record<Id, number> = {};
+  const indices: Record<Id, number> = {};
+  const parIdEtiquette = new Map(donnees.etiquettes.map((e) => [e.id, e] as const));
+  const etiquette = (id: string): Etiquette | undefined => parIdEtiquette.get(id);
   let nom: string | null = typeof depart.nom === 'string' ? normaliserNom(depart.nom) : null;
   let duree = normaliserDuree(depart.duree);
   const ordres = new Map<Id, number[]>();
@@ -124,6 +131,10 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
     if (index.parId.get(id)?.nature !== 'souvenir' || !Number.isInteger(k) || k <= 0) continue;
     revelations[id] = Math.min(k, ordreRevelation(id).length);
   }
+  // Absent des sauvegardes anciennes.
+  for (const [id, k] of Object.entries(depart.indices ?? {})) {
+    if (index.parId.get(id)?.nature === 'souvenir' && Number.isInteger(k) && k > 0) indices[id] = k;
+  }
 
   function etatVisuel(id: Id): EtatVisuel | null {
     if (!placement.has(id)) return null;
@@ -137,32 +148,77 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
     return plan.salles.flatMap((s) => s.socles.map((socle) => socle.oeuvre)).filter((id) => presents.has(id));
   }
 
+  /**
+   * Indice d'un lien sans recette. Le fantôme désigné est choisi d'abord parmi ceux qu'on peut retrouver tout
+   * de suite, puis au score de la SPEC (10 si a ou b sert à une de ses recettes, plus les étiquettes communes).
+   * La piste mène à une œuvre placée qui complète une de ses recettes faisables.
+   */
   function indice(a: Oeuvre, b: Oeuvre): ResultatLien {
-    const candidats = fantomesDuPlan();
-    if (!candidats.length) return { genre: 'refuse', raison: 'musee-complet' };
+    const presents = fantomesDuPlan();
+    if (!presents.length) return { genre: 'refuse', raison: 'musee-complet' };
+    const contexte = etatContenu();
+    const faisables = presents.filter((id) => acces(contexte, id).cout === 0);
+    const candidats = faisables.length ? faisables : presents;
+    const lien = [a.id, b.id];
     const etiquettesDuLien = new Set([...a.etiquettes, ...b.etiquettes]);
-    const score = (id: Id): number => {
-      const ingredient = (index.parSouvenir.get(id) ?? []).some((r) => [r.a, r.b].includes(a.id) || [r.a, r.b].includes(b.id));
-      return (ingredient ? 10 : 0) + oeuvre(id).etiquettes.filter((e) => etiquettesDuLien.has(e)).length;
-    };
+    const sertA = (id: Id): boolean => (index.parSouvenir.get(id) ?? []).some((r) => lien.includes(r.a) || lien.includes(r.b));
+    const score = (id: Id): number => (sertA(id) ? 10 : 0) + oeuvre(id).etiquettes.filter((e) => etiquettesDuLien.has(e)).length;
     const scores = candidats.map((id) => ({ id, score: score(id) }));
     const max = Math.max(...scores.map((s) => s.score));
     const egaux = scores.filter((s) => s.score === max).map((s) => s.id);
-    const fantome = choisir(aleatoire(deriver(graine, 'indice', clePaire(a.id, b.id))), egaux);
+    const cle = clePaire(a.id, b.id);
+    const fantome = choisir(aleatoire(deriver(graine, 'indice', cle)), egaux);
 
+    // Deux mots de plus se révèlent ; `mot` est le premier des deux.
     const ordre = ordreRevelation(fantome);
     const dejaRevele = revelations[fantome] ?? 0;
-    let mot: string | null = null;
-    if (dejaRevele < ordre.length) {
-      revelations[fantome] = dejaRevele + 1;
-      mot = motsDuCartel(oeuvre(fantome).cartel)[ordre[dejaRevele] as number] ?? null;
-    }
-    const parIdEtiquette = new Map(donnees.etiquettes.map((e) => [e.id, e] as const));
+    const nouveaux = ordre.slice(dejaRevele, dejaRevele + MOTS_PAR_INDICE);
+    if (nouveaux.length) revelations[fantome] = dejaRevele + nouveaux.length;
+    const mot = nouveaux.length ? (motsDuCartel(oeuvre(fantome).cartel)[nouveaux[0] as number] ?? null) : null;
+
+    const nombre = (indices[fantome] ?? 0) + 1;
+    indices[fantome] = nombre;
     const etiquettesCommunes = oeuvre(fantome)
       .etiquettes.filter((e) => etiquettesDuLien.has(e))
-      .map((e) => parIdEtiquette.get(e))
+      .map(etiquette)
       .filter((e): e is Etiquette => e !== undefined);
-    return { genre: 'indice', fantome, salle: placement.get(fantome) as string, mot, etiquettesCommunes, proche: max >= 10 };
+    return {
+      genre: 'indice',
+      fantome,
+      salle: placement.get(fantome) as string,
+      mot,
+      etiquettesCommunes,
+      proche: max >= 10,
+      piste: piste(fantome, lien, cle, Math.min(nombre, 3) as 1 | 2 | 3),
+    };
+  }
+
+  /** Piste vers une œuvre qui complète une recette du fantôme, de préférence une recette qui contient a ou b. */
+  function piste(fantome: Id, lien: Id[], cle: string, precision: 1 | 2 | 3): Piste {
+    const rng = aleatoire(deriver(graine, 'piste', cle));
+    const contexte = etatContenu();
+    const recettes = index.parSouvenir.get(fantome) ?? [];
+    // Repli (le non-blocage le rend inutile) : des recettes aux ingrédients placés, puis toutes.
+    const utilisables = [
+      recettes.filter((r) => estDisponible(contexte, r.a) && estDisponible(contexte, r.b)),
+      recettes.filter((r) => placement.has(r.a) && placement.has(r.b)),
+      recettes,
+    ].find((liste) => liste.length) as Recette[];
+    const avecLien = utilisables.filter((r) => lien.includes(r.a) || lien.includes(r.b));
+    const recette = choisir(rng, avecLien.length ? avecLien : utilisables);
+    const garder = lien.includes(recette.a) ? recette.a : lien.includes(recette.b) ? recette.b : null;
+    const manquante = garder === null ? choisir(rng, [recette.a, recette.b]) : garder === recette.a ? recette.b : recette.a;
+    const etiquettes = oeuvre(manquante).etiquettes;
+    const partagees = etiquettes.filter((e) => oeuvre(fantome).etiquettes.includes(e));
+    const id = choisir(rng, partagees.length ? partagees : etiquettes);
+    return {
+      oeuvre: manquante,
+      salle: placement.get(manquante) ?? (placement.get(fantome) as string),
+      etiquette: etiquette(id) ?? { id, libelle: id },
+      precision,
+      eteinte: etatVisuel(manquante) === 'ombre',
+      garder,
+    };
   }
 
   const partie: Partie = {
@@ -174,6 +230,7 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
       retrouves: retrouves.map((r) => ({ ...r })),
       carnet: [...carnet],
       revelations: { ...revelations },
+      indices: { ...indices },
       nom,
       duree,
     }),
@@ -241,7 +298,7 @@ function encoderInvitation(graine: number, retrouves: Retrouve[], nom: string, d
 }
 
 export const nouvellePartie: NouvellePartie = (donnees, graine) =>
-  creerPartie(donnees, { version: 1, graine: graine ?? nouvelleGraine(), retrouves: [], carnet: [], revelations: {}, nom: null, duree: 0 });
+  creerPartie(donnees, { version: 1, graine: graine ?? nouvelleGraine(), retrouves: [], carnet: [], revelations: {}, indices: {}, nom: null, duree: 0 });
 
 export const reprendrePartie: ReprendrePartie = (donnees, etat) => creerPartie(donnees, etat);
 
@@ -277,11 +334,11 @@ export const lireInvitation: LireInvitation = (donnees, fragment) => {
 
   // Durée facultative : une valeur illisible vaut 0 sans rendre l'invitation invalide.
   const duree = Math.floor(normaliserDuree(d));
-  const visite = creerPartie(donnees, { version: 1, graine: g, retrouves, carnet: [], revelations: {}, nom: n, duree });
+  const visite = creerPartie(donnees, { version: 1, graine: g, retrouves, carnet: [], revelations: {}, indices: {}, nom: n, duree });
   const retrouvesSet = new Set(retrouves.map((x) => x.souvenir));
   const carnet = visite
     .plan()
     .salles.flatMap((s) => s.socles.map((socle) => socle.oeuvre))
     .filter((id) => parId.get(id)?.nature === 'reussite' || retrouvesSet.has(id));
-  return { version: 1, graine: g, retrouves, carnet, revelations: {}, nom: normaliserNom(n), duree };
+  return { version: 1, graine: g, retrouves, carnet, revelations: {}, indices: {}, nom: normaliserNom(n), duree };
 };

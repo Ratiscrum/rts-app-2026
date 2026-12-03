@@ -1610,70 +1610,6 @@ canvas:focus-visible {
   display: none;
 }
 
-/* Grand écran : panneau ouvert par défaut, plan en haut et carnet dessous. */
-@media (min-width: 900px) {
-  .ui-minicarte {
-    display: none;
-  }
-
-  .ui-panneau {
-    top: calc(var(--haut) + 64px);
-    width: 380px;
-  }
-
-  .ui-panneau-plan {
-    flex: none;
-  }
-
-  .ui-panneau-carte {
-    flex: none;
-    height: min(34dvh, 300px);
-  }
-
-  .ui-panneau-carnet {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-    border-top: 1px solid var(--filet);
-  }
-
-  .ui-panneau-carnet .ui-carnet-contenu {
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 0 16px 12px;
-  }
-
-  .ui-onglet {
-    position: absolute;
-    top: calc(var(--haut) + 64px);
-    right: var(--droite);
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 0 14px 0 10px;
-    border: 1px solid var(--filet-fort);
-    border-radius: 3px;
-    background: var(--panneau);
-    color: var(--texte);
-    font: 700 16px var(--police-texte);
-    cursor: pointer;
-  }
-
-  [data-panneau='ouvert'] .ui-onglet,
-  [data-panneau='ouvert'] .ui-bouton-carnet {
-    display: none;
-  }
-
-  [data-ecran='large'][data-panneau='ouvert'] .ui-annonces {
-    right: calc(var(--droite) + 396px);
-  }
-
-  .ui-annonces {
-    top: calc(var(--haut) + 66px);
-  }
-}
 
 /* Carnet rangé par salle */
 
@@ -2264,4 +2200,353 @@ canvas:focus-visible {
   .ui-moment-salle {
     margin-top: 10px;
   }
+}
+
+/* ───────── V3 : le jeu en haut, les options en bas ───────── */
+
+.ui-barre {
+  right: auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: calc(100% - 132px - var(--droite) - var(--gauche) - 12px);
+  padding: var(--haut) 0 0 var(--gauche);
+  background: none;
+}
+
+.ui-progression {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 12px 10px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--nuit) 72%, transparent);
+}
+
+.ui-compte {
+  color: var(--texteDoux);
+  font-family: var(--police-texte);
+  font-size: 15px;
+  line-height: 1.25;
+  white-space: normal;
+}
+
+.ui-compte strong {
+  margin-right: 4px;
+  color: var(--souvenir);
+  font-family: var(--police-titre);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.ui-jauge {
+  width: 100%;
+  min-width: 120px;
+}
+
+.ui-droite {
+  position: absolute;
+  top: var(--haut);
+  right: var(--droite);
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 132px;
+}
+
+.ui-droite .ui-minicarte {
+  position: relative;
+  top: auto;
+  right: auto;
+  overflow: visible;
+}
+
+.ui-droite .ui-minicarte > svg {
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.ui-droite .ui-bouton-carnet {
+  justify-content: space-between;
+  padding: 0 8px 0 10px;
+}
+
+.ui-options {
+  position: absolute;
+  right: var(--droite);
+  bottom: var(--bas);
+  z-index: 3;
+  display: flex;
+  gap: 8px;
+}
+
+.ui-options .ui-menu {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.ui-bouton-ecran .ui-icone-sortir,
+.ui-bouton-ecran[data-actif='oui'] .ui-icone-plein {
+  display: none;
+}
+
+.ui-bouton-ecran[data-actif='oui'] .ui-icone-sortir {
+  display: block;
+}
+
+.ui > .ui-retenue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bas) + 56px);
+  width: min(calc(100% - var(--gauche) - var(--droite)), 420px);
+  translate: -50% 0;
+}
+
+.ui-annonces {
+  top: calc(var(--haut) + 168px);
+}
+
+/* Noms des boutons au survol (ordinateur) et au focus clavier. */
+@media (hover: hover) {
+  [data-infobulle] {
+    position: relative;
+  }
+
+  [data-infobulle]::after {
+    content: attr(data-infobulle);
+    position: absolute;
+    z-index: 5;
+    padding: 4px 8px;
+    border-radius: 3px;
+    background: var(--texte);
+    color: var(--nuit);
+    font: 700 14px var(--police-texte);
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 120ms ease-out;
+  }
+
+  .ui-options [data-infobulle]::after {
+    right: 0;
+    bottom: calc(100% + 8px);
+  }
+
+  .ui-droite [data-infobulle]::after {
+    top: 50%;
+    right: calc(100% + 8px);
+    translate: 0 -50%;
+  }
+
+  [data-infobulle]:hover::after,
+  [data-infobulle]:focus-visible::after {
+    opacity: 1;
+  }
+
+  [aria-expanded='true'][data-infobulle]::after {
+    display: none;
+  }
+}
+
+/* Plan et carnet : grands panneaux à droite, presque plein écran sur téléphone. */
+.ui-panneau,
+.ui-feuille.ui-feuille-carnet {
+  inset: calc(var(--haut) + 8px) var(--droite) calc(var(--bas) + 8px) var(--gauche);
+  z-index: 4;
+  width: auto;
+  max-height: none;
+  padding-bottom: 8px;
+  border: 1px solid var(--filet-fort);
+  border-radius: 6px;
+  box-shadow: 0 20px 48px rgb(0 0 0 / 0.55);
+  transform: translateX(calc(100% + 32px));
+}
+
+.ui-feuille.ui-feuille-carnet::before {
+  display: none;
+}
+
+.ui-feuille.ui-feuille-carnet[data-ouverte='oui'],
+.ui-panneau[data-ouvert='oui'] {
+  transform: none;
+}
+
+.ui-feuille-carnet .ui-feuille-tete {
+  padding-top: 14px;
+}
+
+.ui-panneau-aide {
+  padding: 0 16px 8px;
+  color: var(--texteDoux);
+  font-size: 15px;
+}
+
+.ui-carte-cible {
+  fill: transparent;
+  pointer-events: all;
+  cursor: pointer;
+}
+
+@media (min-width: 700px) {
+  .ui-panneau,
+  .ui-feuille.ui-feuille-carnet {
+    left: auto;
+    width: min(480px, 46vw);
+  }
+}
+
+@media (min-width: 900px) {
+  .ui-barre {
+    max-width: 360px;
+  }
+
+  .ui-droite {
+    width: 200px;
+  }
+
+  .ui-droite .ui-minicarte {
+    width: 200px;
+    height: 156px;
+  }
+
+  .ui > .ui-retenue {
+    bottom: var(--bas);
+  }
+
+  .ui-annonces {
+    top: var(--haut);
+    left: 400px;
+    right: calc(var(--droite) + 220px);
+  }
+}
+
+/* Toasts : corps touchable et texte en bloc. */
+.ui-toast {
+  padding: 0;
+}
+
+.ui-toast-corps {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 14px 12px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.ui-toast-action {
+  cursor: pointer;
+}
+
+.ui-toast-action:focus-visible {
+  outline-offset: -2px;
+}
+
+.ui-toast-texte {
+  display: block;
+}
+
+.ui-toast-salle {
+  --accent: var(--souvenir);
+}
+
+/* Souvenir retrouvé, montré dans la feuille du cartel. */
+.ui-feuille-titres {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-feuille-surtitre {
+  margin: 0 0 2px;
+  color: var(--souvenir);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  text-shadow: 0 0 14px color-mix(in srgb, var(--souvenir) 70%, transparent);
+}
+
+.ui-feuille-cartel[data-nature='retrouve'] {
+  --accent: var(--souvenir);
+  border-top-color: var(--souvenir);
+  box-shadow:
+    0 -16px 40px rgb(0 0 0 / 0.5),
+    0 -2px 28px color-mix(in srgb, var(--souvenir) 30%, transparent);
+}
+
+.ui-souvenir-recit {
+  margin: 4px 0 0;
+  font-family: var(--police-titre);
+  font-size: 19px;
+  font-style: italic;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.ui-souvenir-continuer {
+  flex: 1 1 100%;
+}
+
+.ui-feuille-cartel.joue .ui-feuille-surtitre {
+  animation: ui-espace-lettres 900ms var(--sortie) both;
+}
+
+.ui-feuille-cartel.joue .ui-feuille-titre {
+  animation: ui-balayage 1000ms var(--sortie) 200ms both;
+}
+
+.ui-feuille-cartel.joue .ui-souvenir-recit {
+  animation: ui-monte 700ms var(--sortie) 700ms both;
+}
+
+/* Tutoriel : bulle fixe en bas, seul l'anneau suit la cible. */
+.ui-tuto-bulle,
+.ui-tuto[data-cible='non'] .ui-tuto-bulle {
+  top: auto;
+  left: 50%;
+  bottom: calc(var(--bas) + 128px);
+  width: min(380px, calc(100vw - var(--gauche) - var(--droite)));
+  translate: -50% 0;
+  transform: none;
+  will-change: auto;
+}
+
+@media (min-width: 900px) {
+  .ui-tuto-bulle,
+  .ui-tuto[data-cible='non'] .ui-tuto-bulle {
+    bottom: calc(var(--bas) + 72px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-panneau,
+  .ui-feuille.ui-feuille-carnet {
+    transform: none;
+  }
+
+  .ui-feuille-cartel.joue :is(.ui-feuille-surtitre, .ui-feuille-titre, .ui-souvenir-recit) {
+    animation: ui-fondu 300ms ease-out both;
+  }
+}
+
+.ui-feuille.ui-feuille-cartel {
+  z-index: 5;
+}
+
+.ui-tuto {
+  z-index: 6;
+}
+
+/* Le menu des options s'ouvre par-dessus la bulle du tutoriel. */
+.ui-options {
+  z-index: 7;
 }

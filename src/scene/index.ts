@@ -30,6 +30,10 @@ interface Exposition {
   masques: THREE.Object3D[];
   cone: THREE.Mesh;
   flaque: THREE.Mesh;
+  /** Halo pâle qui pulse au sol sous une œuvre dans l'ombre : il reste quelque chose à découvrir ici. */
+  veille: THREE.Mesh;
+  /** Hauteur du sommet de la sculpture (monde), calculée une fois. */
+  haut: number;
   cartel: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; materiau: THREE.MeshBasicMaterial };
   zone: THREE.Mesh;
   etat: EtatVisuel;
@@ -66,6 +70,16 @@ interface Tache {
   duree: number;
   maj: (p: number, dt: number) => void;
   fin: () => void;
+  /** La première image d'une tâche ne compte pas : une saccade au démarrage ne fait pas sauter l'animation. */
+  demarree: boolean;
+}
+
+/** Nombre d'émissions de cette image pour un débit donné (par seconde), indépendant de la cadence de l'écran. */
+function debit(reste: { n: number }, parSeconde: number, dt: number): number {
+  reste.n += parSeconde * dt;
+  const k = Math.floor(reste.n);
+  reste.n -= k;
+  return k;
 }
 
 const TANGAGE_MAX = THREE.MathUtils.degToRad(30);
@@ -205,7 +219,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
       maj(1, 0);
       return Promise.resolve();
     }
-    return new Promise((fin) => taches.push({ t: 0, duree: d, maj, fin }));
+    return new Promise((fin) => taches.push({ t: 0, duree: d, maj, fin, demarree: false }));
   }
 
   // ─────────────── Œuvres ───────────────
@@ -215,6 +229,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     for (const [mesh, orig] of exp.originaux) mesh.material = m ?? orig;
     for (const o of exp.masques) o.visible = etat === 'trouvee';
     exp.cone.visible = exp.flaque.visible = etat === 'trouvee';
+    exp.veille.visible = etat === 'ombre';
     exp.cone.material = mats.cone[exp.oeuvre.nature];
     exp.cone.scale.set(1, 1, 1);
     exp.flaque.scale.set(1, 1, 1);
@@ -240,6 +255,10 @@ export const creerScene: CreerScene = (conteneur, options) => {
     const flaque = new THREE.Mesh(mats.geo.flaque, mats.flaque[oeuvre.nature]);
     flaque.position.y = 0.014;
     flaque.renderOrder = 4;
+    const veille = new THREE.Mesh(mats.geo.flaque, mats.veille);
+    veille.position.y = 0.012;
+    veille.scale.setScalar(0.85);
+    veille.renderOrder = 4;
     const { canvas: cv, texture } = texteCartel();
     const materiau = new THREE.MeshBasicMaterial({ map: texture, toneMapped: false });
     const cartel = new THREE.Mesh(mats.geo.cartel, materiau);
@@ -247,9 +266,9 @@ export const creerScene: CreerScene = (conteneur, options) => {
     cartel.rotation.x = -0.38;
     const zone = new THREE.Mesh(mats.geo.zone, mats.invisible);
     zone.userData = { genre: 'oeuvre', id: oeuvre.id };
-    groupe.add(new THREE.Mesh(mats.geo.socle, mats.socle), sculpture, cone, flaque, cartel, zone);
+    groupe.add(new THREE.Mesh(mats.geo.socle, mats.socle), sculpture, cone, flaque, veille, cartel, zone);
     const animer = typeof sculpture.userData.animer === 'function' ? (sculpture.userData.animer as (s: number) => void) : null;
-    const exp: Exposition = { id: oeuvre.id, oeuvre, socle, salle, groupe, sculpture, originaux, masques, cone, flaque, cartel: { canvas: cv, texture, materiau }, zone, etat, signal: null, animer };
+    const exp: Exposition = { id: oeuvre.id, oeuvre, socle, salle, groupe, sculpture, originaux, masques, cone, flaque, veille, haut: hautDe(sculpture), cartel: { canvas: cv, texture, materiau }, zone, etat, signal: null, animer };
     appliquer(exp, etat);
     void document.fonts?.ready.then(() => {
       if (detruit) return;
@@ -257,6 +276,11 @@ export const creerScene: CreerScene = (conteneur, options) => {
       texture.needsUpdate = true;
     });
     return exp;
+  }
+
+  function hautDe(sculpture: THREE.Object3D): number {
+    const y = new THREE.Box3().setFromObject(sculpture).max.y;
+    return Number.isFinite(y) ? y : HAUTEUR_SOCLE + 1.6;
   }
 
   function libererExposition(exp: Exposition): void {
@@ -329,15 +353,15 @@ export const creerScene: CreerScene = (conteneur, options) => {
     const p = new THREE.Vector3();
     const v = new THREE.Vector3();
     const base = exp.groupe.position;
-    const parImage = mobile ? 2 : 4;
-    await anime(duree(1.5), (t) => {
+    const reste = { n: 0 };
+    await anime(duree(1.5), (t, dt) => {
       const h = y0 + (y1 - y0) * lisse(t);
       planReel.constant = h;
       planFantome.constant = -h;
       anneau.position.y = h - base.y;
       matAnneau.opacity = Math.sin(Math.PI * Math.min(1, t * 1.15));
       if (mouvementReduit) return;
-      for (let i = 0; i < parImage; i++) {
+      for (let i = debit(reste, mobile ? 120 : 240, dt); i > 0; i--) {
         const a = rng() * Math.PI * 2;
         p.set(base.x + Math.cos(a) * rayon, h, base.z + Math.sin(a) * rayon);
         v.set(Math.cos(a) * 0.5, 0.4 + rng() * 0.8, Math.sin(a) * 0.5);
@@ -487,12 +511,9 @@ export const creerScene: CreerScene = (conteneur, options) => {
     if (id === courante) return;
     courante = id;
     majVisibilite();
-    const r = salles.get(id);
-    const ombres = r ? r.expositions.filter((e) => e.etat === 'ombre' && e.socle.role === 'reussite').map((e) => e.id) : [];
     queueMicrotask(() => {
       if (detruit) return;
       for (const f of rappels.changement) f(id);
-      for (const o of ombres) for (const f of rappels.approche) f(o);
     });
   }
 
@@ -589,6 +610,20 @@ export const creerScene: CreerScene = (conteneur, options) => {
       if (r) majAnneaux(r);
     }
     changerSalle(pv.salle);
+    // Arrivé devant une réussite dans l'ombre : elle est découverte (jamais en entrant simplement dans la salle).
+    const exp = pv.socle ? expositionDuSocle(pv.socle) : null;
+    if (exp && exp.etat === 'ombre' && exp.socle.role === 'reussite') {
+      const id = exp.id;
+      queueMicrotask(() => {
+        if (detruit) return;
+        for (const f of rappels.approche) f(id);
+      });
+    }
+  }
+
+  function expositionDuSocle(socle: string): Exposition | null {
+    for (const e of expositions.values()) if (e.socle.id === socle) return e;
+    return null;
   }
 
   function finirTransition(): void {
@@ -671,6 +706,10 @@ export const creerScene: CreerScene = (conteneur, options) => {
       return;
     }
     if (d.genre === 'pv' && d.id) {
+      // L'anneau devant une œuvre vaut un toucher de l'œuvre.
+      const socle = trouverPv(d.id)?.socle;
+      const exp = socle ? expositionDuSocle(socle) : null;
+      if (exp) for (const f of rappels.selection) f(exp.id);
       if (d.id !== pvCourant) void allerA(d.id);
       return;
     }
@@ -758,6 +797,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
   ecouter(canvas, 'blur', () => touches.clear());
 
   // ─────────────── Taille, contexte, boucle ───────────────
+  const ecran = new THREE.Vector3();
+  let rectCanvas = canvas.getBoundingClientRect();
   function redimensionner(): void {
     const l = conteneur.clientWidth || window.innerWidth;
     const h = conteneur.clientHeight || window.innerHeight;
@@ -770,6 +811,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     camera.fov = THREE.MathUtils.clamp(THREE.MathUtils.radToDeg(vertical), 52, 78);
     camera.updateProjectionMatrix();
     mats.echelle.value = renderer.getPixelRatio();
+    rectCanvas = canvas.getBoundingClientRect();
   }
   const observateur = new ResizeObserver(() => redimensionner());
   observateur.observe(conteneur);
@@ -810,7 +852,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
     const dt = Math.min((maintenant - precedente) / 1000, 0.1);
     precedente = maintenant;
     temps += dt;
-    mats.temps.value = temps;
+    // Mouvement réduit : le décor (fantômes, étoiles, poussière) reste figé sur une image choisie.
+    mats.temps.value = mouvementReduit ? 0.37 : temps;
 
     if (touches.size && !transition) {
       const g = (touches.has('ArrowLeft') ? 1 : 0) - (touches.has('ArrowRight') ? 1 : 0);
@@ -833,7 +876,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
     }
     for (let i = taches.length - 1; i >= 0; i--) {
       const t = taches[i]!;
-      t.t += dt;
+      t.t += t.demarree ? dt : 0;
+      t.demarree = true;
       const p = Math.min(1, t.t / t.duree);
       t.maj(p, dt);
       if (p >= 1) {
@@ -842,11 +886,12 @@ export const creerScene: CreerScene = (conteneur, options) => {
       }
     }
     etincelles.maj(dt);
-    for (const id of visibles) for (const e of salles.get(id)?.expositions ?? []) e.animer?.(temps);
+    if (!mouvementReduit) for (const id of visibles) for (const e of salles.get(id)?.expositions ?? []) e.animer?.(temps);
     if (retenue.visible) {
       const [a1, a2] = retenue.userData.anneaux as THREE.Mesh[];
-      a1!.rotation.set(0.22 * Math.sin(temps * 1.3), temps * 0.9, 0.22 * Math.cos(temps * 1.3));
-      a2!.rotation.set(-0.3 * Math.cos(temps * 1.1), -temps * 1.2, 0.3 * Math.sin(temps * 1.1));
+      const tr = mouvementReduit ? 0.6 : temps;
+      a1!.rotation.set(0.22 * Math.sin(tr * 1.3), tr * 0.9, 0.22 * Math.cos(tr * 1.3));
+      a2!.rotation.set(-0.3 * Math.cos(tr * 1.1), -tr * 1.2, 0.3 * Math.sin(tr * 1.1));
       retenue.position.y = HAUTEUR_SOCLE + 0.05 + (mouvementReduit ? 0 : 0.03 * Math.sin(temps * 2.4));
     }
     if (survol && !geste) {
@@ -864,8 +909,10 @@ export const creerScene: CreerScene = (conteneur, options) => {
       survol = null;
     }
     if (transition) survolAnneau.visible = survolFleche.visible = false;
-    if (survolAnneau.visible) survolAnneau.scale.setScalar(1.12 + 0.05 * Math.sin(temps * 5));
-    if (temps >= prochainDeplacement) {
+    if (!mouvementReduit) mats.veille.opacity = 0.55 + 0.35 * Math.sin(temps * 1.7);
+    if (survolAnneau.visible) survolAnneau.scale.setScalar(mouvementReduit ? 1.12 : 1.12 + 0.05 * Math.sin(temps * 5));
+    // Pendant un déplacement, à chaque image (le plan suit sans à-coups) ; sinon 10 fois par seconde au plus.
+    if (transition || temps >= prochainDeplacement) {
       prochainDeplacement = temps + 0.1;
       const cap = THREE.MathUtils.euclideanModulo(pose.lacet + Math.PI, Math.PI * 2);
       const cle = `${pose.pos.x.toFixed(2)}:${pose.pos.z.toFixed(2)}:${cap.toFixed(3)}`;
@@ -887,6 +934,53 @@ export const creerScene: CreerScene = (conteneur, options) => {
     }
   }
   renderer.setAnimationLoop(image);
+
+  /**
+   * Compile d'avance les variantes de shaders des animations (plans de coupe de la matérialisation,
+   * transparence du fondu d'une salle) : sinon elles se compilent d'un bloc à la première image du lien.
+   */
+  async function prechauffer(): Promise<void> {
+    const materiaux = new Set<THREE.Material>();
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material;
+      if (!(o as THREE.Mesh).isMesh || !m) return;
+      for (const x of Array.isArray(m) ? m : [m]) if (x.visible && !(x as THREE.ShaderMaterial).isShaderMaterial) materiaux.add(x);
+    });
+    const plan = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0);
+    const groupe = new THREE.Group();
+    const geo = new THREE.BoxGeometry(0.01, 0.01, 0.01);
+    const clones: THREE.Material[] = [];
+    for (const m of materiaux) {
+      const coupe = m.clone();
+      coupe.clippingPlanes = [plan];
+      const transparent = m.clone();
+      transparent.transparent = true;
+      clones.push(coupe, transparent);
+    }
+    const fantome = mats.clonerFantome();
+    fantome.clippingPlanes = [plan];
+    const fil = new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    clones.push(fantome, fil);
+    for (const c of clones) groupe.add(new THREE.Mesh(geo, c));
+    try {
+      // Les variantes doivent correspondre à la cible réelle : le tampon du bloom sur desktop, l'écran sur mobile.
+      if (composer) renderer.setRenderTarget(composer.readBuffer);
+      // Sans compilation parallèle, une compilation synchrone au montage vaut mieux qu'une saccade en plein lien.
+      if (renderer.extensions.has('KHR_parallel_shader_compile')) {
+        const attente = renderer.compileAsync(groupe, camera, scene);
+        renderer.setRenderTarget(null);
+        await attente;
+      } else {
+        renderer.compile(groupe, camera, scene);
+        renderer.setRenderTarget(null);
+      }
+    } catch {
+      // Préchauffage facultatif : au pire, la compilation se fera au premier usage.
+    } finally {
+      geo.dispose();
+      for (const c of clones) c.dispose();
+    }
+  }
 
   // ─────────────── Contrat ───────────────
   function vider(): void {
@@ -917,6 +1011,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
         Object.assign(pose, poseDe(pv));
         arriver(pv);
       }
+      void prechauffer();
     },
 
     async ajouterSalle(salle, etatVisuel, oeuvre) {
@@ -949,11 +1044,15 @@ export const creerScene: CreerScene = (conteneur, options) => {
       const lueur = couleur(PALETTE.reussite, 1.4);
       const pt = new THREE.Vector3();
       const vit = new THREE.Vector3();
-      const ouverture = anime(duree(1.2), (t) => {
+      // Mouvement réduit : pas de pan de mur qui traverse l'écran, seulement le fondu de la salle.
+      if (mouvementReduit) for (const m of panneaux) m.visible = false;
+      const reste = { n: 0 };
+      const ouverture = anime(duree(1.2), (t, dt) => {
+        const k = debit(reste, mobile ? 120 : 240, dt);
         for (const m of panneaux) {
           m.position.y = -HAUTEUR_PORTE * lisse(t);
           if (mouvementReduit) continue;
-          for (let i = 0; i < (mobile ? 2 : 4); i++) {
+          for (let i = 0; i < k; i++) {
             const s = rng() - 0.5;
             const tx = Math.cos(m.rotation.y);
             const tz = -Math.sin(m.rotation.y);
@@ -1011,13 +1110,14 @@ export const creerScene: CreerScene = (conteneur, options) => {
       plage(0, 0);
       const p = new THREE.Vector3();
       const v = new THREE.Vector3();
-      const n = mobile ? 2 : 3;
-      await anime(duree(0.7), (t) => {
+      const parSeconde = mobile ? 120 : 180;
+      const reste = { n: 0 };
+      await anime(duree(0.7), (t, dt) => {
         const e = sortie(t);
         plage(0, Math.ceil(e * seg));
         if (mouvementReduit) return;
         courbe.getPoint(e, p);
-        for (let i = 0; i < n; i++) {
+        for (let i = debit(reste, parSeconde, dt); i > 0; i--) {
           v.set(rng() - 0.5, rng() - 0.3, rng() - 0.5).multiplyScalar(0.6);
           etincelles.emettre(p, v, base, 0.5 + rng() * 0.4);
         }
@@ -1037,12 +1137,13 @@ export const creerScene: CreerScene = (conteneur, options) => {
         }
       } else {
         const gris = couleur(PALETTE.texteDoux, 0.9);
-        await anime(duree(0.6), (t) => {
-          const f = (1 - t) * (0.55 + 0.45 * Math.abs(Math.sin(t * 38)));
+        await anime(duree(0.6), (t, dt) => {
+          // Fondu avec deux creux lents : jamais plus de 3 éclats par seconde.
+          const f = (1 - sortie(t)) * (mouvementReduit ? 1 : 0.75 + 0.25 * Math.cos(t * Math.PI * 3));
           mat.opacity = f;
           matHalo.opacity = 0.4 * f;
           if (mouvementReduit) return;
-          for (let i = 0; i < n; i++) {
+          for (let i = debit(reste, parSeconde, dt); i > 0; i--) {
             courbe.getPoint(rng(), p);
             v.set(rng() - 0.5, -0.1 - rng() * 0.3, rng() - 0.5).multiplyScalar(0.5);
             etincelles.emettre(p, v, i % 2 ? gris : base, 0.8);
@@ -1069,14 +1170,20 @@ export const creerScene: CreerScene = (conteneur, options) => {
       const pt = new THREE.Vector3();
       const v = new THREE.Vector3();
       const base = exp.sculpture.position.clone();
-      void anime(duree(3), (t) => {
+      const reste = { n: 0 };
+      let pas = -1;
+      void anime(duree(3), (t, dt) => {
         if (jeton.annule || exp.etat !== 'fantome') return;
         const force = Math.sin(Math.PI * Math.min(1, t * 1.2));
         exp.cone.scale.set(1, Math.max(0.001, sortie(Math.min(1, t * 4))), 1);
         if (mouvementReduit) return;
-        // Grésillement : petits sauts de position par à-coups.
-        if (rng() < 0.35) exp.sculpture.position.set(base.x + (rng() - 0.5) * 0.06 * force, base.y + (rng() - 0.5) * 0.03 * force, base.z + (rng() - 0.5) * 0.06 * force);
-        if (rng() < 0.5) {
+        // Grésillement : petits sauts de position par à-coups, à pas fixe (environ 7 sauts par seconde).
+        const p20 = Math.floor(temps * 20);
+        if (p20 !== pas) {
+          pas = p20;
+          if (rng() < 0.35) exp.sculpture.position.set(base.x + (rng() - 0.5) * 0.06 * force, base.y + (rng() - 0.5) * 0.03 * force, base.z + (rng() - 0.5) * 0.06 * force);
+        }
+        for (let i = debit(reste, 30, dt); i > 0; i--) {
           const a = rng() * Math.PI * 2;
           pt.set(exp.groupe.position.x + Math.cos(a) * 0.55, HAUTEUR_SOCLE + rng() * 1.5, exp.groupe.position.z + Math.sin(a) * 0.55);
           v.set(0, 0.3 + rng() * 0.4, 0);
@@ -1108,19 +1215,25 @@ export const creerScene: CreerScene = (conteneur, options) => {
       const centre = centreDe(courante);
       if (!centre) return Promise.resolve();
       const exp = regarder ? expositions.get(regarder) : undefined;
-      const point = exp && exp.salle === courante ? exp.groupe.position.clone().setY(HAUTEUR_SOCLE + 0.55) : undefined;
+      const pv = trouverPv(centre);
+      // Sans œuvre à regarder, la caméra garde sa direction : elle ne tourne jamais seule.
+      const point =
+        exp && exp.salle === courante
+          ? exp.groupe.position.clone().setY(HAUTEUR_SOCLE + 0.55)
+          : pv
+            ? new THREE.Vector3(...pv.position).add(new THREE.Vector3(-Math.sin(pose.lacet) * 5, Math.tan(pose.tangage) * 5, -Math.cos(pose.lacet) * 5))
+            : undefined;
       return allerA(centre, point);
     },
 
     positionEcran(id) {
       const exp = expositions.get(id);
       if (!exp || !visibles.has(exp.salle) || detruit) return null;
-      const haut = new THREE.Box3().setFromObject(exp.sculpture).max.y;
-      const p = exp.groupe.position.clone().setY(Number.isFinite(haut) ? haut : HAUTEUR_SOCLE + 1.6);
+      const p = ecran.copy(exp.groupe.position).setY(exp.haut);
       camera.updateMatrixWorld();
       p.project(camera);
       if (p.z > 1 || p.z < -1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return null;
-      const r = canvas.getBoundingClientRect();
+      const r = rectCanvas;
       return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
     },
 

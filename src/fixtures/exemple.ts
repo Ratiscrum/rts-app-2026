@@ -101,6 +101,7 @@ export const ETAT_EXEMPLE: EtatPartie = {
   revelations: { 'eau-douce-pour-tous': 3 },
   nom: null,
   duree: 95,
+  indices: { 'eau-douce-pour-tous': 2 },
 };
 
 export function oeuvreExemple(id: Id): Oeuvre {

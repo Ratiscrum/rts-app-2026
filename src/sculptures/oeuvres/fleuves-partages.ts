@@ -55,10 +55,12 @@ const fleuvesPartages: FabriqueSculpture = (c) => {
   const goutte = new IcosahedronGeometry(0.03, 0);
   const gouttes = [0, 1, 2].map((i) => ({ m: maillage(goutte, eau, racine), bout: bouts[i]! }));
 
+  const p = new Vector3();
   animer(racine, (s) => {
     gouttes.forEach((g, i) => {
       const k = (s * 0.35 + i / 3) % 1;
-      const p = k < 0.5 ? source.clone().lerp(fourche, k * 2) : fourche.clone().lerp(g.bout, (k - 0.5) * 2);
+      if (k < 0.5) p.copy(source).lerp(fourche, k * 2);
+      else p.copy(fourche).lerp(g.bout, (k - 0.5) * 2);
       g.m.position.set(p.x, p.y + 0.025, p.z);
     });
   });

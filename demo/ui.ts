@@ -70,7 +70,7 @@ let retenue: Id | null = null;
 const decouvertes = new Set<Id>();
 let courante = 'hall';
 let retrouves = 1;
-const total = 40;
+let inaugure = false;
 
 function etat(id: Id): EtatVisuel {
   if (FICTIFS.some((o) => o.id === id)) return 'fantome';
@@ -115,19 +115,26 @@ function cartel(id: Id): void {
 function relier(a: Id, b: Id): void {
   noter(`relier → ${a} + ${b}`);
   retenir(null);
-  if ([a, b].sort().join() === 'ia-generative,smartphone') annonceRetrouve();
-  else annonceIndice(a === 'solaire-bon-marche' || b === 'solaire-bon-marche');
+  if ([a, b].sort().join() === 'ia-generative,smartphone') void annonceRetrouve();
+  else annonceIndice(3, a === 'solaire-bon-marche' || b === 'solaire-bon-marche');
 }
 
-function annonceRetrouve(): void {
-  retrouves = Math.min(total, retrouves + 1);
-  ui.annoncer({ genre: 'retrouve', oeuvre: oeuvreExemple('traducteur-universel'), salle: PLAN.salles[1]! });
-  ui.majProgression(retrouves, total, retrouves >= 5);
+async function annonceRetrouve(): Promise<void> {
+  retrouves += 1;
+  await ui.afficherSouvenirRetrouve(oeuvreExemple('traducteur-universel'));
+  noter('afficherSouvenirRetrouve → Continuer');
+  ui.annoncer({ genre: 'salle', salle: PLAN.salles[1]!, ouvertePar: oeuvreExemple('traducteur-universel') });
+  ui.majProgression(retrouves, retrouves >= 5, inaugure);
 }
 
-function annonceIndice(proche = false): void {
-  const etiquettes = DONNEES_EXEMPLE.etiquettes.filter((e) => e.id === 'energie' || e.id === 'soleil');
-  ui.annoncer({ genre: 'indice', fantome: oeuvreExemple('eau-douce-pour-tous'), salle: PLAN.salles[1]!, etiquettes, proche });
+/** Piste de précision 1, 2 ou 3 ; `garder` ajoute « Gardez … : ». */
+function annonceIndice(precision: 1 | 2 | 3 = 3, garder = false): void {
+  const etiquette = DONNEES_EXEMPLE.etiquettes.find((e) => e.id === 'energie')!;
+  ui.annoncer({
+    genre: 'indice',
+    fantome: oeuvreExemple('eau-douce-pour-tous'),
+    piste: { salle: PLAN.salles[1]!, etiquette, precision, eteinte: true, garder: garder ? oeuvreExemple('smartphone') : null },
+  });
 }
 
 ui.surSelectionCarnet((id) => (noter(`surSelectionCarnet → ${id}`), retenue && retenue !== id && etat(id) === 'trouvee' ? relier(retenue, id) : cartel(id)));
@@ -153,6 +160,7 @@ ui.surFermetureCartel((id) => noter(`surFermetureCartel → ${id}`));
 ui.surFinTutoriel(() => (noter('surFinTutoriel'), ui.tutoriel(null)));
 ui.surTutoriel((actif) => (noter(`surTutoriel → ${actif}`), !actif && ui.tutoriel(null)));
 ui.surSon((actif) => noter(`surSon → ${actif}`));
+ui.surAllerOeuvre((id) => (noter(`surAllerOeuvre → ${id}`), cartel(id)));
 
 function invitation(nom = 'Le musée de la Nuit'): void {
   ui.afficherInvitation(
@@ -161,7 +169,7 @@ function invitation(nom = 'Le musée de la Nuit'): void {
   );
 }
 
-ui.majProgression(retrouves, total, false);
+ui.majProgression(retrouves, false, false);
 ui.majTemps(432);
 majTout();
 ui.majPosition({ x: 6, z: 8, cap: Math.PI });
@@ -202,7 +210,8 @@ groupe('Déroulé', [
   ['Tutoriel', () => tutoriel(false)],
   ['Tutoriel (fin)', () => (cancelAnimationFrame(suivi), tutoriel(true))],
   ['Promenade', promener],
-  ['Progression 5/40', () => ((retrouves = 5), ui.majProgression(5, total, true))],
+  ['5 souvenirs', () => ((retrouves = 5), ui.majProgression(5, true, false))],
+  ['Inauguré (8)', () => ((inaugure = true), (retrouves = 8), ui.majProgression(8, true, true))],
   ['modeVisite()', () => ui.modeVisite('Le musée de la Nuit')],
 ]);
 groupe('Cartel', [
@@ -217,9 +226,12 @@ groupe('Retenue', [
   ['Découvrir l’Accord', () => (decouvertes.add('accord-de-paris'), majTout())],
 ]);
 groupe('Annonces', [
-  ['retrouve', annonceRetrouve],
-  ['indice', () => annonceIndice()],
-  ['indice proche', () => annonceIndice(true)],
+  ['retrouve', () => void annonceRetrouve()],
+  ['indice 1', () => annonceIndice(1)],
+  ['indice 2', () => annonceIndice(2)],
+  ['indice 3', () => annonceIndice(3)],
+  ['indice gardez', () => annonceIndice(3, true)],
+  ['salle', () => ui.annoncer({ genre: 'salle', salle: PLAN.salles[1]!, ouvertePar: oeuvreExemple('traducteur-universel') })],
   ['decouverte', () => ui.annoncer({ genre: 'decouverte', oeuvre: oeuvreExemple('accord-de-paris') })],
   ['info', () => ui.annoncer({ genre: 'info', texte: 'Ces deux œuvres ont déjà fait retrouver un souvenir.' })],
 ]);
@@ -260,15 +272,19 @@ switch (etatDemande) {
     cartel('eau-douce-pour-tous');
     break;
   case 'retrouve':
-    annonceRetrouve();
+    void annonceRetrouve();
+    break;
+  case 'salle':
+    ui.annoncer({ genre: 'salle', salle: PLAN.salles[1]!, ouvertePar: oeuvreExemple('traducteur-universel') });
+    ui.majProgression(8, true, true);
     break;
   case 'indice':
   case 'annonces':
     retenir('smartphone');
     ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.', persistante: true });
     if (etatDemande === 'annonces') ui.annoncer({ genre: 'decouverte', oeuvre: oeuvreExemple('accord-de-paris') });
-    annonceIndice(etatDemande === 'indice');
-    ui.majProgression(5, total, true);
+    annonceIndice(etatDemande === 'indice' ? 3 : 1, etatDemande === 'indice');
+    ui.majProgression(5, true, false);
     break;
   case 'tutoriel':
     tutoriel(false);

@@ -1,7 +1,10 @@
 import { choisir } from '../aleatoire';
 import type { Aleatoire } from '../aleatoire';
 
-const NBSP = ' ';
+/** Espace insécable : avant « : » et dans les durées. */
+const NBSP = '\u00a0';
+/** Espace fine insécable : avant « ; ? ! » et à l'intérieur des guillemets. */
+const FINE = '\u202f';
 
 const LETTRES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
 
@@ -12,18 +15,18 @@ function compter(n: number, singulier: string, pluriel: string): string {
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** « 42 s », « 7 min 12 s », « 1 h 5 min » : secondes arrondies, sans les secondes au-delà d'une heure. */
+/** « 42 s », « 7 min 12 s », « 1 h 5 min », sans coupure possible : secondes arrondies, sans les secondes au-delà d'une heure. */
 export function formaterDuree(secondes: number): string {
   const total = Math.round(secondes);
   const h = Math.floor(total / 3600);
   const min = Math.floor((total % 3600) / 60);
   const s = total % 60;
   const parties = h > 0 ? [h && `${h}${NBSP}h`, min && `${min}${NBSP}min`] : [min && `${min}${NBSP}min`, s && `${s}${NBSP}s`];
-  return parties.filter(Boolean).join(' ') || `0${NBSP}s`;
+  return parties.filter(Boolean).join(NBSP) || `0${NBSP}s`;
 }
 
 /** Les titres sont cités entre guillemets : certains sont des phrases (« Les coraux refleurissent »). */
-const cite = (s: string): string => `«${NBSP}${s}${NBSP}»`;
+const cite = (s: string): string => `«${FINE}${s}${FINE}»`;
 
 export interface FaitsPlaque {
   nom: string;
@@ -50,27 +53,27 @@ export function rediger(f: FaitsPlaque, rng: Aleatoire): string {
   let parcours: string[];
   let visite: string[] = [];
   if (n === 0) {
-    corps = ['Son hall attend encore son premier souvenir.', `Aucun souvenir n’y a encore été retrouvé${NBSP}: tout reste à rebâtir.`];
+    corps = ['Son hall attend encore son premier souvenir.', `Aucun souvenir n’y a encore été retrouvé${NBSP}: tout reste à bâtir.`];
     parcours = [];
   } else if (n === 1) {
-    corps = ['Un premier souvenir de l’avenir y a été arraché à l’oubli.', 'On y a retrouvé un premier souvenir venu de 2046.'];
+    corps = ['Un premier souvenir y a déjà trouvé sa place.', 'On y a retrouvé un premier souvenir venu de 2046.'];
     parcours = [`Tout a commencé par ${premier}.`, `Le premier souvenir retrouvé${NBSP}: ${premier}.`];
-    visite = [`Il est apparu après ${temps} de visite.`, `Il a fallu ${temps} de visite pour le faire revenir.`];
+    visite = [`Il est apparu après ${temps} de visite.`, `Il a fallu ${temps} de visite pour le retrouver.`];
   } else {
     corps = [
-      `${majuscule(souvenirs)} de l’avenir y ont été arrachés à l’oubli, répartis en ${salles}.`,
+      `${majuscule(souvenirs)} y ont trouvé leur place, répartis en ${salles}.`,
       `On y a retrouvé ${souvenirs} venus de 2046, exposés dans ${salles} bâties au fil des découvertes.`,
-      `Ses ${salles} gardent ${souvenirs} d’un avenir qui reste à écrire.`,
+      `Ses ${salles} exposent ${souvenirs}, retrouvés lien après lien.`,
     ];
     parcours = [
-      `Tout a commencé par ${premier}${NBSP}; la visite s’achève aujourd’hui sur ${dernier}.`,
+      `Tout a commencé par ${premier}${FINE}; la visite s’achève aujourd’hui sur ${dernier}.`,
       `Le premier souvenir retrouvé fut ${premier}, le plus récent ${dernier}.`,
       `De ${premier} à ${dernier}, chaque salle raconte une avancée que nous pouvons encore bâtir.`,
     ];
     visite = [
-      `Ce musée a été rebâti après ${temps} de visite.`,
-      `Il a fallu ${temps} de visite pour le rebâtir.`,
-      `Sa reconstruction a demandé ${temps} de visite.`,
+      `Ce musée a été bâti en ${temps} de visite.`,
+      `Il a fallu ${temps} de visite pour le bâtir.`,
+      `Sa construction a demandé ${temps} de visite.`,
     ];
   }
   // Une durée qui s'arrondit à zéro n'est pas mentionnée.
@@ -78,7 +81,7 @@ export function rediger(f: FaitsPlaque, rng: Aleatoire): string {
 
   const clotures = [
     `Entrez${NBSP}: l’avenir se souvient de vous.`,
-    'Bonne visite, et que ces souvenirs inspirent vos propres réussites.',
+    `Chaque œuvre ici en appelle une autre${NBSP}: à vous de les relier.`,
     `Prenez votre temps${NBSP}: ici, chaque œuvre attend qu’on la relie à une autre.`,
   ];
 

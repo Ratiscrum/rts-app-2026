@@ -1,5 +1,5 @@
 import './style.css';
-import type { ActionsCartel, EtapeTutoriel, EtatVisuel, Id, Partie, Scene3D, SectionCarnet } from './contracts';
+import type { ActionsCartel, EtapeTutoriel, EtatVisuel, Id, Partie, SectionCarnet } from './contracts';
 import { lireInvitation, nouvellePartie, reprendrePartie } from './core';
 import { DONNEES } from './data';
 import { chargerSauvegarde, effacerSauvegarde, lirePreference, sauvegarder, ecrirePreference, lireSession, ecrireSession } from './sauvegarde';
@@ -8,7 +8,7 @@ import { fabriquerSculpture } from './sculptures';
 import { creerSon } from './son';
 import { creerInterface } from './ui';
 
-const AIDE_PREMIER_LIEN = 'Touchez une œuvre puis « Relier… », puis une autre œuvre : si elles vont ensemble, un souvenir revient.';
+const AIDE_PREMIER_LIEN = 'Touchez une œuvre puis « Relier », puis une autre œuvre : si elles vont ensemble, un souvenir revient.';
 
 function montrerErreur(message: string): void {
   const boite = document.createElement('div');
@@ -58,7 +58,6 @@ async function demarrer(): Promise<void> {
   const { partie, visite } = ouvrirPartie();
   const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
   const mouvementReduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const totalSouvenirs = DONNEES.oeuvres.filter((o) => o.nature === 'souvenir').length;
 
   const scene = creerScene(conteneurScene, {
     mobile,
@@ -126,10 +125,12 @@ async function demarrer(): Promise<void> {
       trouvees: s.socles.filter((x) => partie.etatVisuel(x.oeuvre) === 'trouvee' && dansLeCarnet(x.oeuvre)).map((x) => oeuvre(x.oeuvre)),
     }));
 
+  const majProgression = () => ui.majProgression(partie.etat().retrouves.length, !visite && partie.peutInaugurer(), partie.etat().nom !== null);
+
   const rafraichir = () => {
     ui.majCarnet(sections(), retenue);
     ui.majRetenue(retenue ? oeuvre(retenue) : null);
-    ui.majProgression(partie.etat().retrouves.length, totalSouvenirs, !visite && partie.peutInaugurer());
+    majProgression();
     ui.majPlan(partie.plan(), scene.salleCourante(), etats());
     scene.definirRetenue(retenue);
   };
@@ -149,25 +150,25 @@ async function demarrer(): Promise<void> {
       const resultat = partie.lier(a, b, scene.salleCourante());
       // Sauvegarde immédiate : un rechargement ou une mise en veille pendant l'animation ne perd rien.
       enregistrer();
-      ui.majProgression(partie.etat().retrouves.length, totalSouvenirs, !visite && partie.peutInaugurer());
+      majProgression();
       switch (resultat.genre) {
         case 'retrouve': {
           const ici = scene.salleCourante();
-          const nouvelle = resultat.nouvelleSalle;
+          const souvenir = oeuvre(resultat.souvenir);
           const pointDeVueSouvenir = scene.pointDeVueDe(resultat.souvenir);
           son.jouer('lien-reussi');
           await scene.filDeLumiere(a, b, true);
           if (pointDeVueSouvenir) {
-            // La caméra ne se déplace que dans la salle courante, pour ne jamais traverser un mur.
+            // Seul mouvement automatique : faire face au souvenir qui revient, et seulement dans la salle courante.
             if (salleDe(resultat.souvenir) === ici) await scene.allerA(pointDeVueSouvenir);
             son.jouer('materialisation');
             await scene.majOeuvre(resultat.souvenir, 'trouvee', true);
           }
-          ui.annoncer({ genre: 'retrouve', oeuvre: oeuvre(resultat.souvenir), salle: nouvelle });
+          // Le souvenir d'abord ; la salle qu'il ouvre ensuite, après « Continuer ».
+          await ui.afficherSouvenirRetrouve(souvenir);
           son.jouer('salle');
-          const naissance = scene.ajouterSalle(nouvelle, etatVisuel, oeuvre);
-          if (nouvelle.parent === ici) void scene.allerA(`${ici}:porte:${nouvelle.id}`);
-          await naissance;
+          ui.annoncer({ genre: 'salle', salle: resultat.nouvelleSalle, ouvertePar: souvenir });
+          await scene.ajouterSalle(resultat.nouvelleSalle, etatVisuel, oeuvre);
           break;
         }
         case 'indice': {
@@ -175,11 +176,16 @@ async function demarrer(): Promise<void> {
           await scene.filDeLumiere(a, b, false);
           son.jouer('indice');
           scene.signaler(resultat.fantome);
-          ui.annoncer({ genre: 'indice', fantome: oeuvre(resultat.fantome), salle: salle(resultat.salle), etiquettes: resultat.etiquettesCommunes, proche: resultat.proche });
+          const piste = resultat.piste;
+          ui.annoncer({
+            genre: 'indice',
+            fantome: oeuvre(resultat.fantome),
+            piste: { salle: salle(piste.salle), etiquette: piste.etiquette, precision: piste.precision, eteinte: piste.eteinte, garder: piste.garder ? oeuvre(piste.garder) : null },
+          });
           break;
         }
         case 'deja-retrouve':
-          ui.annoncer({ genre: 'info', texte: `Ce lien mène à un souvenir déjà retrouvé : ${oeuvre(resultat.souvenir).titre}.` });
+          ui.annoncer({ genre: 'info', texte: `Ce lien mène à un souvenir déjà retrouvé : « ${oeuvre(resultat.souvenir).titre} ».` });
           break;
         case 'refuse': {
           const textes = {
@@ -208,8 +214,7 @@ async function demarrer(): Promise<void> {
           ui.fermerCartel();
           cartelOuvert = null;
           rafraichir();
-          // Pendant le tutoriel, la caméra se tourne vers l'œuvre qui complète le lien.
-          if (tutorielEnCours && (id === premiere || id === seconde)) void scene.revenirAuCentre(id === premiere ? seconde : premiere);
+          void scene.revenirAuCentre(null);
         };
       } else if (!occupe) {
         const a = retenue;
@@ -220,13 +225,30 @@ async function demarrer(): Promise<void> {
     ui.afficherCartel(oeuvre(id), etat, etat === 'fantome' ? partie.motsVisibles(id) : null, actions);
   }
 
+  /** Une réussite dans l'ombre que le joueur est allé voir s'allume et rejoint le carnet. Renvoie true si elle est nouvelle. */
+  function decouvrir(id: Id): boolean {
+    if (visite || !partie.decouvrir(id)) return false;
+    son.jouer('decouverte');
+    void scene.majOeuvre(id, 'trouvee', true);
+    ui.annoncer({ genre: 'decouverte', oeuvre: oeuvre(id) });
+    enregistrer();
+    rafraichir();
+    return true;
+  }
+
+  /** Ouvrir une œuvre : une réussite dans l'ombre se découvre d'abord. Jamais de lien ici. */
+  function ouvrir(id: Id): void {
+    if (partie.etatVisuel(id) === 'ombre') decouvrir(id);
+    ouvrirCartel(id);
+  }
+
   /** Toucher une œuvre (en 3D ou dans le carnet) : avec une œuvre retenue, le lien se fait tout de suite. */
   function toucherOeuvre(id: Id): void {
     if (!visite && retenue && retenue !== id && partie.etatVisuel(id) === 'trouvee' && dansLeCarnet(id)) {
       void relier(retenue, id);
       return;
     }
-    ouvrirCartel(id);
+    ouvrir(id);
   }
 
   scene.surSelection(toucherOeuvre);
@@ -235,23 +257,20 @@ async function demarrer(): Promise<void> {
     if (pointDeVue) void scene.allerA(pointDeVue);
     toucherOeuvre(id);
   });
-  ui.surFermetureCartel((id) => {
+  ui.surAllerOeuvre(async (id) => {
+    const pointDeVue = scene.pointDeVueDe(id);
+    if (pointDeVue) await scene.allerA(pointDeVue);
+    ouvrir(id);
+  });
+  ui.surFermetureCartel(() => {
     cartelOuvert = null;
-    // Pendant le tutoriel, après le fantôme, on regarde la première œuvre à relier.
-    void scene.revenirAuCentre(tutorielEnCours && id === hall.fantome && !retenue ? premiere : id);
+    void scene.revenirAuCentre(null);
   });
   ui.surLacher(() => {
     retenue = null;
     rafraichir();
   });
-  scene.surApproche((id) => {
-    if (visite || !partie.decouvrir(id)) return;
-    son.jouer('decouverte');
-    void scene.majOeuvre(id, 'trouvee', true);
-    ui.annoncer({ genre: 'decouverte', oeuvre: oeuvre(id) });
-    enregistrer();
-    rafraichir();
-  });
+  scene.surApproche((id) => void decouvrir(id));
   scene.surChangementDeSalle(() => rafraichir());
   scene.surDeplacement((position) => ui.majPosition(position));
   ui.surAllerSalle((id) => void scene.allerA(`${id}:centre`));
@@ -308,19 +327,24 @@ async function demarrer(): Promise<void> {
   const etapeTutoriel = (): EtapeTutoriel | null => {
     if (occupe) return null;
     if (partie.etat().retrouves.length > 0) {
-      return { texte: 'Bravo ! Chaque souvenir retrouvé ouvre une salle. Les étiquettes des fantômes disent quoi relier, et le plan vous emmène partout.', cible: null, finale: true };
+      return { texte: 'Votre premier souvenir est revenu, et une salle avec lui. Les étiquettes des fantômes disent quoi relier ; le plan vous mène partout.', cible: null, finale: true };
     }
     if (cartelOuvert === hall.fantome) {
       fantomeVu = true;
       return { texte: `Ses étiquettes disent ce qu’il évoque. Fermez ce cartel et touchez ${titreCourt(premiere)} : il en parle.`, cible: null, finale: false };
     }
-    if (cartelOuvert && cartelOuvert !== hall.fantome) return { texte: 'Touchez « Relier… » pour retenir cette œuvre.', cible: null, finale: false };
+    if (cartelOuvert && cartelOuvert !== hall.fantome) return { texte: 'Touchez « Relier » pour retenir cette œuvre.', cible: null, finale: false };
+    // La caméra ne tourne jamais seule : si l'œuvre à toucher est hors champ, on invite à regarder autour.
+    const vers = (id: Id, texte: string): EtapeTutoriel => {
+      const cible = scene.positionEcran(id);
+      return { texte: cible ? texte : `${texte} Glissez pour regarder autour de vous.`, cible, finale: false };
+    };
     if (retenue) {
       const autre = retenue === premiere ? seconde : premiere;
-      return { texte: `Touchez maintenant ${titreCourt(autre)} : le lien se fait tout seul.`, cible: scene.positionEcran(autre), finale: false };
+      return vers(autre, `Touchez maintenant ${titreCourt(autre)} : le lien se fait tout seul.`);
     }
-    if (!fantomeVu) return { texte: 'Ce fantôme est un souvenir effacé. Touchez-le pour le découvrir.', cible: scene.positionEcran(hall.fantome), finale: false };
-    return { texte: `Touchez ${titreCourt(premiere)}, puis « Relier… ».`, cible: scene.positionEcran(premiere), finale: false };
+    if (!fantomeVu) return vers(hall.fantome, 'Ce fantôme est un souvenir effacé. Touchez-le pour le découvrir.');
+    return vers(premiere, `Touchez ${titreCourt(premiere)}, puis « Relier ».`);
   };
   const animerTutoriel = () => {
     if (!tutorielEnCours) return;
@@ -335,10 +359,7 @@ async function demarrer(): Promise<void> {
   }
   if (partie.etat().retrouves.length > 0) return;
   const premiereArrivee = !lireSession('tutoriel-vu');
-  if (premiereArrivee) {
-    await ui.intro();
-    await faireLeTourDuHall(scene, hall.reussites);
-  }
+  if (premiereArrivee) await ui.intro();
   if (premiereArrivee && !tutorielMasque()) {
     ecrireSession('tutoriel-vu', '1');
     tutorielEnCours = true;
@@ -353,25 +374,6 @@ function premiereRecette(fantome: Id, reussites: readonly Id[]): [Id, Id] {
   const recette = DONNEES.recettes.find((r) => r.donne === fantome && reussites.includes(r.a) && reussites.includes(r.b));
   if (!recette) throw new Error('Le hall n’a pas de recette pour son fantôme');
   return [recette.a, recette.b];
-}
-
-/** Premier regard : la caméra passe devant chaque réussite du hall puis revient face au fantôme. Un toucher l'interrompt. */
-async function faireLeTourDuHall(scene: Scene3D, reussites: readonly Id[]): Promise<void> {
-  let interrompu = false;
-  const interrompre = () => {
-    interrompu = true;
-  };
-  addEventListener('pointerdown', interrompre, { once: true });
-  addEventListener('keydown', interrompre, { once: true });
-  for (const id of reussites) {
-    const pointDeVue = scene.pointDeVueDe(id);
-    if (interrompu || !pointDeVue) break;
-    await scene.allerA(pointDeVue);
-    await new Promise((resoudre) => setTimeout(resoudre, 600));
-  }
-  if (!interrompu) await scene.allerA('hall:centre');
-  removeEventListener('pointerdown', interrompre);
-  removeEventListener('keydown', interrompre);
 }
 
 demarrer().catch((erreur: unknown) => {

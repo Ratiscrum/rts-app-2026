@@ -5,7 +5,7 @@ import { DONNEES } from '../data';
 import { valider } from '../data/validation';
 import { DONNEES_EXEMPLE } from '../fixtures/exemple';
 import { defautsDuPlan } from '../plan/verifier';
-import { acces, invariantTenu } from './contenu';
+import { acces, estDisponible, invariantTenu } from './contenu';
 import type { EtatContenu } from './contenu';
 import { indexer } from './donnees';
 import { DUREE_MAX, LONGUEUR_NOM, lireInvitation, motsDuCartel, nouvellePartie, reprendrePartie } from './index';
@@ -58,7 +58,7 @@ describe('jeu synthétique', () => {
 /**
  * Simule une partie entière et vérifie chaque règle après chaque coup ; renvoie la partie finie.
  */
-function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inattendues: number; indices: number }): Partie {
+function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inattendues: number; indices: number; faisablePrefere: number }): Partie {
   const index = indexer(donnees);
   const photographier = (p: Partie) => ({
     placees: etatContenu(p).placees,
@@ -66,6 +66,7 @@ function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inatte
     carnet: p.etat().carnet,
     salles: p.plan().salles.length,
     revelations: p.etat().revelations,
+    indices: p.etat().indices,
   });
   // La simulation part de la même partie neuve : même graine, même état.
   let avantCoup = photographier(nouvellePartie(donnees, graine));
@@ -119,30 +120,53 @@ function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inatte
       expect(resultat.genre, contexte).toBe('indice');
       if (resultat.genre !== 'indice') return;
       if (stats) stats.indices++;
-      // Le fantôme désigné maximise le score de la SPEC.
+      // Le fantôme désigné est faisable tout de suite s'il en existe un, et maximise le score de la SPEC parmi eux.
       const A = p.oeuvre(a);
       const B = p.oeuvre(b);
       const etiq = new Set([...A.etiquettes, ...B.etiquettes]);
-      const score = (id: Id) =>
-        ((index.parSouvenir.get(id) ?? []).some((r) => [r.a, r.b].includes(a) || [r.a, r.b].includes(b)) ? 10 : 0) +
-        p.oeuvre(id).etiquettes.filter((e) => etiq.has(e)).length;
+      const sert = (r: { a: Id; b: Id }) => [r.a, r.b].includes(a) || [r.a, r.b].includes(b);
+      const score = (id: Id) => ((index.parSouvenir.get(id) ?? []).some(sert) ? 10 : 0) + p.oeuvre(id).etiquettes.filter((e) => etiq.has(e)).length;
+      const avantLien: EtatContenu = { index, placees: av.placees, retrouves: av.retrouves };
       const presents = [...av.placees].filter((id) => index.parId.get(id)?.nature === 'souvenir' && !av.retrouves.has(id));
-      expect(presents).toContain(resultat.fantome);
-      expect(score(resultat.fantome)).toBe(Math.max(...presents.map(score)));
-      expect(resultat.proche).toBe(score(resultat.fantome) >= 10);
+      const faisables = presents.filter((id) => acces(avantLien, id).cout === 0);
+      const candidats = faisables.length ? faisables : presents;
+      expect(candidats).toContain(resultat.fantome);
+      expect(score(resultat.fantome)).toBe(Math.max(...candidats.map(score)));
+      if (stats && Math.max(...presents.map(score)) > score(resultat.fantome)) stats.faisablePrefere++;
       expect(p.etatVisuel(resultat.fantome)).toBe('fantome');
       expect(p.plan().salles.find((s) => s.id === resultat.salle)?.socles.some((so) => so.oeuvre === resultat.fantome)).toBe(true);
       expect(resultat.etiquettesCommunes.map((e) => e.id)).toEqual(p.oeuvre(resultat.fantome).etiquettes.filter((e) => etiq.has(e)));
       // « Proche » : l'une des deux œuvres sert à une recette du fantôme désigné.
       expect(resultat.proche).toBe(score(resultat.fantome) >= 10);
-      // Un mot de plus se révèle, sauf si tout est déjà révélé.
+
+      // Piste : une œuvre placée, hors du lien raté, qui complète une recette faisable du fantôme.
+      const { piste } = resultat;
+      expect(av.placees.has(piste.oeuvre), contexte).toBe(true);
+      expect([a, b]).not.toContain(piste.oeuvre);
+      const disponible = (id: Id) => estDisponible(avantLien, id);
+      const recettesDuFantome = index.parSouvenir.get(resultat.fantome) ?? [];
+      const faisablesDuFantome = recettesDuFantome.filter((r) => disponible(r.a) && disponible(r.b));
+      const recettePiste = faisablesDuFantome.find((r) => [r.a, r.b].includes(piste.oeuvre) && (piste.garder === null || [r.a, r.b].includes(piste.garder)));
+      expect(recettePiste, contexte).toBeDefined();
+      if (piste.garder === null) expect(faisablesDuFantome.some(sert), contexte).toBe(false);
+      else expect([a, b]).toContain(piste.garder);
+      expect(p.plan().salles.find((s) => s.id === piste.salle)?.socles.some((so) => so.oeuvre === piste.oeuvre)).toBe(true);
+      expect(piste.eteinte).toBe(p.etatVisuel(piste.oeuvre) === 'ombre');
+      expect(p.oeuvre(piste.oeuvre).etiquettes).toContain(piste.etiquette.id);
+      if (p.oeuvre(piste.oeuvre).etiquettes.some((e) => p.oeuvre(resultat.fantome).etiquettes.includes(e))) {
+        expect(p.oeuvre(resultat.fantome).etiquettes).toContain(piste.etiquette.id);
+      }
+      const recus = p.etat().indices[resultat.fantome] ?? 0;
+      expect(recus).toBe((av.indices[resultat.fantome] ?? 0) + 1);
+      expect(piste.precision).toBe(Math.min(recus, 3));
+
+      // Deux mots de plus se révèlent, sauf s'il en reste moins.
+      const longs = motsDuCartel(p.oeuvre(resultat.fantome).cartel).filter((m) => [...m].length > 3).length;
       const avant = av.revelations[resultat.fantome] ?? 0;
       const apresR = apres.revelations[resultat.fantome] ?? 0;
+      expect(apresR).toBe(Math.min(longs, avant + 2));
       if (resultat.mot === null) expect(apresR).toBe(avant);
-      else {
-        expect(apresR).toBe(avant + 1);
-        expect(p.motsVisibles(resultat.fantome).filter((m) => m !== null)).toContain(resultat.mot);
-      }
+      else expect(p.motsVisibles(resultat.fantome).filter((m) => m !== null)).toContain(resultat.mot);
       // La même paire donne le même fantôme.
       const encore = p.lier(a, b, coup.depuis);
       expect(encore.genre === 'indice' && encore.fantome).toBe(resultat.fantome);
@@ -165,10 +189,12 @@ function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inatte
 
 describe('simulation de parties entières', () => {
   it('jeu synthétique, 200 graines : jamais de blocage, tous les souvenirs retrouvés, chaque règle respectée', () => {
-    const stats = { inattendues: 0, indices: 0 };
+    const stats = { inattendues: 0, indices: 0, faisablePrefere: 0 };
     for (let g = 0; g < 200; g++) jouerEtVerifier(jeuSynthetique(1000 + (g % 10)), g, stats);
     expect(stats.inattendues).toBeGreaterThan(0);
     expect(stats.indices).toBeGreaterThan(0);
+    // Des fantômes mieux notés mais pas encore faisables ont été écartés au profit d'un fantôme faisable.
+    expect(stats.faisablePrefere).toBeGreaterThan(0);
   });
 
   it('chaînes plus profondes (6 niveaux), 50 graines', () => {
@@ -198,7 +224,7 @@ describe('début de partie', () => {
   const { hall } = SYNTHETIQUE;
 
   it('le carnet contient les 3 réussites du hall, le hall montre son fantôme', () => {
-    expect(p.etat()).toEqual({ version: 1, graine: 42, retrouves: [], carnet: [...hall.reussites], revelations: {}, nom: null, duree: 0 });
+    expect(p.etat()).toEqual({ version: 1, graine: 42, retrouves: [], carnet: [...hall.reussites], revelations: {}, indices: {}, nom: null, duree: 0 });
     expect(p.plan().salles).toHaveLength(1);
     expect(p.etatVisuel(hall.fantome)).toBe('fantome');
     for (const r of hall.reussites) expect(p.etatVisuel(r)).toBe('trouvee');
@@ -300,23 +326,65 @@ describe('indice', () => {
     expect(r).toMatchObject({ genre: 'indice', fantome: 'f2', salle: 's1', etiquettesCommunes: [{ id: 'feu', libelle: 'feu' }] });
   });
 
-  it('révèle un mot de plus à chaque indice, puis renvoie null quand tout est révélé', () => {
+  it('révèle deux mots de plus à chaque indice, jamais le titre, puis renvoie null quand tout est révélé', () => {
     const p = nouvellePartie(PETIT, 9);
     const mots = motsDuCartel(p.oeuvre('f0').cartel);
     const longs = mots.filter((m) => [...m].length > 3);
     expect(p.motsVisibles('f0')).toEqual(mots.map((m) => ([...m].length <= 3 ? m : null)));
     const reveles: string[] = [];
-    for (let i = 0; i < longs.length; i++) {
+    let visibles = mots.length - longs.length;
+    for (let i = 0; i < Math.ceil(longs.length / 2); i++) {
       const r = p.lier('a', 'c', 'hall');
       if (r.genre !== 'indice' || r.mot === null) throw new Error('mot attendu');
+      const nouveaux = Math.min(2, longs.length - 2 * i);
+      expect(p.etat().revelations.f0).toBe(2 * i + nouveaux);
+      const maintenant = p.motsVisibles('f0').filter((m) => m !== null);
+      expect(maintenant).toHaveLength(visibles + nouveaux);
+      visibles += nouveaux;
+      expect(maintenant).toContain(r.mot);
       reveles.push(r.mot);
-      expect(p.etat().revelations.f0).toBe(i + 1);
-      expect(p.motsVisibles('f0').filter((m) => m !== null)).toHaveLength(mots.length - longs.length + i + 1);
     }
-    expect(reveles.sort()).toEqual([...longs].sort());
+    expect(p.motsVisibles('f0')).toEqual(mots);
+    expect(p.motsVisibles('f0').join(' ')).not.toContain(p.oeuvre('f0').titre);
     expect(p.lier('a', 'c', 'hall')).toMatchObject({ genre: 'indice', fantome: 'f0', mot: null });
     expect(p.etat().revelations.f0).toBe(longs.length);
-    expect(p.motsVisibles('f0')).toEqual(mots);
+  });
+
+  it('la piste mène à l’œuvre qui manque : « gardez » l’œuvre utile, précision 1, 2, 3 puis 3', () => {
+    const p = nouvellePartie(PETIT, 9);
+    p.lier('a', 'b', 'hall');
+    const s1 = p.plan().salles[1]!;
+    expect(s1.socles.map((so) => so.oeuvre).sort()).toEqual(['d', 'e', 'f1', 'f2']);
+    // c sert à f2 (c + d) : gardez c, il manque d, éteinte dans s1.
+    const precisions: number[] = [];
+    for (let i = 0; i < 5; i++) {
+      const r = p.lier('c', 'f0', 's1');
+      if (r.genre !== 'indice') throw new Error('indice attendu');
+      expect(r.fantome).toBe('f2');
+      expect(r.piste).toMatchObject({ oeuvre: 'd', salle: 's1', eteinte: true, garder: 'c' });
+      expect(['eau', 'air']).toContain(r.piste.etiquette.id);
+      precisions.push(r.piste.precision);
+    }
+    expect(precisions).toEqual([1, 2, 3, 3, 3]);
+    expect(p.etat().indices).toEqual({ f2: 5 });
+    p.decouvrir('d');
+    const r = p.lier('c', 'f0', 's1');
+    expect(r.genre === 'indice' && r.piste.eteinte).toBe(false);
+  });
+
+  it('sans œuvre utile dans le lien, la piste tire un ingrédient d’une recette faisable, toujours le même pour la même paire', () => {
+    const p = nouvellePartie(PETIT, 9);
+    p.lier('a', 'b', 'hall');
+    for (const id of ['d', 'e']) p.decouvrir(id);
+    // a + b → f0 déjà retrouvé ; a + f0 ne sert à aucune recette de f1 ni f2.
+    const r1 = p.lier('a', 'f0', 's1');
+    const r2 = p.lier('a', 'f0', 's1');
+    if (r1.genre !== 'indice' || r2.genre !== 'indice') throw new Error('indice attendu');
+    expect(r1.piste.garder).toBeNull();
+    expect(r1.fantome).toBe(r2.fantome);
+    expect(r1.piste.oeuvre).toBe(r2.piste.oeuvre);
+    const recettes = PETIT.recettes.filter((r) => r.donne === r1.fantome);
+    expect(recettes.some((r) => [r.a, r.b].includes(r1.piste.oeuvre))).toBe(true);
   });
 
   it('l’ordre de révélation dépend du fantôme et de la graine, pas de l’ordre des indices', () => {
@@ -373,6 +441,20 @@ describe('déterminisme et reprise', () => {
     const { partie } = simulerPartie(d, 8, { retrouves: 12 });
     const nu = reprendrePartie(d, { ...partie.etat(), carnet: [], revelations: {} });
     expect(nu.plan()).toEqual(partie.plan());
+  });
+
+  it('une sauvegarde sans `indices` (ancienne) vaut {} ; les indices sont repris ; l’invitation ne les transporte pas', () => {
+    const d = jeuSynthetique(3);
+    const { partie } = simulerPartie(d, 8, { retrouves: 7 });
+    const etat = partie.etat();
+    expect(Object.keys(etat.indices).length).toBeGreaterThan(0);
+    const { indices: _ignores, ...ancienne } = etat;
+    const reprise = reprendrePartie(d, ancienne as EtatPartie);
+    expect(reprise.etat()).toEqual({ ...etat, indices: {} });
+    expect(reprise.plan()).toEqual(partie.plan());
+    expect(reprendrePartie(d, etat).etat().indices).toEqual(etat.indices);
+    expect(reprendrePartie(d, { ...etat, indices: { 'souvenir-1': -2, inconnu: 3, 'reussite-1': 2 } }).etat().indices).toEqual({});
+    expect(lireInvitation(d, partie.inaugurer('Indices'))?.indices).toEqual({});
   });
 
   it('une reprise ignore ce que le jeu de données ne connaît plus', () => {
@@ -480,10 +562,12 @@ describe('inauguration, plaque et invitation', () => {
       p.inaugurer(`Musée ${g}`);
       const t = p.plaque();
       textes.add(t.replace(/\d+|un|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze/g, '#').replace(/souvenir numéro #/g, '…'));
-      expect(t).toContain(`« Musée ${g} »`);
-      expect(t).not.toMatch(/'|\bde le\b|\bà le\b|\bde les\b|\bà les\b|  |\s[.,]/);
+      expect(t).toContain(`«\u202fMusée ${g}\u202f»`);
+      // Typographie : fine insécable avant ; ? ! et dans les guillemets, insécable avant :, vocabulaire du glossaire.
+      expect(t).not.toMatch(/[^\u202f][;?!»]|«[^\u202f]|[^\u00a0]:|oubli|de l’avenir|rebâti|Bonne visite/);
+      expect(t).not.toMatch(/'|\bde le\b|\bà le\b|  |\s[.,]/);
       const retrouves = p.etat().retrouves;
-      const cite = (id: Id) => `«\u00a0${p.oeuvre(id).titre}\u00a0»`;
+      const cite = (id: Id) => `«\u202f${p.oeuvre(id).titre}\u202f»`;
       expect(t).toContain(cite(retrouves[0]!.souvenir));
       expect(t).toContain(cite(retrouves.at(-1)!.souvenir));
       const nombre = ['cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze'][retrouves.length - 5]!;
@@ -496,12 +580,12 @@ describe('inauguration, plaque et invitation', () => {
     for (let g = 0; g < 10; g++) {
       const p = nouvellePartie(d, g);
       const vide = p.plaque();
-      expect(vide).toContain('«\u00a0Le musée des souvenirs\u00a0»');
-      expect(vide).not.toMatch(/undefined|NaN|«\u00a0\u00a0»|souvenirs? retrouvé fut/);
+      expect(vide).toContain('«\u202fLe musée des souvenirs\u202f»');
+      expect(vide).not.toMatch(/undefined|NaN|«\u202f\u202f»|souvenirs? retrouvé fut/);
       p.lier(d.hall.reussites[0], d.hall.reussites[1], 'hall');
       const un = p.plaque();
       expect(un).not.toMatch(/undefined|NaN|répartis|(un|deux) souvenirs|le plus récent/);
-      expect(un).toContain(`«\u00a0${p.oeuvre(d.hall.fantome).titre}\u00a0»`);
+      expect(un).toContain(`«\u202f${p.oeuvre(d.hall.fantome).titre}\u202f»`);
     }
   });
 });
@@ -558,15 +642,15 @@ describe('temps de visite', () => {
   it('la plaque mentionne le temps de visite dans une phrase', () => {
     expect(formaterDuree(0)).toBe('0\u00a0s');
     expect(formaterDuree(42)).toBe('42\u00a0s');
-    expect(formaterDuree(432.4)).toBe('7\u00a0min 12\u00a0s');
+    expect(formaterDuree(432.4)).toBe('7\u00a0min\u00a012\u00a0s');
     expect(formaterDuree(420)).toBe('7\u00a0min');
     expect(formaterDuree(3600)).toBe('1\u00a0h');
-    expect(formaterDuree(3600 + 5 * 60 + 12)).toBe('1\u00a0h 5\u00a0min');
+    expect(formaterDuree(3600 + 5 * 60 + 12)).toBe('1\u00a0h\u00a05\u00a0min');
     for (let g = 0; g < 20; g++) {
       const { partie } = simulerPartie(d, g, { retrouves: g % 2 ? 1 : 6 });
       expect(partie.plaque()).not.toMatch(/de visite/);
       partie.compterTemps(432);
-      expect(partie.plaque()).toMatch(/ 7\u00a0min 12\u00a0s de visite/);
+      expect(partie.plaque()).toMatch(/ 7\u00a0min\u00a012\u00a0s de visite/);
     }
     const vide = nouvellePartie(d, 1);
     vide.compterTemps(30);

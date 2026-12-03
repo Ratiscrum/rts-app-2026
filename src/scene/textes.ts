@@ -78,29 +78,40 @@ export function texteCartel(): { canvas: HTMLCanvasElement; texture: THREE.Canva
   return { canvas, texture };
 }
 
-/** Nom de la salle, lumineux, souligné d'un filet doré. */
-export function peindreNom(c: HTMLCanvasElement, nom: string): void {
+/** Nom de la salle, lumineux, souligné d'un filet doré ; en dessous, plus petit, le souvenir qui l'a ouverte. */
+export function peindreNom(c: HTMLCanvasElement, nom: string, sousTitre: string | null): void {
   const ctx = contexte(c);
   const { width: l, height: h } = c;
   ctx.clearRect(0, 0, l, h);
-  let taille = 92;
-  ctx.font = `500 ${taille}px ${POLICE_TITRE}`;
-  while (ctx.measureText(nom).width > l - 120 && taille > 40) {
-    taille -= 4;
-    ctx.font = `500 ${taille}px ${POLICE_TITRE}`;
-  }
+  const ajuster = (texte: string, taille: number, poids: number, min: number): number => {
+    ctx.font = `${poids} ${taille}px ${POLICE_TITRE}`;
+    while (ctx.measureText(texte).width > l - 120 && taille > min) {
+      taille -= 4;
+      ctx.font = `${poids} ${taille}px ${POLICE_TITRE}`;
+    }
+    return taille;
+  };
+  const yNom = sousTitre ? h * 0.36 : h / 2 - 14;
+  ajuster(nom, 120, 500, 48);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.shadowColor = PALETTE.lumiere;
   ctx.shadowBlur = 24;
   ctx.fillStyle = PALETTE.texte;
-  ctx.fillText(nom, l / 2, h / 2 - 14);
+  ctx.fillText(nom, l / 2, yNom);
   ctx.shadowBlur = 0;
-  const w = Math.min(ctx.measureText(nom).width * 0.6, l - 200);
+  const w = Math.min(ctx.measureText(nom).width * 0.8, l - 200);
   const g = ctx.createLinearGradient(l / 2 - w / 2, 0, l / 2 + w / 2, 0);
   g.addColorStop(0, 'rgba(255, 213, 138, 0)');
   g.addColorStop(0.5, 'rgba(255, 213, 138, 0.9)');
   g.addColorStop(1, 'rgba(255, 213, 138, 0)');
   ctx.fillStyle = g;
-  ctx.fillRect(l / 2 - w / 2, h - 34, w, 3);
+  const yFilet = sousTitre ? h * 0.58 : h - 34;
+  ctx.fillRect(l / 2 - w / 2, yFilet, w, 3);
+  if (sousTitre) {
+    ajuster(sousTitre, 58, 400, 30);
+    ctx.font = ctx.font.replace(/^400/, 'italic 400');
+    ctx.fillStyle = PALETTE.texteDoux;
+    ctx.fillText(sousTitre, l / 2, h * 0.76);
+  }
 }

@@ -4,15 +4,16 @@
     "titre": "La bibliothèque des vaccins",
     "annee": 2028,
     "cartel": "Des laboratoires du monde entier préparent un vaccin à ARN pour chaque famille de virus connue, prêt à être adapté en quelques semaines.",
+    "recit": "Dans un laboratoire de Dakar, une chercheuse m’a ouvert un congélateur plein de petits flacons étiquetés à la main. « Une famille de virus par rangée », m’a-t-elle dit en souriant. Elle avait l’air de quelqu’un qui dort bien la nuit.",
     "etiquettes": ["sante", "medecine", "cooperation", "intelligence"],
     "emoji": "🧪"
   },
   {
     "id": "kit-solaire",
-    "salle": "Salle de la lumière pour tous",
     "titre": "Une lampe dans chaque maison",
     "annee": 2028,
     "cartel": "Un panneau, une batterie, trois ampoules, payés quelques centimes par jour depuis le téléphone : plus aucun foyer ne vit dans le noir.",
+    "recit": "Le soir, dans un village du Malawi, une fillette faisait ses devoirs sous une ampoule blanche accrochée à une poutre. Sa grand-mère m’a raconté qu’enfant, elle lisait à la lueur d’une lampe à pétrole qui piquait les yeux.",
     "etiquettes": ["soleil", "energie", "accessibilite"],
     "emoji": "💡"
   },
@@ -21,6 +22,7 @@
     "titre": "La première femme sur la Lune",
     "annee": 2028,
     "cartel": "Une astronaute laisse la première empreinte féminine dans la poussière lunaire, près du pôle Sud, là où dort la glace.",
+    "recit": "Sur un mur d’école, en 2046, on voyait encore la photo : une botte dans la poussière grise, et la Terre toute ronde au-dessus. Les enfants connaissaient par cœur le nom de l’astronaute, comme on connaît celui d’une chanteuse.",
     "etiquettes": ["espace", "exploration", "cooperation"],
     "emoji": "👩‍🚀"
   },
@@ -29,6 +31,7 @@
     "titre": "Le traducteur universel",
     "annee": 2029,
     "cartel": "Des lunettes traduisent en direct toutes les langues, langues des signes comprises : plus personne n’est exclu d’une conversation.",
+    "recit": "À une terrasse de café, un vieux monsieur sourd discutait avec une touriste japonaise. Lui signait, elle parlait, et leurs lunettes faisaient le reste. Ils riaient tous les deux de la même blague, au même moment.",
     "etiquettes": ["langage", "communication", "accessibilite"],
     "emoji": "🤟"
   },
@@ -37,6 +40,7 @@
     "titre": "Les matériaux inventés par l’IA",
     "annee": 2029,
     "cartel": "Une IA essaie des millions d’assemblages d’atomes par jour et propose des matériaux que personne n’avait imaginés.",
+    "recit": "Un ingénieur m’a montré un écran où des atomes colorés s’assemblaient et se défaisaient sans arrêt, comme un jeu de construction devenu fou. « La machine propose, nous on goûte », disait-il en tapotant un petit cube de matière nouvelle.",
     "etiquettes": ["matiere", "intelligence", "calcul"],
     "emoji": "💎"
   },
@@ -45,15 +49,16 @@
     "titre": "Le médecin de poche",
     "annee": 2030,
     "cartel": "Un téléphone, même sans réseau, écoute la toux, regarde la peau et l’œil, et dit quand il faut voir un médecin, dans 300 langues.",
+    "recit": "Sur un marché de Bolivie, une maman a posé son téléphone contre la poitrine de son fils qui toussait. Quelques secondes plus tard, une voix calme lui a dit, en quechua, que ce n’était qu’un rhume et qu’il fallait surtout boire.",
     "etiquettes": ["sante", "intelligence", "accessibilite"],
     "emoji": "🩻"
   },
   {
     "id": "internet-dernier-village",
-    "salle": "Salle d’Internet au dernier village",
     "titre": "Internet au dernier village",
     "annee": 2030,
     "cartel": "Le dernier village sans réseau se connecte : désormais, chaque habitant de la Terre peut appeler, apprendre et se soigner à distance.",
+    "recit": "On m’a montré la vidéo de ce jour-là : un village de montagne au Népal, des enfants serrés autour d’une tablette, et un cri de joie quand le premier appel est passé. Ils appelaient un cousin parti travailler à l’autre bout du monde.",
     "etiquettes": ["communication", "accessibilite", "cooperation"],
     "emoji": "📶"
   },
@@ -62,6 +67,7 @@
     "titre": "L’IA qui tient dans une pile",
     "annee": 2030,
     "cartel": "Une IA aussi utile que celles des grands centres de calcul tourne sur un petit ordinateur alimenté par un panneau solaire.",
+    "recit": "Dans une bibliothèque de quartier, une petite boîte posée sur une étagère répondait aux questions de tout le monde. Un câble la reliait au panneau solaire du toit, et c’était tout. Personne ne s’en étonnait plus.",
     "etiquettes": ["intelligence", "energie", "calcul"],
     "emoji": "🧠"
   },
@@ -70,6 +76,7 @@
     "titre": "Le traité du plastique",
     "annee": 2030,
     "cartel": "Les pays du monde s’accordent pour en finir avec le plastique jetable : gobelets, pailles et sachets entrent au musée.",
+    "recit": "Au musée de Lagos, derrière une vitre, j’ai vu une paille en plastique posée sur un coussin de velours, comme un objet ancien. Des collégiens pouffaient de rire : ils n’arrivaient pas à croire qu’on jetait ça après une seule gorgée.",
     "etiquettes": ["recyclage", "ocean", "cooperation"],
     "emoji": "📜"
   },
@@ -78,6 +85,7 @@
     "titre": "Les greniers partagés",
     "annee": 2031,
     "cartel": "Pendant les étés brûlants de 2031, les récoltes manquent sur trois continents. Des réserves de grain mises en commun évitent la famine.",
+    "recit": "Un agriculteur indien m’a raconté l’été 2031, quand ses champs étaient devenus jaunes. Les camions de grain arrivés d’Argentine et du Kazakhstan, il ne les a jamais oubliés : depuis, il remplit chaque année sa part du grenier commun.",
     "etiquettes": ["alimentation", "cooperation", "climat"],
     "emoji": "🧺"
   },
@@ -86,6 +94,7 @@
     "titre": "La batterie au sel",
     "annee": 2031,
     "cartel": "Faite de sel, de fer et d’eau, elle garde l’électricité du soleil pour la nuit, ne brûle pas et se recycle entièrement.",
+    "recit": "Dans la cave d’un immeuble, une grosse armoire blanche ronronnait doucement. Le gardien l’a ouverte : des briques grises, un peu de sel au bord, rien qui fasse peur. C’est elle qui gardait le soleil de midi pour éclairer tout le monde le soir.",
     "etiquettes": ["energie", "matiere", "recyclage"],
     "emoji": "🔋"
   },
@@ -94,15 +103,16 @@
     "titre": "Le vaccin sur mesure contre le cancer",
     "annee": 2031,
     "cartel": "On lit les gènes d’une tumeur, puis on fabrique en une semaine un vaccin à ARN qui apprend au corps à la reconnaître et à la détruire.",
+    "recit": "Une infirmière m’a parlé de sa sœur, guérie d’un cancer grâce à un vaccin fabriqué rien que pour elle. Le jour de la piqûre, toute la famille était venue à l’hôpital avec un gâteau. Aujourd’hui, elle court des marathons.",
     "etiquettes": ["medecine", "sante", "genetique"],
     "emoji": "🌸"
   },
   {
     "id": "tuteur-pour-chaque-enfant",
-    "salle": "Salle du tuteur pour chaque enfant",
     "titre": "Un tuteur pour chaque enfant",
     "annee": 2031,
     "cartel": "Chaque élève a un tuteur patient qui parle sa langue, repère ce qu’il n’a pas compris et l’explique autrement, aussi souvent qu’il le faut.",
+    "recit": "Assis au fond d’une classe à Marseille, j’ai entendu un garçon demander pour la quatrième fois pourquoi un tiers est plus petit qu’un demi. Son tuteur lui a répondu avec une pizza dessinée, sans jamais perdre patience. Le garçon a fini par crier : « Ah ! »",
     "etiquettes": ["education", "intelligence", "accessibilite"],
     "emoji": "🧑‍🏫"
   },
@@ -111,6 +121,7 @@
     "titre": "Le bouclier planétaire",
     "annee": 2032,
     "cartel": "Un astéroïde de 60 mètres fonce vers la Terre. Prévenue sept ans plus tôt, une mission internationale le pousse doucement de côté.",
+    "recit": "Tout le monde en 2046 se rappelait où il était le soir où l’astéroïde a été dévié. Une dame m’a raconté qu’on regardait l’écran géant sur la place du village, et qu’on s’embrassait entre inconnus quand les courbes se sont écartées.",
     "etiquettes": ["espace", "protection", "cooperation"],
     "emoji": "🛡️"
   },
@@ -119,6 +130,7 @@
     "titre": "Le retour des cargos à voile",
     "annee": 2032,
     "cartel": "D’immenses voiles rigides et le soleil propulsent les navires de commerce : traverser l’océan ne réchauffe plus la planète.",
+    "recit": "Sur le port du Havre, j’ai vu entrer un cargo immense, porté par trois voiles blanches hautes comme des immeubles. Il glissait sans bruit, sans fumée. Sur le quai, un enfant faisait de grands signes aux marins.",
     "etiquettes": ["transport", "ocean", "climat"],
     "emoji": "⛵"
   },
@@ -127,6 +139,7 @@
     "titre": "L’ordinateur qui dure trente ans",
     "annee": 2032,
     "cartel": "Chaque pièce se démonte avec un seul tournevis et se remplace : on garde son ordinateur toute une vie, et on apprend à le réparer à l’école.",
+    "recit": "Chez une famille de Lyon, l’ordinateur du salon était plus vieux que l’adolescente qui s’en servait. Elle venait de changer elle-même l’écran, un tournevis encore à la main, très fière de me montrer qu’il marchait.",
     "etiquettes": ["recyclage", "calcul", "education"],
     "emoji": "🔧"
   },
@@ -135,6 +148,7 @@
     "titre": "La thérapie génique pour tous",
     "annee": 2033,
     "cartel": "Corriger un gène malade coûte désormais le prix d’une opération ordinaire : la drépanocytose se soigne jusque dans les petits hôpitaux.",
+    "recit": "Dans un petit hôpital du Bénin, une salle d’attente toute simple, des enfants qui jouaient aux cartes. Une médecin m’a expliqué qu’ils venaient pour leur contrôle, rien de plus : leur maladie du sang, on l’avait corrigée l’année d’avant.",
     "etiquettes": ["genetique", "medecine", "sante"],
     "emoji": "🧬"
   },
@@ -143,6 +157,7 @@
     "titre": "Le béton qui respire",
     "annee": 2033,
     "cartel": "Un nouveau béton absorbe le carbone de l’air en durcissant : chaque immeuble construit nettoie un peu le ciel.",
+    "recit": "Un chantier à Montréal sentait la pierre mouillée et la pluie. Le chef d’équipe a posé ma main sur un mur encore frais : « Tu sens ? Il boit l’air. » Sur une pancarte, un compteur affichait le carbone déjà avalé par l’immeuble.",
     "etiquettes": ["matiere", "climat", "ville"],
     "emoji": "🧱"
   },
@@ -151,6 +166,7 @@
     "titre": "Les villes-forêts",
     "annee": 2033,
     "cartel": "Après les étés brûlants, les villes plantent un arbre par habitant et rendent la terre aux cours d’école : il y fait 5 °C de moins.",
+    "recit": "En plein mois d’août, je me suis promené à Séville sous des arbres si serrés que la rue était verte et fraîche. Une vieille dame assise sur un banc m’a dit qu’en 2031, à cette heure-là, personne n’osait sortir de chez soi.",
     "etiquettes": ["ville", "climat", "vivant"],
     "emoji": "🌳"
   },
@@ -159,6 +175,7 @@
     "titre": "Le blé qui résiste à la soif",
     "annee": 2033,
     "cartel": "À partir de vieilles graines sauvées au Svalbard, des chercheuses retrouvent un blé qui pousse avec deux fois moins d’eau.",
+    "recit": "Dans un champ du Maroc, la chercheuse qui avait réveillé ce blé m’a tendu un épi doré, plus petit que ceux que je connaissais. « Il a soif deux fois moins », m’a-t-elle dit, « et il a le goût du pain de mon grand-père. »",
     "etiquettes": ["alimentation", "genetique", "climat", "vivant"],
     "emoji": "🌾"
   },
@@ -167,6 +184,7 @@
     "titre": "Les navettes sans chauffeur",
     "annee": 2033,
     "cartel": "De petites navettes électriques passent toutes les cinq minutes, de jour comme de nuit, même dans les villages : la voiture devient facultative.",
+    "recit": "Une nuit, à la sortie d’un concert, une petite navette ronde s’est arrêtée devant nous sans qu’on l’appelle vraiment. À l’intérieur, des sièges de bois, une musique douce et une mamie qui rentrait de son club de danse.",
     "etiquettes": ["transport", "ville", "intelligence"],
     "emoji": "🚐"
   },
@@ -175,6 +193,7 @@
     "titre": "Le virus arrêté en cent jours",
     "annee": 2034,
     "cartel": "En 2034, une grippe nouvelle se répand. Cent jours plus tard, grâce aux vaccins déjà prêts et livrés par drone, elle est stoppée.",
+    "recit": "Une pharmacienne m’a montré son carnet de 2034, plein de croix et de dates serrées. Elle se souvenait du bourdonnement des drones au-dessus des toits, qui livraient les vaccins jusque dans les hameaux. « On a eu peur, puis on a été rapides », a-t-elle dit.",
     "etiquettes": ["sante", "protection", "cooperation"],
     "emoji": "😷"
   },
@@ -183,24 +202,25 @@
     "titre": "Le premier vol de ligne électrique",
     "annee": 2034,
     "cartel": "Un avion de 90 places relie Paris à Alger sans carburant, porté par des batteries chargées au soleil.",
+    "recit": "À l’aéroport d’Alger, les passagers descendaient d’un avion qui ne sentait pas le kérosène. Pendant le vol, on n’entendait qu’un léger sifflement, m’a dit un enfant. Il voulait devenir pilote, comme sa mère.",
     "etiquettes": ["transport", "energie", "soleil"],
     "emoji": "🛩️"
   },
   {
     "id": "langues-sauvees",
-    "salle": "Salle des langues sauvées",
     "titre": "Aucune langue ne s’éteint",
     "annee": 2034,
     "cartel": "Comme les graines d’une réserve, les 7 000 langues du monde sont enregistrées, enseignées et parlées : plus aucune ne disparaît.",
+    "recit": "Sous une tente en Amazonie, un vieil homme racontait un conte dans une langue que parlaient seulement trois cents personnes. Des enfants de Paris et de Tokyo l’écoutaient en direct et répétaient ses mots en riant.",
     "etiquettes": ["langage", "protection", "cooperation", "education"],
     "emoji": "🗣️"
   },
   {
     "id": "remarcher",
-    "salle": "Salle des fauteuils qui se lèvent",
     "titre": "Les fauteuils se lèvent",
     "annee": 2035,
     "cartel": "Le pont numérique entre cerveau et moelle épinière tient dans un bracelet : des milliers de personnes paralysées remarchent.",
+    "recit": "Au parc, une femme en tenue de sport a fait le tour du lac avec son fils. Il m’a confié qu’elle était restée assise pendant dix ans, après un accident. À son poignet, un simple bracelet clignotait en vert à chaque pas.",
     "etiquettes": ["accessibilite", "medecine", "intelligence"],
     "emoji": "🦿"
   },
@@ -209,6 +229,7 @@
     "titre": "Les potagers sur les toits",
     "annee": 2035,
     "cartel": "Sur les toits des villes-forêts poussent salades, tomates et blé économe en eau : chaque quartier nourrit une partie de ses habitants.",
+    "recit": "J’ai pris l’ascenseur jusqu’au toit d’une école de Lille : des rangées de salades, des tomates rouges, des ruches. Les élèves récoltaient le déjeuner de la cantine, les mains pleines de terre et le sourire jusqu’aux oreilles.",
     "etiquettes": ["alimentation", "ville", "eau"],
     "emoji": "🥬"
   },
@@ -217,6 +238,7 @@
     "titre": "Les forêts d’algues",
     "annee": 2035,
     "cartel": "Le long des côtes, des forêts d’algues replantées abritent les poissons, captent le carbone et nourrissent les villages de pêcheurs.",
+    "recit": "En Bretagne, j’ai mis un masque et plongé dans une forêt d’algues brunes qui ondulait au soleil. Des bancs de poissons argentés passaient entre les tiges. Sur la plage, des pêcheuses séchaient la récolte du matin.",
     "etiquettes": ["ocean", "climat", "alimentation"],
     "emoji": "🌊"
   },
@@ -225,6 +247,7 @@
     "titre": "Les fleuves partagés",
     "annee": 2035,
     "cartel": "Du Nil au Mékong, les pays d’un même fleuve partagent son eau selon des règles communes : plus aucune guerre de l’eau.",
+    "recit": "Sur un bateau qui descendait le Mékong, des ingénieurs de quatre pays partageaient un repas et un tableau de chiffres. Ils parlaient de pluie et de rizières, pas de frontières. L’un d’eux m’a dit que le fleuve était devenu leur voisin commun.",
     "etiquettes": ["eau", "cooperation", "protection"],
     "emoji": "🏞️"
   },
@@ -233,6 +256,7 @@
     "titre": "L’eau douce pour tous",
     "annee": 2036,
     "cartel": "Des dessalinisateurs solaires de la taille d’un frigo donnent de l’eau potable à chaque village côtier.",
+    "recit": "Dans un village de pêcheurs au Sénégal, une boîte blanche posée sur le sable remplissait des jerricans d’eau claire. Les enfants se l’envoyaient au visage en riant. Avant, m’a dit une mère, il fallait marcher deux heures pour en trouver.",
     "etiquettes": ["eau", "soleil", "cooperation"],
     "emoji": "💧"
   },
@@ -241,6 +265,7 @@
     "titre": "Les enzymes mangeuses de plastique",
     "annee": 2036,
     "cartel": "Des enzymes dessinées par ordinateur digèrent le vieux plastique en quelques heures et le changent en matière neuve.",
+    "recit": "Dans une usine de Copenhague, une cuve tiède fumait doucement. On y avait versé des montagnes de vieilles bouteilles le matin ; le soir, il en sortait des granulés propres, prêts à redevenir quelque chose d’utile.",
     "etiquettes": ["recyclage", "vivant", "matiere"],
     "emoji": "🦠"
   },
@@ -249,6 +274,7 @@
     "titre": "La ville sans marche",
     "annee": 2036,
     "cartel": "Rampes, ascenseurs, navettes et panneaux qui parlent : on traverse la ville en fauteuil, avec une canne blanche ou une poussette, sans aide.",
+    "recit": "À Barcelone, j’ai suivi une jeune femme aveugle qui traversait la ville sans hésiter : les feux lui parlaient, les navettes s’abaissaient à son arrivée. Elle allait au cinéma, comme n’importe qui un samedi soir.",
     "etiquettes": ["accessibilite", "ville", "transport"],
     "emoji": "🛗"
   },
@@ -257,24 +283,25 @@
     "titre": "La fin du sida",
     "annee": 2036,
     "cartel": "Une seule injection protège désormais du VIH pour des années : l’ONU annonce que l’épidémie de sida est terminée.",
+    "recit": "À Johannesburg, une grande fête avait lieu sur une place couverte de rubans rouges. Des gens de tous âges dansaient, et une vieille infirmière pleurait de joie en lisant à voix haute les mots de l’ONU.",
     "etiquettes": ["sante", "medecine", "protection"],
     "emoji": "❤️‍🩹"
   },
   {
     "id": "rendre-la-vue",
-    "salle": "Salle de la vue retrouvée",
     "titre": "Rendre la vue",
     "annee": 2037,
     "cartel": "Une seule injection dans l’œil corrige le gène d’une cécité héréditaire : des enfants découvrent pour la première fois le visage de leurs parents.",
+    "recit": "Dans une clinique d’Inde, j’ai vu une petite fille enlever son bandeau. Elle a regardé longtemps les mains de sa mère, puis a demandé de quelle couleur était le ciel. Toute la salle a retenu son souffle, puis a ri.",
     "etiquettes": ["accessibilite", "medecine", "genetique"],
     "emoji": "👓"
   },
   {
     "id": "reseau-mondial",
-    "salle": "Salle du réseau mondial",
     "titre": "Le soleil ne se couche jamais",
     "annee": 2037,
     "cartel": "Des câbles relient les continents : quand il fait nuit à Paris, l’électricité arrive des panneaux solaires où il fait jour.",
+    "recit": "À minuit, dans un appartement parisien, la bouilloire chauffait l’eau du thé avec le soleil du Chili. Mon hôte m’a montré la carte lumineuse sur son téléphone : un ruban de jour qui fait le tour de la Terre et ne s’éteint jamais.",
     "etiquettes": ["energie", "soleil", "cooperation"],
     "emoji": "🔌"
   },
@@ -283,6 +310,7 @@
     "titre": "Le chant des trous noirs",
     "annee": 2037,
     "cartel": "Trois satellites séparés de millions de kilomètres écoutent les ondes gravitationnelles de tout l’Univers, jusqu’à l’écho du Big Bang.",
+    "recit": "Dans un planétarium, on nous a fait écouter le son de deux trous noirs qui se rencontrent : un long glissement grave puis un petit « tchip ». Une astrophysicienne souriait : ça, disait-elle, c’est la musique de l’Univers.",
     "etiquettes": ["astronomie", "espace", "cooperation"],
     "emoji": "👂"
   },
@@ -291,6 +319,7 @@
     "titre": "Le paludisme vaincu",
     "annee": 2038,
     "cartel": "Après des milliers d’années, plus aucun enfant ne meurt du paludisme : le dernier cas est soigné dans un village du Sahel.",
+    "recit": "Dans un village du Niger, on avait gardé une moustiquaire usée, pendue au mur de l’école comme un drapeau. Le maître racontait qu’elle avait protégé trois générations. Les élèves ne savaient même plus ce qu’était une crise de fièvre.",
     "etiquettes": ["sante", "vivant", "protection"],
     "emoji": "🌴"
   },
@@ -299,6 +328,7 @@
     "titre": "Le retour des baleines",
     "annee": 2038,
     "cartel": "Dans une haute mer protégée et devenue silencieuse, les baleines sont redevenues aussi nombreuses qu’il y a deux siècles.",
+    "recit": "Au large des Açores, sur un petit bateau, nous avons coupé le moteur. Une baleine a soufflé si près qu’on a senti la bruine sur nos visages, puis une deuxième, puis tout un groupe qui chantait sous la coque.",
     "etiquettes": ["ocean", "vivant", "protection"],
     "emoji": "🐳"
   },
@@ -307,6 +337,7 @@
     "titre": "La dernière centrale à charbon",
     "annee": 2039,
     "cartel": "La dernière centrale à charbon du monde s’arrête. Sa cheminée, gardée debout, est devenue un belvédère.",
+    "recit": "Je suis monté tout en haut de la vieille cheminée de brique, devenue belvédère. Le vent sentait l’herbe, et à perte de vue, des éoliennes et des panneaux scintillaient là où, me disait le guide, le ciel était autrefois gris.",
     "etiquettes": ["climat", "energie", "cooperation"],
     "emoji": "🏭"
   },
@@ -315,6 +346,7 @@
     "titre": "La première centrale à fusion",
     "annee": 2040,
     "cartel": "Un soleil miniature, confiné dans des aimants, alimente une ville entière sans fumée et presque sans déchets.",
+    "recit": "Derrière une grande vitre, on voyait un anneau de métal énorme et silencieux. Une technicienne m’a montré l’écran : à l’intérieur, il faisait plus chaud qu’au cœur du Soleil. Dehors, des enfants pique-niquaient sur la pelouse.",
     "etiquettes": ["energie", "matiere", "cooperation"],
     "emoji": "🌟"
   },
@@ -323,6 +355,7 @@
     "titre": "Le télescope de la face cachée",
     "annee": 2040,
     "cartel": "Posé dans un cratère de la face cachée de la Lune, à l’abri du bruit de la Terre, il écoute le ciel comme jamais.",
+    "recit": "Le soir, sur une colline, des amateurs d’astronomie pointaient leurs jumelles vers la Lune. « Tu ne le vois pas, il est de l’autre côté », m’a dit une adolescente, « mais tout ce qu’on sait de nouveau sur le ciel vient de lui. »",
     "etiquettes": ["astronomie", "espace", "exploration"],
     "emoji": "📡"
   },
@@ -331,15 +364,16 @@
     "titre": "La tempête solaire de 2041",
     "annee": 2041,
     "cartel": "Une éruption géante du Soleil frappe la Terre. Prévenu trois jours avant par des sondes, le réseau électrique se met à l’abri : aucune grande panne.",
+    "recit": "En 2041, une famille m’a raconté la nuit des aurores : le ciel de Lyon était devenu vert et rose, comme en Laponie. Prévenu par les sondes, le réseau avait juste ralenti quelques heures ; on avait dîné aux bougies, pour le plaisir.",
     "etiquettes": ["soleil", "protection", "espace", "energie"],
     "emoji": "🌞"
   },
   {
     "id": "coraux",
-    "salle": "Salle des coraux",
     "titre": "Les coraux refleurissent",
     "annee": 2041,
     "cartel": "Des coraux qui supportent la chaleur, replantés à la main par des plongeurs, rendent leurs couleurs aux récifs blanchis.",
+    "recit": "Sur la Grande Barrière, j’ai nagé au-dessus d’un récif orange, violet et jaune. Une plongeuse australienne m’a montré une petite étiquette accrochée à une branche : c’était elle qui l’avait replantée, dix ans plus tôt.",
     "etiquettes": ["ocean", "vivant", "climat"],
     "emoji": "🪸"
   },
@@ -348,6 +382,7 @@
     "titre": "Le village lunaire",
     "annee": 2042,
     "cartel": "Vingt chercheuses et chercheurs de quinze pays vivent sur la Lune, boivent l’eau de sa glace et cultivent leur propre salade.",
+    "recit": "Sur un écran géant, en direct de la Lune, une chercheuse brésilienne arrosait une salade sous une lumière rose. Derrière elle, ses voisins de cinq pays préparaient le dîner. Elle a salué les enfants de la Terre en trois langues.",
     "etiquettes": ["espace", "exploration", "cooperation", "eau"],
     "emoji": "🏘️"
   },
@@ -356,15 +391,16 @@
     "titre": "La faim vaincue",
     "annee": 2044,
     "cartel": "Pour la première fois de l’histoire, l’ONU ne compte plus personne qui souffre de la faim sur Terre.",
+    "recit": "Ce jour-là, dans une cantine de Madagascar, tout le monde mangeait le même plat de riz et de légumes. Le cuisinier m’a dit qu’enfant, il avait connu les assiettes vides. Il servait chaque enfant deux fois, juste pour le plaisir.",
     "etiquettes": ["alimentation", "cooperation", "vivant"],
     "emoji": "🍲"
   },
   {
     "id": "planete-qui-respire",
-    "salle": "Salle de la planète qui respire",
     "titre": "Une planète qui respire",
     "annee": 2045,
     "cartel": "Autour d’une étoile voisine, une planète a de l’oxygène et de l’eau dans son air : la vie existe peut-être ailleurs.",
+    "recit": "Je me rappelle les journaux de 2045 affichés partout : un petit point bleu pâle et, dessous, le mot « oxygène ». Dans le métro, des inconnus en parlaient entre eux, les yeux brillants, comme d’une lettre arrivée de très loin.",
     "etiquettes": ["astronomie", "vivant", "exploration"],
     "emoji": "🪐"
   },
@@ -372,7 +408,8 @@
     "id": "nuit-de-l-info-40",
     "titre": "La 40ᵉ Nuit de l’Info",
     "annee": 2046,
-    "cartel": "Une nuit, des étudiants de tous les continents codent ensemble, chacun dans sa langue, pour rendre le monde un peu meilleur. Et rebâtissent ce musée.",
+    "cartel": "Une nuit, des étudiants de tous les continents codent ensemble, chacun dans sa langue, pour rendre le monde un peu meilleur. Le matin, ils visitent ce musée, bâti vingt ans plus tôt.",
+    "recit": "La dernière image qui me reste : une immense salle, des milliers d’étudiants, des écrans partout, et des messages qui arrivaient de Dakar, de Hanoï et de Lima. Quelqu’un m’a tendu un café et m’a dit : « Toi, tu viens de loin, non ? »",
     "etiquettes": ["education", "cooperation", "information"],
     "emoji": "🌃"
   }

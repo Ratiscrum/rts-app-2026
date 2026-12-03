@@ -57,37 +57,39 @@ async function partieSimulee(objectif) {
 }
 
 try {
-  // 1. Nouvelle partie : premier lien depuis le carnet, puis indice, puis reprise.
+  // 1. Première arrivée : intro, tutoriel, premier lien (« Relier… » puis lien au second toucher), indice, reprise.
   const contexte = await navigateur.newContext(mobile);
   const page = await contexte.newPage();
   surveiller(page, 'partie');
   await page.goto(base, { waitUntil: 'load' });
-  await page.getByRole('button', { name: 'Passer' }).click({ timeout: 15000 });
-  await page.waitForTimeout(500);
-  await capture(page, 'hall');
+  await page.getByRole('button', { name: 'Passer l’intro' }).click({ timeout: 15000 });
+  await page.waitForTimeout(4500);
+  await capture(page, 'hall-tutoriel');
   await choisirDansLeCarnet(page, 'Le smartphone tactile');
-  await page.getByRole('button', { name: 'Retenir' }).click();
+  await page.getByRole('button', { name: 'Relier…' }).click();
   await choisirDansLeCarnet(page, 'L’IA générative grand public');
-  await page.getByRole('button', { name: 'Relier' }).click();
   await page.getByText('Souvenir retrouvé', { exact: false }).first().waitFor({ timeout: 15000 });
-  await page.waitForTimeout(1200);
+  await page.waitForTimeout(1500);
   await capture(page, 'souvenir-retrouve');
-  await page.waitForTimeout(7000);
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.waitForTimeout(3000);
   await capture(page, 'salle-nee');
+  const compris = page.getByRole('button', { name: 'Compris' });
+  if (await compris.isVisible()) await compris.click();
   const sauvegarde = await page.evaluate((cle) => JSON.parse(localStorage.getItem(cle) ?? 'null'), CLE);
   if (sauvegarde?.retrouves?.length !== 1) throw new Error(`Sauvegarde inattendue : ${JSON.stringify(sauvegarde?.retrouves)}`);
+  if (!(sauvegarde.duree > 0)) throw new Error(`Temps de visite non compté : ${sauvegarde.duree}`);
 
   await choisirDansLeCarnet(page, 'Le smartphone tactile');
-  await page.getByRole('button', { name: 'Retenir' }).click();
+  await page.getByRole('button', { name: 'Relier…' }).click();
   await choisirDansLeCarnet(page, 'Le solaire bon marché');
-  await page.getByRole('button', { name: 'Relier' }).click();
   await page.getByText('Indice', { exact: true }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
   await capture(page, 'indice');
 
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(4000);
-  if (await page.getByRole('button', { name: 'Passer' }).isVisible()) throw new Error('L’intro rejoue après une reprise');
+  if (await page.getByRole('button', { name: 'Passer l’intro' }).isVisible()) throw new Error('L’intro rejoue après une reprise');
   await capture(page, 'reprise');
   await contexte.close();
 

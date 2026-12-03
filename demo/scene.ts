@@ -19,7 +19,7 @@ const mouvementReduit = params.has('reduit') || matchMedia('(prefers-reduced-mot
 // Œuvres en plus pour la troisième salle construite à la main.
 const EXTRA: Oeuvre[] = [
   { id: 'vaccin-arn', nature: 'reussite', titre: 'Les vaccins à ARN messager', annee: 2020, emoji: '💉', etiquettes: ['information'], cartel: 'Exemple de démo.', sources: ['https://fr.wikipedia.org/wiki/Vaccin_à_ARN'] },
-  { id: 'fusion-maitrisee', nature: 'souvenir', titre: 'La fusion maîtrisée', annee: 2041, emoji: '⚛️', etiquettes: ['energie'], cartel: 'Exemple de démo.' },
+  { id: 'fusion-maitrisee', nature: 'souvenir', titre: 'La fusion maîtrisée', annee: 2041, emoji: '⚛️', etiquettes: ['energie'], cartel: 'Exemple de démo.', recit: 'Récit de démo.' },
 ];
 const oeuvres = new Map([...DONNEES_EXEMPLE.oeuvres, ...EXTRA].map((o) => [o.id, o]));
 const oeuvre = (id: Id): Oeuvre => {
@@ -67,7 +67,7 @@ function noter(texte: string): void {
 }
 conteneur.addEventListener('scene-infos', (e) => {
   const { appels, triangles } = (e as CustomEvent<{ appels: number; triangles: number }>).detail;
-  document.querySelector('#infos')!.textContent = `${mobile ? 'mobile' : 'desktop'} · ${appels} appels · ${(triangles / 1000).toFixed(1)} k tri`;
+  document.querySelector('#infos')!.textContent = `${mobile ? 'mobile' : 'desktop'} · ${appels} appels · ${(triangles / 1000).toFixed(1)} k tri · ${deplacement}`;
 });
 scene.surSelection((id) => noter(`surSelection(${id})`));
 scene.surApproche((id) => {
@@ -76,6 +76,19 @@ scene.surApproche((id) => {
   void scene.majOeuvre(id, 'trouvee', true);
 });
 scene.surChangementDeSalle((salle) => noter(`surChangementDeSalle(${salle})`));
+let deplacement = '';
+scene.surDeplacement(({ x, z, cap }) => {
+  deplacement = `(${x.toFixed(1)}, ${z.toFixed(1)}) cap ${Math.round((cap * 180) / Math.PI)}°`;
+});
+// Repère de positionEcran : un point rose sur le haut de l'IA générative.
+const point = document.createElement('div');
+Object.assign(point.style, { position: 'fixed', width: '10px', height: '10px', margin: '-5px 0 0 -5px', borderRadius: '50%', background: '#ff9de2', pointerEvents: 'none' });
+document.body.append(point);
+setInterval(() => {
+  const p = scene.positionEcran('ia-generative');
+  point.style.display = p ? 'block' : 'none';
+  if (p) Object.assign(point.style, { left: `${p.x}px`, top: `${p.y}px` });
+}, 200);
 scene.monter(plan, etatVisuel, oeuvre);
 
 function pointDeVueSocle(salle: string, index: number, socle: Socle): PointDeVue {
@@ -99,7 +112,7 @@ function salleS2(): Salle {
     id: 's2',
     type: 'couloir',
     forme: 'rect',
-    nom: 'Salle de l’eau douce pour tous',
+    nom: 'Salle 2',
     souvenir: 'eau-douce-pour-tous',
     parent: 'hall',
     cellules: [
@@ -142,6 +155,7 @@ const actions: Record<string, [string, () => Promise<void> | void]> = {
         noter('majOeuvre(accord-de-paris) terminé');
       }),
   ],
+  centre: ['Revenir au centre (vers le smartphone)', () => scene.revenirAuCentre('smartphone')],
   reinit: [
     'Remettre les états',
     () => {

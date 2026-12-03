@@ -39,7 +39,7 @@
   display: none !important;
 }
 
-.ui :is(button, a, input, dialog, .ui-feuille, .ui-menu, .ui-intro) {
+.ui :is(button, a, input, dialog, .ui-feuille, .ui-panneau, .ui-menu, .ui-intro) {
   pointer-events: auto;
 }
 
@@ -177,6 +177,7 @@ canvas:focus-visible {
 .ui-barre {
   position: absolute;
   inset: 0 0 auto;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -807,7 +808,7 @@ canvas:focus-visible {
 
 .ui-annonces {
   position: absolute;
-  top: calc(var(--haut) + 66px);
+  top: calc(var(--haut) + 176px);
   left: var(--gauche);
   right: var(--droite);
   display: flex;
@@ -867,12 +868,28 @@ canvas:focus-visible {
 /* Le moment « Souvenir retrouvé » */
 
 .ui-moment {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 4;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: calc(var(--haut) + 24px) var(--droite) calc(var(--bas) + 24px) var(--gauche);
+  border: 0;
+  background: transparent;
+  color: var(--texte);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ui-moment[open] {
   display: grid;
   place-items: center;
-  padding: 80px var(--droite) 120px var(--gauche);
+}
+
+.ui-moment::backdrop {
+  background: transparent;
 }
 
 .ui-moment-voile {
@@ -955,9 +972,6 @@ canvas:focus-visible {
   color: var(--reussite);
 }
 
-.ui-moment.joue {
-  animation: ui-moment-sortie 600ms ease-in 4600ms forwards;
-}
 .joue .ui-moment-voile {
   animation: ui-fondu 500ms ease-out both;
 }
@@ -978,6 +992,12 @@ canvas:focus-visible {
 }
 .joue .ui-moment-annee {
   animation: ui-fondu 500ms ease-out 1300ms both;
+}
+.joue .ui-moment-recit {
+  animation: ui-monte 700ms var(--sortie) 1500ms both;
+}
+.joue .ui-moment-continuer {
+  animation: ui-fondu 500ms ease-out 2100ms both;
 }
 .joue .ui-moment-salle {
   animation: ui-monte 600ms var(--sortie) 1700ms both;
@@ -1195,162 +1215,6 @@ canvas:focus-visible {
   white-space: pre-line;
 }
 
-/* Plan */
-
-.ui-fenetre-plan {
-  width: min(760px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-}
-
-.ui-plan-cadre {
-  display: grid;
-  place-items: center;
-  height: min(46dvh, 420px);
-  margin-top: 8px;
-  padding: 8px;
-  border: 1px solid var(--filet);
-  background:
-    radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--pierre) 40%, transparent), transparent 70%),
-    var(--nuit);
-}
-
-.ui-plan-carte {
-  width: 100%;
-  height: 100%;
-}
-
-.ui-plan-salle {
-  cursor: pointer;
-}
-
-.ui-plan-forme {
-  fill: var(--pierre);
-  stroke: color-mix(in srgb, var(--texteDoux) 55%, transparent);
-  stroke-width: 0.035;
-  transition: fill 150ms ease-out;
-}
-
-.ui-plan-salle:hover .ui-plan-forme {
-  fill: color-mix(in srgb, var(--pierre) 70%, var(--texteDoux));
-}
-
-.ui-plan-salle.est-courante .ui-plan-forme {
-  fill: color-mix(in srgb, var(--souvenir) 26%, var(--pierre));
-  stroke: var(--souvenir);
-  stroke-width: 0.06;
-}
-
-.ui-plan-portes rect {
-  fill: var(--pierre);
-}
-
-.ui-plan-numero {
-  fill: var(--texte);
-  font-family: var(--police-titre);
-  font-size: 0.42px;
-  pointer-events: none;
-}
-
-.ui-plan-ici {
-  fill: var(--souvenir);
-}
-
-.ui-plan-fantome {
-  fill: var(--indice);
-}
-
-.ui-plan-fantome-onde {
-  fill: none;
-  stroke: var(--indice);
-  stroke-width: 0.03;
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: ui-onde 1.6s ease-out infinite;
-}
-
-.ui-plan-legende {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  margin-top: 10px;
-  color: var(--texteDoux);
-  font-size: 15px;
-}
-
-.ui-plan-legende-ici,
-.ui-plan-legende-fantome {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--souvenir);
-}
-
-.ui-plan-legende-fantome {
-  margin-left: 10px;
-  background: var(--indice);
-}
-
-.ui-plan-liste {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 0 16px;
-  margin-top: 12px;
-  padding: 0;
-  list-style: none;
-}
-
-.ui-plan-item {
-  display: grid;
-  grid-template-columns: 32px 1fr;
-  align-items: center;
-  column-gap: 10px;
-  width: 100%;
-  min-height: 52px;
-  padding: 6px 4px;
-  border: 0;
-  border-bottom: 1px solid var(--filet);
-  background: transparent;
-  color: var(--texte);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.ui-plan-item:hover {
-  background: color-mix(in srgb, var(--texteDoux) 10%, transparent);
-}
-
-.ui-plan-item-numero {
-  grid-row: span 2;
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 1px solid var(--filet-fort);
-  font-family: var(--police-titre);
-  font-variant-numeric: lining-nums;
-}
-
-.ui-plan-item.est-courante .ui-plan-item-numero {
-  border-color: var(--souvenir);
-  color: var(--souvenir);
-}
-
-.ui-plan-item-etat {
-  color: var(--texteDoux);
-  font-size: 14px;
-}
-
-.ui-plan-item.a-fantome .ui-plan-item-etat {
-  color: var(--indice);
-}
-
-.ui-plan-item.est-courante .ui-plan-item-etat {
-  color: var(--souvenir);
-}
-
 /* Comment jouer, À propos */
 
 .ui-fenetre-lecture .ui-fenetre-corps {
@@ -1418,7 +1282,6 @@ canvas:focus-visible {
     max-height: calc(100dvh - var(--haut) - 24px);
   }
 
-  .ui-fenetre-plan,
   .ui-fenetre-invitation {
     width: 100vw;
     max-width: 100vw;
@@ -1429,10 +1292,716 @@ canvas:focus-visible {
     border: 0;
     border-radius: 0;
   }
+}
 
-  .ui-fenetre-plan .ui-fenetre-fermer {
-    top: calc(var(--haut) + 4px);
-    right: max(8px, env(safe-area-inset-right));
+/* ───────── V2 : plan en direct, carnet par salle, tutoriel ───────── */
+
+.ui-temps {
+  grid-column: 1 / -1;
+  color: var(--texteDoux);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-bouton-son .ui-icone-muet,
+.ui-bouton-son[data-actif='non'] .ui-icone-son {
+  display: none;
+}
+
+.ui-bouton-son[data-actif='non'] .ui-icone-muet {
+  display: block;
+}
+
+.ui-bouton-son[data-actif='non'] {
+  color: var(--texteDoux);
+}
+
+.ui-menu-interrupteur {
+  justify-content: flex-start;
+}
+
+.ui-interrupteur {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 22px;
+  border: 1px solid var(--filet-fort);
+  border-radius: 11px;
+  background: var(--nuit);
+  transition: background-color 150ms ease-out;
+}
+
+.ui-interrupteur::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--texteDoux);
+  transition: translate 150ms ease-out, background-color 150ms ease-out;
+}
+
+[aria-checked='true'] > .ui-interrupteur {
+  border-color: var(--souvenir);
+  background: color-mix(in srgb, var(--souvenir) 25%, var(--nuit));
+}
+
+[aria-checked='true'] > .ui-interrupteur::after {
+  translate: 14px 0;
+  background: var(--souvenir);
+}
+
+/* Carte (mini et grande) */
+
+.ui-carte {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.ui-carte-forme {
+  fill: color-mix(in srgb, var(--pierre) 85%, var(--nuit));
+  stroke: color-mix(in srgb, var(--texteDoux) 50%, transparent);
+  stroke-width: 0.22;
+}
+
+.ui-carte-salle.est-courante .ui-carte-forme {
+  fill: color-mix(in srgb, var(--souvenir) 16%, var(--pierre));
+  stroke: var(--souvenir);
+  stroke-width: 0.35;
+}
+
+.ui-carte-portes rect {
+  fill: color-mix(in srgb, var(--pierre) 85%, var(--nuit));
+}
+
+.ui-carte-numero {
+  fill: var(--texteDoux);
+  font-family: var(--police-titre);
+  font-size: 1.9px;
+  pointer-events: none;
+}
+
+.ui-carte-point {
+  stroke: var(--nuit);
+  stroke-width: 0.2;
+}
+
+.ui-carte-point-reussite {
+  fill: var(--reussite);
+}
+
+.ui-carte-point-souvenir {
+  fill: var(--souvenir);
+}
+
+.ui-carte-point-ombre {
+  fill: var(--nuit);
+  stroke: color-mix(in srgb, var(--texteDoux) 70%, transparent);
+  stroke-width: 0.25;
+}
+
+.ui-carte-point-fantome {
+  fill: color-mix(in srgb, var(--fantome) 35%, transparent);
+  stroke: var(--fantome);
+  stroke-width: 0.25;
+  stroke-dasharray: 0.5 0.35;
+}
+
+.ui-carte-point.clignote {
+  fill: var(--indice);
+  stroke: var(--indice);
+  stroke-dasharray: none;
+  animation: ui-clignote 900ms ease-in-out infinite;
+}
+
+.ui-carte-onde {
+  fill: none;
+  stroke: var(--indice);
+  stroke-width: 0.25;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ui-onde 1.4s ease-out infinite;
+}
+
+.ui-carte-joueur {
+  fill: var(--texte);
+  pointer-events: none;
+}
+
+.ui-carte-joueur circle {
+  stroke: var(--nuit);
+  stroke-width: 0.3;
+}
+
+.ui-carte-regard {
+  fill: color-mix(in srgb, var(--texte) 22%, transparent);
+}
+
+.ui-carte-grand .ui-carte-salle {
+  cursor: pointer;
+}
+
+.ui-carte-grand .ui-carte-salle:focus {
+  outline: none;
+}
+
+.ui-carte-grand .ui-carte-salle:focus-visible .ui-carte-forme {
+  stroke: var(--souvenir);
+  stroke-width: 0.6;
+}
+
+@media (hover: hover) {
+  .ui-carte-grand .ui-carte-salle:hover .ui-carte-forme {
+    fill: color-mix(in srgb, var(--pierre) 65%, var(--texteDoux));
+  }
+}
+
+/* Mini-carte (téléphone) */
+
+.ui-minicarte {
+  position: absolute;
+  top: calc(var(--haut) + 60px);
+  right: var(--droite);
+  width: 132px;
+  height: 104px;
+  padding: 0;
+  border: 1px solid var(--filet-fort);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--nuit) 88%, transparent);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.4);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.ui-minicarte-etiquette {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  color: var(--texteDoux);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  pointer-events: none;
+}
+
+/* Panneau du plan (et du carnet sur grand écran) */
+
+.ui-panneau {
+  position: absolute;
+  top: calc(var(--haut) + 60px);
+  right: var(--droite);
+  bottom: var(--bas);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  width: min(calc(100vw - var(--gauche) - var(--droite)), 420px);
+  border: 1px solid var(--filet-fort);
+  border-radius: 6px;
+  background: var(--panneau-plein);
+  box-shadow: 0 20px 48px rgb(0 0 0 / 0.5);
+  transform: translateX(calc(100% + 32px));
+  visibility: hidden;
+  transition:
+    transform 320ms var(--sortie),
+    visibility 0s linear 320ms;
+}
+
+.ui-panneau[data-ouvert='oui'] {
+  transform: none;
+  visibility: visible;
+  transition:
+    transform 320ms var(--sortie),
+    visibility 0s;
+}
+
+.ui-panneau-plan {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ui-panneau-tete {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 4px 16px;
+}
+
+.ui-panneau-titre {
+  flex: 1;
+  font-family: var(--police-titre);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.ui-panneau-titre:focus {
+  outline: none;
+}
+
+.ui-panneau-replier {
+  border-color: transparent;
+  background: transparent;
+  color: var(--texteDoux);
+}
+
+.ui-panneau-replier .ui-icone-replier,
+[data-ecran='large'] .ui-panneau-replier .ui-icone-fermer {
+  display: none;
+}
+
+[data-ecran='large'] .ui-panneau-replier .ui-icone-replier {
+  display: block;
+}
+
+.ui-panneau-carte {
+  flex: 1;
+  min-height: 160px;
+  margin: 0 12px;
+  border: 1px solid var(--filet);
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--pierre) 35%, transparent), transparent 75%), var(--nuit);
+}
+
+.ui-carte-legende {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 8px 16px 12px;
+  color: var(--texteDoux);
+  font-size: 14px;
+}
+
+.ui-legende::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  vertical-align: 0;
+}
+
+.ui-legende-joueur::before {
+  background: var(--texte);
+}
+.ui-legende-reussite::before {
+  background: var(--reussite);
+}
+.ui-legende-souvenir::before {
+  background: var(--souvenir);
+}
+.ui-legende-ombre::before {
+  border: 1.5px solid var(--texteDoux);
+}
+.ui-legende-fantome::before {
+  border: 1.5px dashed var(--fantome);
+  background: color-mix(in srgb, var(--fantome) 35%, transparent);
+}
+
+.ui-panneau-carnet {
+  display: none;
+}
+
+.ui-onglet {
+  display: none;
+}
+
+/* Grand écran : panneau ouvert par défaut, plan en haut et carnet dessous. */
+@media (min-width: 900px) {
+  .ui-minicarte {
+    display: none;
+  }
+
+  .ui-panneau {
+    top: calc(var(--haut) + 64px);
+    width: 380px;
+  }
+
+  .ui-panneau-plan {
+    flex: none;
+  }
+
+  .ui-panneau-carte {
+    flex: none;
+    height: min(34dvh, 300px);
+  }
+
+  .ui-panneau-carnet {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    border-top: 1px solid var(--filet);
+  }
+
+  .ui-panneau-carnet .ui-carnet-contenu {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 0 16px 12px;
+  }
+
+  .ui-onglet {
+    position: absolute;
+    top: calc(var(--haut) + 64px);
+    right: var(--droite);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 14px 0 10px;
+    border: 1px solid var(--filet-fort);
+    border-radius: 3px;
+    background: var(--panneau);
+    color: var(--texte);
+    font: 700 16px var(--police-texte);
+    cursor: pointer;
+  }
+
+  [data-panneau='ouvert'] .ui-onglet,
+  [data-panneau='ouvert'] .ui-bouton-carnet {
+    display: none;
+  }
+
+  [data-ecran='large'][data-panneau='ouvert'] .ui-annonces {
+    right: calc(var(--droite) + 396px);
+  }
+
+  .ui-annonces {
+    top: calc(var(--haut) + 66px);
+  }
+}
+
+/* Carnet rangé par salle */
+
+.ui-carnet-section {
+  margin-bottom: 14px;
+}
+
+.ui-carnet-salle-titre {
+  margin: 0 0 2px;
+}
+
+.ui-carnet-salle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--filet-fort);
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-carnet-salle-texte {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.ui-carnet-salle-nom {
+  font-family: var(--police-titre);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+.ui-carnet-salle-par {
+  color: var(--texteDoux);
+  font-size: 14px;
+  font-style: italic;
+}
+
+.ui-carnet-aller {
+  color: var(--texteDoux);
+}
+
+.ui-carnet-ici {
+  padding: 2px 8px;
+  border: 1px solid var(--souvenir);
+  border-radius: 2px;
+  color: var(--souvenir);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.ui-carnet-salle.est-courante .ui-carnet-salle-nom {
+  color: var(--souvenir);
+}
+
+.ui-carnet-item-reussite {
+  --accent: var(--reussite);
+}
+
+.ui-carnet-item-souvenir {
+  --accent: var(--souvenir);
+}
+
+.ui-carnet-item-fantome {
+  --accent: var(--fantome);
+}
+
+.ui-carnet-item-fantome .ui-carnet-emoji {
+  color: var(--fantome);
+  font-family: var(--police-titre);
+  font-size: 22px;
+}
+
+.ui-carnet-item-fantome .ui-masque {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.ui-carnet-vide {
+  padding: 8px 4px;
+  color: var(--texteDoux);
+  font-size: 15px;
+}
+
+/* Toasts refermables */
+
+.ui-toast {
+  position: relative;
+}
+
+.ui-toast:has(.ui-toast-fermer) {
+  padding-right: 52px;
+}
+
+.ui-toast-fermer {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--texteDoux);
+}
+
+/* Cartel : récit d'un souvenir */
+
+.ui-cartel-recit {
+  margin: 16px 0 4px;
+  padding: 10px 0 0 14px;
+  border-left: 2px solid var(--souvenir);
+}
+
+.ui-cartel-recit blockquote {
+  margin: 4px 0 0;
+  font-family: var(--police-titre);
+  font-size: 17px;
+  font-style: italic;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+.ui-cartel-recit .ui-surtitre {
+  color: var(--souvenir);
+  font-size: 12px;
+}
+
+/* Moment « Souvenir retrouvé » : récit et bouton */
+
+.ui-moment-recit {
+  max-width: 34em;
+  margin-top: 18px;
+  font-family: var(--police-titre);
+  font-size: 19px;
+  font-style: italic;
+  line-height: 1.5;
+  text-wrap: pretty;
+  text-shadow: 0 1px 12px var(--nuit);
+}
+
+.ui-moment-continuer {
+  min-width: 180px;
+  min-height: 48px;
+  margin-top: 22px;
+}
+
+.ui-moment-voile {
+  position: fixed;
+  background: radial-gradient(ellipse 85% 70% at 50% 48%, color-mix(in srgb, var(--nuit) 90%, transparent), color-mix(in srgb, var(--nuit) 45%, transparent));
+}
+
+/* Intro : phrases de contexte */
+
+.ui-intro-phrase {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  max-width: 22em;
+  margin: auto;
+  padding: 0 24px;
+  color: var(--texte);
+  font-family: var(--police-titre);
+  font-size: clamp(24px, 6.4vw, 40px);
+  font-weight: 400;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+}
+
+.ui-intro-phrase.entre {
+  animation: ui-phrase 900ms var(--sortie) both;
+}
+
+.ui-intro.phrases .ui-intro-date {
+  opacity: 0;
+}
+
+.ui-intro-suite {
+  position: absolute;
+  left: var(--gauche);
+  bottom: calc(var(--bas) + 12px);
+  color: var(--texteDoux);
+  font-size: 14px;
+}
+
+/* Tutoriel */
+
+.ui-tuto {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.ui-tuto-anneau {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+}
+
+.ui-tuto[data-cible='non'] .ui-tuto-anneau {
+  display: none;
+}
+
+.ui-tuto-anneau::before,
+.ui-tuto-anneau::after {
+  content: '';
+  position: absolute;
+  left: -28px;
+  top: -28px;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--souvenir);
+  border-radius: 50%;
+  box-shadow: 0 0 16px color-mix(in srgb, var(--souvenir) 60%, transparent);
+  animation: ui-anneau 1.6s ease-out infinite;
+}
+
+.ui-tuto-anneau::after {
+  animation-delay: 0.8s;
+}
+
+.ui-tuto-bulle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: min(320px, calc(100vw - 24px));
+  padding: 12px 16px 14px;
+  border: 1px solid color-mix(in srgb, var(--souvenir) 60%, transparent);
+  border-radius: 4px;
+  background: var(--panneau-plein);
+  box-shadow: 0 14px 36px rgb(0 0 0 / 0.5);
+  will-change: transform;
+}
+
+.ui-tuto[data-cible='non'] .ui-tuto-bulle {
+  top: auto;
+  left: 50%;
+  bottom: calc(var(--bas) + 128px);
+  translate: -50% 0;
+}
+
+.ui-tuto-bulle .ui-surtitre {
+  font-size: 12px;
+  color: var(--souvenir);
+}
+
+.ui-tuto-texte {
+  margin-top: 2px;
+  text-wrap: pretty;
+}
+
+.ui-tuto-fleche {
+  position: absolute;
+  left: calc(var(--fleche, 50%) - 8px);
+  width: 16px;
+  height: 16px;
+  border: 1px solid color-mix(in srgb, var(--souvenir) 60%, transparent);
+  background: var(--panneau-plein);
+  rotate: 45deg;
+}
+
+.ui-tuto-bulle[data-cote='dessous'] .ui-tuto-fleche {
+  top: -9px;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.ui-tuto-bulle[data-cote='dessus'] .ui-tuto-fleche {
+  bottom: -9px;
+  border-top: 0;
+  border-left: 0;
+}
+
+.ui-tuto[data-cible='non'] .ui-tuto-fleche {
+  display: none;
+}
+
+.ui-tuto-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  margin-top: 12px;
+}
+
+.ui-tuto-actions .ui-bouton {
+  pointer-events: auto;
+}
+
+.ui-tuto-actions .ui-bouton-plein {
+  flex: 1 1 auto;
+}
+
+@keyframes ui-clignote {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes ui-anneau {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.5);
+  }
+}
+
+@keyframes ui-phrase {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(8px);
   }
 }
 
@@ -1612,15 +2181,25 @@ canvas:focus-visible {
     transform: none;
   }
 
-  .joue :is(.ui-moment-surtitre, .ui-moment-emoji, .ui-moment-filet, .ui-moment-titre, .ui-moment-annee, .ui-moment-salle),
+  .joue :is(.ui-moment-surtitre, .ui-moment-emoji, .ui-moment-filet, .ui-moment-titre, .ui-moment-annee, .ui-moment-salle, .ui-moment-recit, .ui-moment-continuer),
   .joue .ui-moment-emoji::before {
     animation: ui-fondu 300ms ease-out both;
   }
 
-  .ui-plan-fantome-onde {
+  .ui-carte-onde,
+  .ui-carte-point.clignote,
+  .ui-tuto-anneau::before,
+  .ui-tuto-anneau::after {
     animation: none;
-    opacity: 0.6;
-    transform: scale(1.8);
+  }
+
+  .ui-carte-onde {
+    opacity: 0.7;
+    transform: scale(2.2);
+  }
+
+  .ui-intro-phrase.entre {
+    animation: ui-fondu 300ms ease-out both;
   }
 
   .ui-jauge-remplie {

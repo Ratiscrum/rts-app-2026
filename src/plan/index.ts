@@ -24,22 +24,6 @@ const QUART_DE_TOUR: Record<Direction, Direction> = { n: 'e', e: 's', s: 'o', o:
 const cle = (c: Cellule): string => `${c.x},${c.z}`;
 const voisine = (c: Cellule, d: Direction): Cellule => ({ x: c.x + VECTEUR[d][0], z: c.z + VECTEUR[d][1] });
 
-// ───────────────────────────── Noms ─────────────────────────────
-
-/** « Le traducteur universel » → « Salle du traducteur universel ». */
-export function nomDeSalle(titre: string): string {
-  const t = titre.trim();
-  const article = /^(?:(Les|Le|La)\s+|L[’'])(\S.*)$/u.exec(t);
-  if (article) {
-    const [, art, reste] = article;
-    if (art === 'Les') return `Salle des ${reste}`;
-    if (art === 'Le') return `Salle du ${reste}`;
-    if (art === 'La') return `Salle de la ${reste}`;
-    return `Salle de l’${reste}`;
-  }
-  return `Salle « ${t} »`;
-}
-
 // ───────────────────────────── Géométrie ─────────────────────────────
 
 /** Un type de salle tourné de `rotation` quarts de tour (sens horaire vu de dessus), dans son repère local. */
@@ -154,10 +138,7 @@ export interface OeuvreAPlacer {
 }
 
 export interface DemandeSalle {
-  /** 's1', 's2'… */
-  id: string;
   souvenir: Id;
-  nom: string;
   /** Salle où le joueur a fait le lien : la nouvelle salle s'y emboîte si elle a de la place. */
   depuis: string;
   /** La première œuvre prend l'emplacement le plus éloigné de l'entrée, face au visiteur qui entre. */
@@ -167,7 +148,7 @@ export interface DemandeSalle {
 
 export interface PlanEnCours {
   readonly plan: Plan;
-  /** Emboîte une nouvelle salle et l'ajoute au plan (la salle d'accueil gagne une ouverture). */
+  /** Emboîte une nouvelle salle, « Salle n » d'identifiant `sn`, et l'ajoute au plan (la salle d'accueil gagne une ouverture). */
   emboiter(demande: DemandeSalle): Salle;
   /** Une nouvelle salle, quel que soit son type, peut s'emboîter sur `salle`. */
   peutAccueillir(salle: string): boolean;
@@ -324,7 +305,8 @@ export function nouveauPlan(hall: Hall): PlanEnCours {
   }
 
   function emboiter(d: DemandeSalle): Salle {
-    if (parId.has(d.id)) throw new Error(`Salle ${d.id} déjà bâtie`);
+    const numero = plan.salles.length;
+    const id = `s${numero}`;
     const depart = parId.has(d.depuis) ? d.depuis : 'hall';
     for (const hote of parcours(depart)) {
       // Le type est tiré, selon les poids, parmi ceux qui tiennent sur cette salle ; quand la place manque, c’est souvent un couloir.
@@ -333,24 +315,24 @@ export function nouveauPlan(hall: Hall): PlanEnCours {
         const type = tirerType(d.aleatoire, possibles.map((p) => p.type));
         const c = choisir(d.aleatoire, possibles.find((p) => p.type === type)?.liste ?? []);
         const salle = batir(
-          d.id,
+          id,
           c.pose,
-          { nom: d.nom, souvenir: d.souvenir, parent: c.parent },
+          { nom: `Salle ${numero}`, souvenir: d.souvenir, parent: c.parent },
           d.oeuvres,
           { cellule: c.porte.cellule, direction: c.porte.direction, versSalle: c.parent },
         );
         const parent = parId.get(c.parent) as Salle;
-        parent.ouvertures.push({ cellule: { ...c.portParent.cellule }, direction: c.portParent.direction, versSalle: d.id });
-        parent.pointsDeVue.push(pointDeVueSeuil(parent.id, c.portParent.cellule, c.portParent.direction, d.id));
+        parent.ouvertures.push({ cellule: { ...c.portParent.cellule }, direction: c.portParent.direction, versSalle: id });
+        parent.pointsDeVue.push(pointDeVueSeuil(parent.id, c.portParent.cellule, c.portParent.direction, id));
         plan.salles.push(salle);
-        poses.set(d.id, c.pose);
-        parId.set(d.id, salle);
-        for (const cell of salle.cellules) occupees.set(cle(cell), d.id);
+        poses.set(id, c.pose);
+        parId.set(id, salle);
+        for (const cell of salle.cellules) occupees.set(cle(cell), id);
         return salle;
       }
     }
     // Impossible : la salle la plus excentrée a toujours une porte libre vers l'extérieur.
-    throw new Error(`Aucune place pour la salle ${d.id}`);
+    throw new Error(`Aucune place pour la salle ${id}`);
   }
 
   const peutAccueillir = (salle: string): boolean => poses.has(salle) && TYPES_TIRABLES.some((t) => candidats(salle, t).length > 0);

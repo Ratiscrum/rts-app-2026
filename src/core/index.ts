@@ -17,7 +17,7 @@ import type {
   Salle,
 } from '../contracts';
 import { clePaire } from '../data/validation';
-import { nomDeSalle, nouveauPlan } from '../plan';
+import { nouveauPlan } from '../plan';
 import { choisirContenu, fantomes as fantomesPresents } from './contenu';
 import type { EtatContenu } from './contenu';
 import { indexer } from './donnees';
@@ -28,6 +28,13 @@ import { rediger } from './plaque';
 export const LONGUEUR_NOM = 40;
 export const NOM_PAR_DEFAUT = 'Le musée des souvenirs';
 const VERSION_INVITATION = 1;
+/** Au-delà (plus de 11 jours), une durée est tenue pour absurde. */
+export const DUREE_MAX = 1_000_000;
+
+/** Durée en secondes lue d'une sauvegarde ou d'une invitation : 0 si absente, négative, non finie ou absurde. */
+export function normaliserDuree(duree: unknown): number {
+  return typeof duree === 'number' && Number.isFinite(duree) && duree >= 0 && duree <= DUREE_MAX ? duree : 0;
+}
 
 /** Mots d'un cartel : découpé sur les espaces. */
 export function motsDuCartel(cartel: string): string[] {
@@ -57,7 +64,8 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
   const carnet: Id[] = [];
   const carnetSet = new Set<Id>();
   const revelations: Record<Id, number> = {};
-  let nom: string | null = depart.nom === null ? null : normaliserNom(depart.nom);
+  let nom: string | null = typeof depart.nom === 'string' ? normaliserNom(depart.nom) : null;
+  let duree = normaliserDuree(depart.duree);
   const ordres = new Map<Id, number[]>();
 
   const oeuvre = (id: Id): Oeuvre => {
@@ -86,9 +94,7 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
     retrouvesSet.add(souvenir);
     const rng = aleatoire(deriver(graine, 'salle', n));
     const contenu = choisirContenu(etatContenu(), souvenir, rng);
-    const oeuvre = index.parId.get(souvenir);
-    const nom = (oeuvre?.nature === 'souvenir' ? oeuvre.salle : undefined) ?? nomDeSalle(oeuvre?.titre ?? souvenir);
-    const salle = enCours.emboiter({ id: `s${n}`, souvenir, nom, depuis: salleDepart, oeuvres: contenu, aleatoire: rng });
+    const salle = enCours.emboiter({ souvenir, depuis: salleDepart, oeuvres: contenu, aleatoire: rng });
     placer(salle);
   }
 
@@ -169,6 +175,7 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
       carnet: [...carnet],
       revelations: { ...revelations },
       nom,
+      duree,
     }),
 
     plan: () => plan,
@@ -208,7 +215,7 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
     inaugurer(nouveauNom) {
       if (!partie.peutInaugurer()) throw new Error(`Inauguration possible dès ${SOUVENIRS_POUR_INAUGURER} souvenirs retrouvés`);
       nom = normaliserNom(nouveauNom);
-      return encoderInvitation(graine, retrouves, nom);
+      return encoderInvitation(graine, retrouves, nom, duree);
     },
 
     plaque() {
@@ -216,20 +223,25 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
         nom: nom ?? NOM_PAR_DEFAUT,
         souvenirs: retrouves.map((r) => oeuvre(r.souvenir).titre),
         salles: plan.salles.length,
+        duree,
       };
       return rediger(faits, aleatoire(deriver(graine, 'plaque', retrouves.length)));
+    },
+
+    compterTemps(secondes) {
+      if (Number.isFinite(secondes) && secondes > 0) duree = Math.min(DUREE_MAX, duree + secondes);
     },
   };
   return partie;
 }
 
-function encoderInvitation(graine: number, retrouves: Retrouve[], nom: string): string {
-  const json = JSON.stringify({ v: VERSION_INVITATION, g: graine, r: retrouves.map((r) => [r.souvenir, r.depuis]), n: nom });
+function encoderInvitation(graine: number, retrouves: Retrouve[], nom: string, duree: number): string {
+  const json = JSON.stringify({ v: VERSION_INVITATION, g: graine, r: retrouves.map((r) => [r.souvenir, r.depuis]), n: nom, d: Math.round(duree) });
   return `invitation=${encoderTexte(json)}`;
 }
 
 export const nouvellePartie: NouvellePartie = (donnees, graine) =>
-  creerPartie(donnees, { version: 1, graine: graine ?? nouvelleGraine(), retrouves: [], carnet: [], revelations: {}, nom: null });
+  creerPartie(donnees, { version: 1, graine: graine ?? nouvelleGraine(), retrouves: [], carnet: [], revelations: {}, nom: null, duree: 0 });
 
 export const reprendrePartie: ReprendrePartie = (donnees, etat) => creerPartie(donnees, etat);
 
@@ -245,7 +257,7 @@ export const lireInvitation: LireInvitation = (donnees, fragment) => {
     return null;
   }
   if (typeof brut !== 'object' || brut === null) return null;
-  const { v, g, r, n } = brut as Record<string, unknown>;
+  const { v, g, r, n, d } = brut as Record<string, unknown>;
   if (v !== VERSION_INVITATION) return null;
   if (typeof g !== 'number' || !Number.isInteger(g) || g < 0 || g > 0xffffffff) return null;
   if (typeof n !== 'string' || !Array.isArray(r)) return null;
@@ -263,11 +275,13 @@ export const lireInvitation: LireInvitation = (donnees, fragment) => {
     retrouves.push({ souvenir, depuis });
   }
 
-  const visite = creerPartie(donnees, { version: 1, graine: g, retrouves, carnet: [], revelations: {}, nom: n });
+  // Durée facultative : une valeur illisible vaut 0 sans rendre l'invitation invalide.
+  const duree = Math.floor(normaliserDuree(d));
+  const visite = creerPartie(donnees, { version: 1, graine: g, retrouves, carnet: [], revelations: {}, nom: n, duree });
   const retrouvesSet = new Set(retrouves.map((x) => x.souvenir));
   const carnet = visite
     .plan()
     .salles.flatMap((s) => s.socles.map((socle) => socle.oeuvre))
     .filter((id) => parId.get(id)?.nature === 'reussite' || retrouvesSet.has(id));
-  return { version: 1, graine: g, retrouves, carnet, revelations: {}, nom: normaliserNom(n) };
+  return { version: 1, graine: g, retrouves, carnet, revelations: {}, nom: normaliserNom(n), duree };
 };

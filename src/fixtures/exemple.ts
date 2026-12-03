@@ -24,8 +24,8 @@ export const DONNEES_EXEMPLE: JeuDeDonnees = {
     { id: 'ia-generative', nature: 'reussite', titre: 'L’IA générative grand public', annee: 2022, emoji: '🤖', etiquettes: ['intelligence', 'langage', 'information'], cartel: 'Des modèles de langage ouverts à tous écrivent, traduisent et expliquent : l’intelligence artificielle entre dans la vie quotidienne.', sources: ['https://fr.wikipedia.org/wiki/ChatGPT'] },
     { id: 'solaire-bon-marche', nature: 'reussite', titre: 'Le solaire bon marché', annee: 2020, emoji: '☀️', etiquettes: ['energie', 'soleil', 'climat'], cartel: 'Selon l’Agence internationale de l’énergie, le solaire offre désormais l’électricité la moins chère de l’histoire dans de nombreux pays.', sources: ['https://www.iea.org/reports/world-energy-outlook-2020'] },
     { id: 'accord-de-paris', nature: 'reussite', titre: 'L’Accord de Paris', annee: 2015, emoji: '🌍', etiquettes: ['climat', 'cooperation'], cartel: 'Presque tous les pays du monde s’engagent ensemble à limiter le réchauffement climatique bien en dessous de 2 °C.', sources: ['https://unfccc.int/process-and-meetings/the-paris-agreement'] },
-    { id: 'traducteur-universel', nature: 'souvenir', titre: 'Le traducteur universel', annee: 2029, emoji: '🤟', etiquettes: ['langage', 'communication', 'accessibilite'], cartel: 'Des lunettes traduisent en direct toutes les langues, langues des signes comprises : plus personne n’est exclu d’une conversation.' },
-    { id: 'eau-douce-pour-tous', nature: 'souvenir', titre: 'L’eau douce pour tous', annee: 2036, emoji: '💧', etiquettes: ['eau', 'soleil', 'cooperation'], cartel: 'Des dessalinisateurs solaires de la taille d’un frigo donnent de l’eau potable à chaque village côtier.' },
+    { id: 'traducteur-universel', nature: 'souvenir', titre: 'Le traducteur universel', annee: 2029, emoji: '🤟', etiquettes: ['langage', 'communication', 'accessibilite'], cartel: 'Des lunettes traduisent en direct toutes les langues, langues des signes comprises : plus personne n’est exclu d’une conversation.', recit: 'Je me souviens d’une grand-mère qui parlait en langue des signes avec son petit-fils à l’autre bout du monde. Les lunettes traduisaient tout, et personne ne restait à l’écart.' },
+    { id: 'eau-douce-pour-tous', nature: 'souvenir', titre: 'L’eau douce pour tous', annee: 2036, emoji: '💧', etiquettes: ['eau', 'soleil', 'cooperation'], cartel: 'Des dessalinisateurs solaires de la taille d’un frigo donnent de l’eau potable à chaque village côtier.', recit: 'Je me souviens d’un village au bord de la mer où plus personne ne marchait des heures pour aller chercher de l’eau. Une petite machine au soleil suffisait.' },
   ],
   recettes: [
     { a: 'smartphone', b: 'ia-generative', donne: 'traducteur-universel' },
@@ -78,7 +78,7 @@ const s1: Salle = {
   id: 's1',
   type: 'rotonde',
   forme: 'rotonde',
-  nom: 'Salle du traducteur universel',
+  nom: 'Salle 1',
   souvenir: 'traducteur-universel',
   parent: 'hall',
   cellules: [{ x: 2, z: 0 }, { x: 3, z: 0 }, { x: 2, z: 1 }, { x: 3, z: 1 }],
@@ -100,6 +100,7 @@ export const ETAT_EXEMPLE: EtatPartie = {
   carnet: ['smartphone', 'ia-generative', 'solaire-bon-marche', 'traducteur-universel'],
   revelations: { 'eau-douce-pour-tous': 3 },
   nom: null,
+  duree: 95,
 };
 
 export function oeuvreExemple(id: Id): Oeuvre {

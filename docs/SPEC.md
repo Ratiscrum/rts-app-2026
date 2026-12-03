@@ -8,13 +8,13 @@ Nuitudiant·e revenu·e de 2046, le **joueur** arrive dans un musée effacé. Il
 
 ## Déroulé
 
-1. **Intro** : 5 s au plus, sans texte à lire, passable au toucher ou au clavier. Flash et glitch « 4 décembre 2046 » → « 3 décembre 2026 ». Mouvement réduit : simple fondu.
-2. **Hall d'entrée** : les 3 réussites du hall sont dans le carnet d'office ; le fantôme du hall se retrouve en reliant deux d'entre elles. Aucun écran d'explication : une seule ligne d'aide discrète, « Touchez une œuvre pour la retenir, puis une autre pour les relier », qui disparaît au premier lien.
-3. **Lien** : toucher une œuvre trouvée ouvre son cartel avec « Retenir ». L'œuvre retenue reste affichée en bas de l'écran pendant les déplacements. Toucher une autre œuvre trouvée propose « Relier avec … ». Le carnet permet les mêmes gestes sans viser en 3D ; sa section « À retrouver » liste les fantômes présents (titre masqué, année visible) et ouvre leur cartel. Pendant l'animation d'un lien, « Relier » n'est pas proposé ; la partie est sauvegardée dès que le lien est fait, avant l'animation.
-4. **Retrouver** : fil de lumière entre les deux œuvres, le fantôme se matérialise (balayage lumineux de bas en haut), annonce « Souvenir retrouvé », puis la porte de la nouvelle salle s'ouvre (annonce « Une salle est née : … »).
-5. **Indice** : le fil se dissipe, le fantôme désigné grésille et brille, un mot de son cartel se révèle, annonce « Ces œuvres évoquent « énergie »… un fantôme grésille dans la salle … ».
-6. **Visite** : entrer dans une salle allume ses réussites dans l'ombre, qui rejoignent le carnet (annonce discrète).
-7. **Inauguration** : le bouton apparaît à 5 souvenirs retrouvés. Le joueur nomme son musée (40 caractères au plus), voit la plaque d'entrée et l'invitation (copier, partager), puis peut continuer à jouer.
+1. **Intro** : glitch « 4 décembre 2046 » → « 3 décembre 2026 », puis trois phrases plein écran passables (le monde de 2046 a tenu ; vos souvenirs s'effacent ; bâtissez le musée de ces innovations en reliant ce que vous savez). Mouvement réduit : fondus.
+2. **Hall d'entrée et tutoriel** : les 3 réussites du hall sont dans le carnet d'office ; le fantôme du hall se retrouve en reliant deux d'entre elles. À chaque arrivée sur la page qui démarre une nouvelle partie, un tutoriel guide ce premier lien (toucher le fantôme, lire ses étiquettes, relier les deux bonnes œuvres). Il ne se relance pas après « Recommencer » dans le même onglet ni sur une partie reprise, et ne disparaît définitivement que par une action explicite (« Ne plus afficher le tutoriel », interrupteur du menu). Sans tutoriel, une ligne d'aide persistante le remplace.
+3. **Lien** : toucher une œuvre trouvée ouvre son cartel avec « Relier… », qui en fait l'œuvre retenue (affichée en bas de l'écran pendant les déplacements). Ensuite, toucher une autre œuvre trouvée, en 3D ou dans le carnet, fait le lien tout de suite. Fermer un cartel ramène au centre de la salle, regard vers l'œuvre quittée. Pendant l'animation d'un lien, aucun nouveau lien n'est possible ; la partie est sauvegardée dès que le lien est fait.
+4. **Retrouver** : fil de lumière entre les deux œuvres, le fantôme se matérialise (balayage lumineux de bas en haut), puis le moment « Souvenir retrouvé » affiche le récit du souvenir jusqu'au toucher de « Continuer », pendant que la porte de la nouvelle salle s'ouvre.
+5. **Indice** : le fil se dissipe, le fantôme désigné grésille et clignote sur le plan, un mot de son cartel se révèle ; l'annonce dit « vous brûlez » quand l'une des deux œuvres sert vraiment à ce fantôme, et reste affichée jusqu'au lien suivant. Les étiquettes du fantôme (visibles dans son cartel et le carnet) disent quoi chercher.
+6. **Visite** : entrer dans une salle allume ses réussites dans l'ombre, qui rejoignent le carnet (annonce discrète). Le plan, toujours visible, sert à aller d'un toucher dans n'importe quelle salle ; le carnet, rangé par salle, aussi.
+7. **Inauguration** : le bouton apparaît à 5 souvenirs retrouvés. Le joueur nomme son musée (40 caractères au plus), voit la plaque d'entrée (avec son temps de visite) et l'invitation (copier, partager), puis peut continuer à jouer. Le temps de visite s'affiche dans la barre haute ; une ambiance sonore et des sons de lien, générés dans le navigateur, se coupent d'un bouton.
 8. **Visite d'une invitation** : le musée est reconstruit à l'identique, en lecture seule, sans liens possibles. Bandeau « Vous visitez « nom » » et bouton « Créer mon propre musée ».
 9. **Reprise** : la partie est sauvegardée dans le navigateur après chaque changement et reprise au chargement (sauf si l'adresse contient une invitation). Le menu propose « Recommencer », avec confirmation dans l'interface.
 
@@ -35,7 +35,7 @@ Tout est déterministe : chaque tirage vient de `src/aleatoire.ts`, avec une gra
 Découpé sur les espaces. Visibles d'office : les mots de 3 caractères ou moins. Les autres se révèlent un par un, dans un ordre tiré avec une graine dérivée du fantôme. Titre masqué, année visible. Un souvenir retrouvé est entièrement visible.
 
 ### Naissance d'une salle
-Quand un souvenir S est retrouvé depuis la salle P, une salle nommée d'après S (« Salle du traducteur universel ») s'emboîte sur P ; si P n'a plus de place, sur la salle la plus proche de P dans le graphe des portes qui en a. Son contenu :
+Quand un souvenir S est retrouvé depuis la salle P, une salle numérotée dans l'ordre d'ouverture (« Salle 1 », « Salle 2 »…, « ouverte par » S) s'emboîte sur P ; si P n'a plus de place, sur la salle la plus proche de P dans le graphe des portes qui en a. S reste exposé là où son fantôme se trouvait. Son contenu :
 - S, s'il n'était dans aucune salle ;
 - jusqu'à 2 nouveaux fantômes choisis parmi les souvenirs pas encore placés ;
 - jusqu'à 2 réussites pas encore placées, d'abord celles qui manquent aux recettes des nouveaux fantômes.
@@ -61,8 +61,8 @@ Possible dès `SOUVENIRS_POUR_INAUGURER` souvenirs retrouvés. Invitation : `inv
 ## Interface 2D (`src/ui`)
 
 - **Mobile d'abord**, portrait 360 px minimum, paysage supporté, zones de sécurité (`env(safe-area-inset-*)`), aucun survol nécessaire, cibles ≥ 44 px, texte courant ≥ 16 px.
-- **Éléments** : barre haute (progression « Souvenirs 3 / 40 », bouton plan, menu « Comment jouer », « À propos », « Recommencer » ; en visite, sans « Recommencer »), œuvre retenue en bas (avec ✕ pour la lâcher), bouton carnet, feuille du bas pour le cartel et le carnet, annonces en haut, plan en surimpression (salles, salle courante, salles où grésille un fantôme ; toucher une salle pour y aller), fenêtres d'inauguration, d'invitation et de confirmation.
-- **Cartel** : emoji, titre, année, texte ; pour une réussite, ses étiquettes et un lien « Source » ; pour un fantôme, titre et mots masqués par des ▒ de la longueur du mot.
+- **Éléments** : barre haute (progression « Souvenirs 3 / 40 », temps de visite, bouton son, menu « Comment jouer », « À propos », « Afficher le tutoriel », « Recommencer » ; en visite, sans « Recommencer »), plan de navigation en direct toujours visible (mini-carte en haut à droite sur téléphone, agrandie au toucher ; panneau de droite sur ordinateur ; aucune action sur les œuvres), œuvre retenue en bas (avec ✕ pour la lâcher), carnet rangé par salle (fantômes puis œuvres trouvées, avec leurs étiquettes), feuille du cartel, annonces, fenêtres d'inauguration, d'invitation et de confirmation, bulle du tutoriel.
+- **Cartel** : emoji, titre, année, texte ; pour une réussite, ses étiquettes et un lien « Source » ; pour un souvenir trouvé, son récit ; pour un fantôme, titre et mots masqués par des ▒ de la longueur du mot, et ses étiquettes visibles.
 - **Typographie** : Fraunces (titres) et Atkinson Hyperlegible (texte), auto-hébergées via `@fontsource`. Couleurs : variables CSS tirées de `palette.ts`.
 - **Accessibilité** : tout se joue au clavier et au lecteur d'écran via le carnet et le plan ; focus visible et piégé dans les fenêtres, Échap ferme ; annonces dans une région `aria-live` ; contraste AA ; `prefers-reduced-motion` respecté.
 

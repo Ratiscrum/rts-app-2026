@@ -50,6 +50,12 @@ export interface Architecture {
   groupe: THREE.Group;
   sol: THREE.Mesh;
   murs: THREE.Mesh;
+  /** Zones invisibles des repères au sol : anneaux (genre 'pv') et flèches de porte (genre 'porte'). */
+  reperes: THREE.Mesh[];
+  /** Anneaux au sol, un par point de vue (hors seuils de porte), dans l'ordre de `idsAnneaux`. */
+  anneaux: THREE.InstancedMesh;
+  idsAnneaux: string[];
+  positionsAnneaux: THREE.Vector3[];
   liberer(): void;
 }
 
@@ -239,7 +245,7 @@ function placerNom(salle: Salle, e: Emprise, rotonde: { cx: number; cz: number; 
   return { x: ox + dx * (t - recul), z: oz + dz * (t - recul), angle: Math.atan2(-dx, -dz), largeur };
 }
 
-export function construireArchitecture(salle: Salle, portes: PorteLocale[], mats: Materiaux, mobile: boolean): Architecture {
+export function construireArchitecture(salle: Salle, portes: PorteLocale[], mats: Materiaux, mobile: boolean, sousTitre: string | null): Architecture {
   const groupe = new THREE.Group();
   groupe.name = `architecture:${salle.id}`;
   const e = empriseDe(salle);
@@ -276,18 +282,18 @@ export function construireArchitecture(salle: Salle, portes: PorteLocale[], mats
   // Nom de la salle.
   const canvas = document.createElement('canvas');
   canvas.width = 2048;
-  canvas.height = 256;
-  peindreNom(canvas, salle.nom);
+  canvas.height = 384;
+  peindreNom(canvas, salle.nom, sousTitre);
   const texNom = new THREE.CanvasTexture(canvas);
   texNom.colorSpace = THREE.SRGBColorSpace;
   texNom.anisotropy = 4;
   void document.fonts?.ready.then(() => {
-    peindreNom(canvas, salle.nom);
+    peindreNom(canvas, salle.nom, sousTitre);
     texNom.needsUpdate = true;
   });
   const lieu = placerNom(salle, e, rotonde);
   const matNom = new THREE.MeshBasicMaterial({ map: texNom, transparent: true, depthWrite: false, toneMapped: false });
-  const nom = new THREE.Mesh(new THREE.PlaneGeometry(lieu.largeur, lieu.largeur / 8), matNom);
+  const nom = new THREE.Mesh(new THREE.PlaneGeometry(lieu.largeur, (lieu.largeur * 384) / 2048), matNom);
   nom.position.set(lieu.x, HAUTEUR_PORTE + 0.85, lieu.z);
   nom.rotation.y = lieu.angle;
 
@@ -311,7 +317,38 @@ export function construireArchitecture(salle: Salle, portes: PorteLocale[], mats
   const poussiere = new THREE.Points(geoPoussiere, mats.poussiere);
   poussiere.frustumCulled = false;
 
-  groupe.add(sol, mMurs, mLiseres, nom, poussiere);
+  // Repères façon Street View : un anneau par point de vue, une flèche au sol devant chaque porte.
+  const pvs = salle.pointsDeVue.filter((p) => !p.versSalle);
+  const anneaux = new THREE.InstancedMesh(mats.geo.anneauSol, mats.repere, Math.max(1, pvs.length));
+  anneaux.count = pvs.length;
+  anneaux.frustumCulled = false;
+  const reperes: THREE.Mesh[] = [];
+  const positionsAnneaux = pvs.map((p) => new THREE.Vector3(p.position[0], 0.014, p.position[2]));
+  const m = new THREE.Matrix4();
+  positionsAnneaux.forEach((p, i) => {
+    anneaux.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z));
+    const zone = new THREE.Mesh(mats.geo.zoneRepere, mats.invisible);
+    zone.position.set(p.x, 0, p.z);
+    zone.userData = { genre: 'pv', id: pvs[i]!.id, repere: 'anneau' };
+    reperes.push(zone);
+  });
+  const fleches = new THREE.InstancedMesh(mats.geo.fleche, mats.repere, Math.max(1, portes.length));
+  fleches.count = portes.length;
+  fleches.frustumCulled = false;
+  const q = new THREE.Quaternion();
+  const axe = new THREE.Vector3(0, 1, 0);
+  portes.forEach((p, i) => {
+    const angle = Math.atan2(-p.nx, -p.nz);
+    const pos = new THREE.Vector3(p.cx - p.nx * 1.4, 0.016, p.cz - p.nz * 1.4);
+    fleches.setMatrixAt(i, m.compose(pos, q.setFromAxisAngle(axe, angle), new THREE.Vector3(1, 1, 1)));
+    const zone = new THREE.Mesh(mats.geo.zoneRepere, mats.invisible);
+    zone.position.set(pos.x, 0, pos.z);
+    zone.rotation.y = angle;
+    zone.userData = { genre: 'porte', cle: p.cle, repere: 'fleche' };
+    reperes.push(zone);
+  });
+
+  groupe.add(sol, mMurs, mLiseres, nom, poussiere, anneaux, fleches, ...reperes);
   groupe.traverse((o) => {
     o.updateMatrix();
     o.matrixAutoUpdate = false;
@@ -321,6 +358,10 @@ export function construireArchitecture(salle: Salle, portes: PorteLocale[], mats
     groupe,
     sol,
     murs: mMurs,
+    reperes,
+    anneaux,
+    idsAnneaux: pvs.map((p) => p.id),
+    positionsAnneaux,
     liberer() {
       geoMurs.dispose();
       mLiseres.geometry.dispose();
@@ -329,6 +370,8 @@ export function construireArchitecture(salle: Salle, portes: PorteLocale[], mats
       matNom.dispose();
       texNom.dispose();
       geoPoussiere.dispose();
+      anneaux.dispose();
+      fleches.dispose();
     },
   };
 }

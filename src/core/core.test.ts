@@ -4,12 +4,12 @@ import type { EtatPartie, Id, JeuDeDonnees, Partie } from '../contracts';
 import { DONNEES } from '../data';
 import { valider } from '../data/validation';
 import { DONNEES_EXEMPLE } from '../fixtures/exemple';
-import { nomDeSalle } from '../plan';
 import { defautsDuPlan } from '../plan/verifier';
 import { acces, invariantTenu } from './contenu';
 import type { EtatContenu } from './contenu';
 import { indexer } from './donnees';
-import { LONGUEUR_NOM, lireInvitation, motsDuCartel, nouvellePartie, reprendrePartie } from './index';
+import { DUREE_MAX, LONGUEUR_NOM, lireInvitation, motsDuCartel, nouvellePartie, reprendrePartie } from './index';
+import { formaterDuree } from './plaque';
 import { depuisBase64url, encoderTexte, versBase64url } from './invitation';
 import { jeuSynthetique } from './jeu-synthetique';
 import { simulerPartie } from './simulation';
@@ -85,8 +85,7 @@ function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inatte
       expect(s.id).toBe(`s${av.salles}`);
       expect(apres.salles).toBe(av.salles + 1);
       expect(s.souvenir).toBe(recette.donne);
-      const donne = p.oeuvre(recette.donne);
-      expect(s.nom).toBe((donne.nature === 'souvenir' ? donne.salle : undefined) ?? nomDeSalle(donne.titre));
+      expect(s.nom).toBe(`Salle ${av.salles}`);
       expect(p.etat().retrouves.at(-1)).toEqual({ souvenir: recette.donne, depuis: coup.depuis });
       expect(apres.carnet).toContain(recette.donne);
       expect(p.etatVisuel(recette.donne)).toBe('trouvee');
@@ -130,6 +129,7 @@ function jouerEtVerifier(donnees: JeuDeDonnees, graine: number, stats?: { inatte
       const presents = [...av.placees].filter((id) => index.parId.get(id)?.nature === 'souvenir' && !av.retrouves.has(id));
       expect(presents).toContain(resultat.fantome);
       expect(score(resultat.fantome)).toBe(Math.max(...presents.map(score)));
+      expect(resultat.proche).toBe(score(resultat.fantome) >= 10);
       expect(p.etatVisuel(resultat.fantome)).toBe('fantome');
       expect(p.plan().salles.find((s) => s.id === resultat.salle)?.socles.some((so) => so.oeuvre === resultat.fantome)).toBe(true);
       expect(resultat.etiquettesCommunes.map((e) => e.id)).toEqual(p.oeuvre(resultat.fantome).etiquettes.filter((e) => etiq.has(e)));
@@ -198,7 +198,7 @@ describe('début de partie', () => {
   const { hall } = SYNTHETIQUE;
 
   it('le carnet contient les 3 réussites du hall, le hall montre son fantôme', () => {
-    expect(p.etat()).toEqual({ version: 1, graine: 42, retrouves: [], carnet: [...hall.reussites], revelations: {}, nom: null });
+    expect(p.etat()).toEqual({ version: 1, graine: 42, retrouves: [], carnet: [...hall.reussites], revelations: {}, nom: null, duree: 0 });
     expect(p.plan().salles).toHaveLength(1);
     expect(p.etatVisuel(hall.fantome)).toBe('fantome');
     for (const r of hall.reussites) expect(p.etatVisuel(r)).toBe('trouvee');
@@ -225,7 +225,7 @@ describe('début de partie', () => {
     expect(r.genre).toBe('retrouve');
     if (r.genre !== 'retrouve') return;
     expect(r.souvenir).toBe(hall.fantome);
-    expect(r.nouvelleSalle).toMatchObject({ id: 's1', parent: 'hall', souvenir: hall.fantome, nom: 'Salle du souvenir numéro 0' });
+    expect(r.nouvelleSalle).toMatchObject({ id: 's1', parent: 'hall', souvenir: hall.fantome, nom: 'Salle 1' });
     expect(q.plan().salles[0]?.ouvertures).toEqual([expect.objectContaining({ versSalle: 's1' })]);
     expect(q.etat().retrouves).toEqual([{ souvenir: hall.fantome, depuis: 'hall' }]);
     expect(q.etat().carnet).toEqual([...hall.reussites, hall.fantome]);
@@ -256,6 +256,7 @@ describe('début de partie', () => {
 });
 
 describe('indice', () => {
+  const RECIT = 'Je me souviens de ce souvenir d’essai : il servait à vérifier les indices, mot après mot, dans un musée minuscule.';
   /** Jeu minimal : le hall (a + b → f0), puis f1 et f2 aux recettes connues. */
   const PETIT: JeuDeDonnees = {
     etiquettes: ['eau', 'feu', 'air', 'terre', 'bois'].map((id) => ({ id, libelle: id })),
@@ -270,9 +271,9 @@ describe('indice', () => {
         emoji: '🏆',
         sources: ['https://example.org'],
       })),
-      { id: 'f0', nature: 'souvenir', titre: 'Le premier', annee: 2030, cartel: 'Le souvenir du hall attend dans la lumière bleue.', etiquettes: ['eau', 'air'], emoji: '🔮' },
-      { id: 'f1', nature: 'souvenir', titre: 'Le deuxième', annee: 2031, cartel: 'Un souvenir lointain demande deux réussites précises.', etiquettes: ['terre', 'bois'], emoji: '🔮' },
-      { id: 'f2', nature: 'souvenir', titre: 'Le troisième', annee: 2032, cartel: 'Un autre souvenir partage le feu avec une réussite.', etiquettes: ['feu', 'terre'], emoji: '🔮' },
+      { id: 'f0', nature: 'souvenir', titre: 'Le premier', annee: 2030, cartel: 'Le souvenir du hall attend dans la lumière bleue.', etiquettes: ['eau', 'air'], emoji: '🔮', recit: RECIT },
+      { id: 'f1', nature: 'souvenir', titre: 'Le deuxième', annee: 2031, cartel: 'Un souvenir lointain demande deux réussites précises.', etiquettes: ['terre', 'bois'], emoji: '🔮', recit: RECIT },
+      { id: 'f2', nature: 'souvenir', titre: 'Le troisième', annee: 2032, cartel: 'Un autre souvenir partage le feu avec une réussite.', etiquettes: ['feu', 'terre'], emoji: '🔮', recit: RECIT },
     ],
     recettes: [
       { a: 'a', b: 'b', donne: 'f0' },
@@ -356,6 +357,7 @@ describe('déterminisme et reprise', () => {
       const etat = partie.etat();
       const reprise = reprendrePartie(d, JSON.parse(JSON.stringify(etat)) as EtatPartie);
       expect(reprise.plan()).toEqual(partie.plan());
+      expect(reprise.plan().salles.map((s) => s.nom)).toEqual(['Hall d’entrée', ...etat.retrouves.map((_, i) => `Salle ${i + 1}`)]);
       expect(reprise.etat()).toEqual(etat);
       for (const o of d.oeuvres) {
         expect(reprise.etatVisuel(o.id)).toBe(partie.etatVisuel(o.id));
@@ -501,6 +503,74 @@ describe('inauguration, plaque et invitation', () => {
       expect(un).not.toMatch(/undefined|NaN|répartis|(un|deux) souvenirs|le plus récent/);
       expect(un).toContain(`«\u00a0${p.oeuvre(d.hall.fantome).titre}\u00a0»`);
     }
+  });
+});
+
+describe('temps de visite', () => {
+  const d = jeuSynthetique(2);
+
+  it('compterTemps cumule les secondes et ignore les valeurs négatives ou non finies', () => {
+    const p = nouvellePartie(d, 4);
+    p.compterTemps(12.5);
+    p.compterTemps(30);
+    for (const x of [-5, 0, Number.NaN, Infinity, -Infinity]) p.compterTemps(x);
+    expect(p.etat().duree).toBe(42.5);
+    p.compterTemps(DUREE_MAX * 2);
+    expect(p.etat().duree).toBe(DUREE_MAX);
+  });
+
+  it('une sauvegarde sans durée (ancienne) ou à la durée invalide vaut 0, sans changer le plan', () => {
+    const { partie } = simulerPartie(d, 9, { retrouves: 6 });
+    partie.compterTemps(100);
+    const etat = partie.etat();
+    const { duree: _ignoree, ...ancienne } = etat;
+    const reprise = reprendrePartie(d, ancienne as EtatPartie);
+    expect(reprise.etat()).toEqual({ ...etat, duree: 0 });
+    expect(reprise.plan()).toEqual(partie.plan());
+    for (const duree of [-1, Number.NaN, Infinity, DUREE_MAX + 1, '60' as unknown as number]) expect(reprendrePartie(d, { ...etat, duree }).etat().duree).toBe(0);
+    expect(reprendrePartie(d, etat).etat().duree).toBe(100);
+  });
+
+  it('l’invitation transporte la durée, arrondie à la seconde', () => {
+    const { partie } = simulerPartie(d, 9, { retrouves: 6 });
+    partie.compterTemps(432.4);
+    const visite = lireInvitation(d, partie.inaugurer('Durée'));
+    expect(visite?.duree).toBe(432);
+    expect(reprendrePartie(d, visite!).plaque()).toBe(partie.plaque());
+  });
+
+  it('une durée absente ou invalide dans l’invitation vaut 0, l’invitation reste lisible', () => {
+    const { partie } = simulerPartie(d, 9, { retrouves: 6 });
+    const r = partie.etat().retrouves.map((x) => [x.souvenir, x.depuis]);
+    const lire = (extra: Record<string, unknown>) => lireInvitation(d, `invitation=${encoderTexte(JSON.stringify({ v: 1, g: 9, r, n: 'x', ...extra }))}`);
+    expect(lire({})?.duree).toBe(0);
+    expect(lire({ d: 75 })?.duree).toBe(75);
+    expect(lire({ d: 75.9 })?.duree).toBe(75);
+    for (const mauvaise of [-3, 1e300, DUREE_MAX + 1, '75', null, [], {}]) {
+      const visite = lire({ d: mauvaise });
+      expect(visite, String(mauvaise)).not.toBeNull();
+      expect(visite?.duree).toBe(0);
+    }
+    // JSON ne sait pas écrire NaN ni Infinity : un texte forgé « d: Infinity » n'est pas du JSON.
+    expect(lireInvitation(d, `invitation=${encoderTexte(`{"v":1,"g":9,"r":[],"n":"x","d":Infinity}`)}`)).toBeNull();
+  });
+
+  it('la plaque mentionne le temps de visite dans une phrase', () => {
+    expect(formaterDuree(0)).toBe('0\u00a0s');
+    expect(formaterDuree(42)).toBe('42\u00a0s');
+    expect(formaterDuree(432.4)).toBe('7\u00a0min 12\u00a0s');
+    expect(formaterDuree(420)).toBe('7\u00a0min');
+    expect(formaterDuree(3600)).toBe('1\u00a0h');
+    expect(formaterDuree(3600 + 5 * 60 + 12)).toBe('1\u00a0h 5\u00a0min');
+    for (let g = 0; g < 20; g++) {
+      const { partie } = simulerPartie(d, g, { retrouves: g % 2 ? 1 : 6 });
+      expect(partie.plaque()).not.toMatch(/de visite/);
+      partie.compterTemps(432);
+      expect(partie.plaque()).toMatch(/ 7\u00a0min 12\u00a0s de visite/);
+    }
+    const vide = nouvellePartie(d, 1);
+    vide.compterTemps(30);
+    expect(vide.plaque()).not.toMatch(/de visite/);
   });
 });
 

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Son du musée</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; background: #070b1a; color: #eef1ff; font: 14px/1.4 system-ui, sans-serif; }
+      header { padding: 12px 16px 0; }
+      h1 { margin: 0; font-size: 18px; font-weight: 600; }
+      header p { margin: 4px 0 0; color: #a9b3d9; font-size: 12px; }
+      .rangee { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px 0; }
+      button { font: inherit; color: inherit; background: #1b2342; border: 1px solid #2a3360; border-radius: 6px; padding: 8px 12px; min-height: 44px; cursor: pointer; }
+      button:disabled { opacity: 0.5; cursor: default; }
+      #activer { background: #2a3360; border-color: #8aa4ff; }
+      #etat { padding: 12px 16px; color: #a9b3d9; font-size: 12px; min-height: 1.4em; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Son du musée</h1>
+      <p>Nappe d’ambiance et effets générés avec la Web Audio API. Activez le son, puis déclenchez chaque effet.</p>
+    </header>
+    <div class="rangee">
+      <button id="activer" type="button">Activer</button>
+      <button id="couper" type="button" disabled>Couper</button>
+    </div>
+    <div class="rangee" id="effets"></div>
+    <p id="etat" aria-live="polite">Son inactif.</p>
+    <script type="module" src="./son.ts"></script>
+  </body>
+</html>

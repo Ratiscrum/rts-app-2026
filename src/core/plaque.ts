@@ -12,6 +12,16 @@ function compter(n: number, singulier: string, pluriel: string): string {
 
 const majuscule = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
+/** « 42 s », « 7 min 12 s », « 1 h 5 min » : secondes arrondies, sans les secondes au-delà d'une heure. */
+export function formaterDuree(secondes: number): string {
+  const total = Math.round(secondes);
+  const h = Math.floor(total / 3600);
+  const min = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const parties = h > 0 ? [h && `${h}${NBSP}h`, min && `${min}${NBSP}min`] : [min && `${min}${NBSP}min`, s && `${s}${NBSP}s`];
+  return parties.filter(Boolean).join(' ') || `0${NBSP}s`;
+}
+
 /** Les titres sont cités entre guillemets : certains sont des phrases (« Les coraux refleurissent »). */
 const cite = (s: string): string => `«${NBSP}${s}${NBSP}»`;
 
@@ -20,6 +30,8 @@ export interface FaitsPlaque {
   /** Titres des souvenirs retrouvés, dans l'ordre. */
   souvenirs: string[];
   salles: number;
+  /** Temps de visite, en secondes. */
+  duree: number;
 }
 
 /** Texte de la plaque d'entrée : une phrase tirée de chaque groupe de modèles. */
@@ -33,14 +45,17 @@ export function rediger(f: FaitsPlaque, rng: Aleatoire): string {
 
   const ouvertures = [`${nom} ouvre ses portes.`, `Bienvenue dans ${nom}.`, `Vous entrez dans ${nom}.`];
 
+  const temps = formaterDuree(f.duree);
   let corps: string[];
   let parcours: string[];
+  let visite: string[] = [];
   if (n === 0) {
     corps = ['Son hall attend encore son premier souvenir.', `Aucun souvenir n’y a encore été retrouvé${NBSP}: tout reste à rebâtir.`];
     parcours = [];
   } else if (n === 1) {
     corps = ['Un premier souvenir de l’avenir y a été arraché à l’oubli.', 'On y a retrouvé un premier souvenir venu de 2046.'];
     parcours = [`Tout a commencé par ${premier}.`, `Le premier souvenir retrouvé${NBSP}: ${premier}.`];
+    visite = [`Il est apparu après ${temps} de visite.`, `Il a fallu ${temps} de visite pour le faire revenir.`];
   } else {
     corps = [
       `${majuscule(souvenirs)} de l’avenir y ont été arrachés à l’oubli, répartis en ${salles}.`,
@@ -52,7 +67,14 @@ export function rediger(f: FaitsPlaque, rng: Aleatoire): string {
       `Le premier souvenir retrouvé fut ${premier}, le plus récent ${dernier}.`,
       `De ${premier} à ${dernier}, chaque salle raconte une avancée que nous pouvons encore bâtir.`,
     ];
+    visite = [
+      `Ce musée a été rebâti après ${temps} de visite.`,
+      `Il a fallu ${temps} de visite pour le rebâtir.`,
+      `Sa reconstruction a demandé ${temps} de visite.`,
+    ];
   }
+  // Une durée qui s'arrondit à zéro n'est pas mentionnée.
+  if (Math.round(f.duree) === 0) visite = [];
 
   const clotures = [
     `Entrez${NBSP}: l’avenir se souvient de vous.`,
@@ -60,7 +82,7 @@ export function rediger(f: FaitsPlaque, rng: Aleatoire): string {
     `Prenez votre temps${NBSP}: ici, chaque œuvre attend qu’on la relie à une autre.`,
   ];
 
-  return [ouvertures, corps, parcours, clotures]
+  return [ouvertures, corps, visite, parcours, clotures]
     .filter((groupe) => groupe.length)
     .map((groupe) => choisir(rng, groupe))
     .join(' ');

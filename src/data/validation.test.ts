@@ -11,6 +11,8 @@ describe('jeu de données', () => {
   });
 });
 
+const RECIT = 'Je me souviens d’un souvenir de test : assez long pour respecter la règle de longueur du récit, sans plus.';
+
 describe('valider', () => {
   const copie = (): JeuDeDonnees => structuredClone(DONNEES);
 
@@ -22,13 +24,13 @@ describe('valider', () => {
 
   it('refuse un souvenir impossible à retrouver', () => {
     const d = copie();
-    d.oeuvres.push({ id: 'orphelin', nature: 'souvenir', titre: 'Orphelin', annee: 2040, cartel: 'Un souvenir sans aucune recette pour le retrouver.', etiquettes: ['climat', 'eau'], emoji: '🫥' });
+    d.oeuvres.push({ id: 'orphelin', nature: 'souvenir', titre: 'Orphelin', annee: 2040, cartel: 'Un souvenir sans aucune recette pour le retrouver.', etiquettes: ['climat', 'eau'], emoji: '🫥', recit: RECIT });
     expect(valider(d).erreurs.join('\n')).toMatch(/aucune recette/);
   });
 
   it('refuse un souvenir qui précède ses ingrédients', () => {
     const d = copie();
-    d.oeuvres.push({ id: 'trop-tot', nature: 'souvenir', titre: 'Trop tôt', annee: 2027, cartel: 'Un souvenir daté avant le souvenir qui le fait naître.', etiquettes: ['eau', 'climat'], emoji: '⏳' });
+    d.oeuvres.push({ id: 'trop-tot', nature: 'souvenir', titre: 'Trop tôt', annee: 2027, cartel: 'Un souvenir daté avant le souvenir qui le fait naître.', etiquettes: ['eau', 'climat'], emoji: '⏳', recit: RECIT });
     d.recettes.push({ a: 'eau-douce-pour-tous', b: 'accord-de-paris', donne: 'trop-tot' });
     expect(valider(d).erreurs.join('\n')).toMatch(/précède/);
   });

@@ -75,6 +75,7 @@ export function jeuSynthetique(graine: number, options: OptionsSynthetique = {})
         titre: `Le souvenir numéro ${i}`,
         annee: Math.max(a.annee, b.annee, 2027 + niveau * 5) + entier(rng, 3),
         cartel: `Un souvenir synthétique numéro ${i}, aperçu en 2046 et attendu dans une salle du musée.`,
+        recit: `Je me souviens du souvenir numéro ${i} : en 2046, il faisait partie du quotidien. Personne ne se rappelait plus le temps où il n’existait pas.`,
         etiquettes,
         emoji: '🔮',
       };

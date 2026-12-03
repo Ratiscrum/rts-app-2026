@@ -6,7 +6,7 @@ import { chromium, devices } from '@playwright/test';
 import { createServer } from 'vite';
 
 const [sortie = 'captures/ui', liste] = process.argv.slice(2);
-const etats = (liste ?? 'base,carnet,cartel-reussite,cartel-fantome,cartel-souvenir,plan,retrouve,annonces,nom,invitation,visite,confirmation,intro').split(',');
+const etats = (liste ?? 'base,carnet,plan,cartel-reussite,cartel-fantome,cartel-souvenir,retrouve,indice,tutoriel,tutoriel-fin,intro-phrase,nom,visite,aide').split(',');
 mkdirSync(sortie, { recursive: true });
 const cache = `node_modules/.vite-capture-${process.pid}`;
 const serveur = await createServer({ logLevel: 'error', cacheDir: cache, server: { host: '127.0.0.1' } });

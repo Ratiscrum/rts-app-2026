@@ -1,6 +1,7 @@
 import type { EtatPartie } from './contracts';
 
-const CLE = 'musee-des-souvenirs:partie';
+const PREFIXE = 'musee-des-souvenirs:';
+const CLE = `${PREFIXE}partie`;
 
 /** Partie sauvegardée dans ce navigateur, ou null (aucune, illisible, stockage bloqué). */
 export function chargerSauvegarde(): EtatPartie | null {
@@ -27,5 +28,41 @@ export function effacerSauvegarde(): void {
     localStorage.removeItem(CLE);
   } catch {
     // Rien à effacer si le stockage est bloqué.
+  }
+}
+
+/** Préférence durable du joueur (son coupé, tutoriel masqué) ; null si absente ou stockage bloqué. */
+export function lirePreference(nom: string): string | null {
+  try {
+    return localStorage.getItem(`${PREFIXE}${nom}`);
+  } catch {
+    return null;
+  }
+}
+
+/** `valeur` null efface la préférence. */
+export function ecrirePreference(nom: string, valeur: string | null): void {
+  try {
+    if (valeur === null) localStorage.removeItem(`${PREFIXE}${nom}`);
+    else localStorage.setItem(`${PREFIXE}${nom}`, valeur);
+  } catch {
+    // Préférence perdue si le stockage est bloqué : le jeu garde son comportement par défaut.
+  }
+}
+
+/** Valeur gardée le temps de la visite (onglet), par exemple « tutoriel déjà vu ». */
+export function lireSession(nom: string): string | null {
+  try {
+    return sessionStorage.getItem(`${PREFIXE}${nom}`);
+  } catch {
+    return null;
+  }
+}
+
+export function ecrireSession(nom: string, valeur: string): void {
+  try {
+    sessionStorage.setItem(`${PREFIXE}${nom}`, valeur);
+  } catch {
+    // Sans stockage de session, le tutoriel peut se rejouer après « Recommencer » : sans gravité.
   }
 }

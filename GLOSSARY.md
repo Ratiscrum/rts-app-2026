@@ -1,11 +1,11 @@
 # Le musée des souvenirs
 
-Jeu web de La Nuit de l'Info 2026 : le joueur rebâtit, à la première personne, un musée des réussites de l'Humanité entre 2006 et 2046 dont la mémoire s'est effacée.
+Jeu web de La Nuit de l'Info 2026 : revenu du monde de 2046, le joueur bâtit, à la première personne, le musée des réussites de l'Humanité entre 2006 et 2046 avant que ses souvenirs ne s'effacent.
 
 ## Personnes
 
 **Joueur** :
-La personne qui rebâtit son musée au fil d'une partie ; dans la fiction, un·e Nuitudiant·e revenu·e de 2046.
+La personne qui bâtit son musée au fil d'une partie ; dans la fiction, un·e Nuitudiant·e qui a vu le monde de 2046 et rassemble ses souvenirs avant de les oublier.
 _Avoid_: utilisateur, visiteur
 
 **Visiteur** :
@@ -15,10 +15,10 @@ _Avoid_: spectateur, invité
 ## Le musée
 
 **Musée** :
-L'ensemble des salles qu'un joueur a ouvertes pendant sa partie ; deux parties ne donnent jamais le même musée.
+L'ensemble des salles qu'un joueur a ouvertes pendant sa partie, bâti pour montrer aux Nuitudiants les innovations vues en 2046 ; deux parties ne donnent jamais le même musée.
 
 **Salle** :
-Un espace du musée, né d'un souvenir retrouvé.
+Un espace du musée, ouvert par un souvenir retrouvé et numéroté dans l'ordre d'ouverture.
 _Avoid_: aile, pièce, zone
 
 **Type de salle** :
@@ -30,7 +30,15 @@ La salle de départ, la seule qui existe avant toute découverte.
 
 **Cartel** :
 Le texte posé à côté d'une œuvre, qui la présente.
-_Avoid_: plaque, étiquette, légende
+_Avoid_: plaque, étiquette, légende, description
+
+**Récit** :
+Ce dont le joueur se souvient en retrouvant un souvenir, raconté à la première personne.
+_Avoid_: anecdote, histoire
+
+**Plan** :
+La carte des salles et des œuvres, tenue à jour en direct, qui sert à se déplacer vite ; on n'y agit pas sur les œuvres.
+_Avoid_: carte, mini-carte
 
 ## Les œuvres
 
@@ -43,7 +51,7 @@ Une œuvre qui raconte un fait réel survenu entre 2006 et 2026.
 _Avoid_: œuvre réelle, ingrédient
 
 **Souvenir** :
-Une œuvre qui raconte une avancée imaginée entre 2027 et 2046, aperçue lors du voyage en 2046.
+Une œuvre qui raconte une avancée imaginée entre 2027 et 2046, vue dans le monde de 2046.
 _Avoid_: invention, création, souvenir du futur
 
 **Fantôme** :
@@ -70,12 +78,23 @@ Une paire d'œuvres dont le lien fait retrouver un souvenir.
 Faire passer un souvenir de l'état de fantôme à celui d'œuvre exposée.
 _Avoid_: débloquer, restaurer, déverrouiller
 
+**Œuvre retenue** :
+La première œuvre choisie pour un lien, en attente de la seconde.
+
 **Indice** :
-Ce que rapporte un lien qui ne correspond à aucune recette ; il désigne un fantôme.
+Ce que rapporte un lien qui ne correspond à aucune recette ; il désigne un fantôme, et il est brûlant quand l'une des deux œuvres sert vraiment à le retrouver.
 
 **Carnet** :
-La liste des œuvres que le joueur a trouvées.
+La liste, rangée par salle, des fantômes à retrouver et des œuvres que le joueur a trouvées.
 _Avoid_: inventaire
+
+**Tutoriel** :
+Le premier lien guidé, proposé à l'arrivée sur une nouvelle partie.
+_Avoid_: onboarding, didacticiel
+
+**Temps de visite** :
+Le temps passé dans le musée au cours d'une partie.
+_Avoid_: chrono, minuteur, timer
 
 **Inauguration** :
 La fin d'une partie, où le joueur nomme son musée.

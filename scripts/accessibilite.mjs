@@ -39,8 +39,16 @@ async function partieSimulee(objectif) {
 
 const ouvrirCarnet = (page) => page.getByRole('button', { name: /^Carnet/ }).first().click();
 const choisir = async (page, titre) => {
-  await ouvrirCarnet(page);
+  if ((await page.locator('#ui-carnet[data-ouverte="oui"]').count()) === 0) await ouvrirCarnet(page);
+  await page.waitForTimeout(300);
   await page.getByRole('button', { name: new RegExp(titre) }).first().click();
+};
+/** Le second toucher relie aussitôt ; si le cartel propose « Relier avec … », on le prend. */
+const relierAvec = async (page, titre) => {
+  await choisir(page, titre);
+  await page.waitForTimeout(400);
+  const bouton = page.getByRole('button', { name: /^Relier avec/ });
+  if (await bouton.isVisible().catch(() => false)) await bouton.click();
 };
 
 try {
@@ -59,23 +67,22 @@ try {
   await page.getByRole('button', { name: /Le smartphone tactile/ }).first().click();
   await page.waitForTimeout(500);
   await analyser(page, 'cartel d’une réussite');
-  await page.getByRole('button', { name: 'Retenir' }).click();
+  await page.getByRole('button', { name: 'Relier…' }).click();
   await page.waitForTimeout(500);
   await analyser(page, 'œuvre retenue');
-  await choisir(page, 'L’IA générative grand public');
-  await page.getByRole('button', { name: 'Relier' }).click();
-  await page.getByText('Souvenir retrouvé', { exact: false }).first().waitFor({ timeout: 15000 });
-  await page.waitForTimeout(1500);
-  await analyser(page, 'souvenir retrouvé (moment)');
-  await page.waitForTimeout(6500);
+  await relierAvec(page, 'L’IA générative grand public');
+  await page.getByRole('button', { name: 'Continuer' }).waitFor({ timeout: 15000 });
+  await page.waitForTimeout(2500);
+  await analyser(page, 'souvenir retrouvé (récit)');
+  await page.getByRole('button', { name: 'Continuer' }).click();
+  await page.waitForTimeout(800);
   await choisir(page, 'Le smartphone tactile');
-  await page.getByRole('button', { name: 'Retenir' }).click();
-  await choisir(page, 'Le solaire bon marché');
-  await page.getByRole('button', { name: 'Relier' }).click();
+  await page.getByRole('button', { name: 'Relier…' }).click();
+  await relierAvec(page, 'Le solaire bon marché');
   await page.getByText('Indice', { exact: true }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(800);
   await analyser(page, 'indice (toast)');
-  await page.getByRole('button', { name: 'Plan du musée' }).click();
+  await page.getByRole('button', { name: 'Agrandir le plan' }).click();
   await page.waitForTimeout(500);
   await analyser(page, 'plan ouvert');
   await page.keyboard.press('Escape');
@@ -126,13 +133,20 @@ try {
   await analyser(page3, 'mode visite');
   await contexte3.close();
 
-  // Le cartel d'un fantôme ne s'ouvre qu'en touchant la 3D : la page de démo de l'interface le montre.
-  const contexte4 = await navigateur.newContext({ ...mobile, viewport: { width: 360, height: 740 } });
-  const page4 = await contexte4.newPage();
-  await page4.goto(`${base}demo/ui.html?etat=cartel-fantome`, { waitUntil: 'load' });
-  await page4.waitForTimeout(900);
-  await analyser(page4, 'cartel d’un fantôme (page de démo)');
-  await contexte4.close();
+  // États difficiles à atteindre dans le jeu : la page de démo de l'interface les montre, en 360 px puis sur ordinateur.
+  const etatsDemo = ['cartel-fantome', 'cartel-souvenir', 'carnet', 'plan', 'tutoriel', 'tutoriel-fin', 'retrouve', 'intro-phrase'];
+  for (const [format, options] of [['360 px', { ...mobile, viewport: { width: 360, height: 740 } }], ['ordinateur', { viewport: { width: 1280, height: 800 } }]]) {
+    const contexte4 = await navigateur.newContext(options);
+    for (const etatDemo of format === 'ordinateur' ? ['base', 'cartel-reussite'] : etatsDemo) {
+      const page4 = await contexte4.newPage();
+      page4.on('pageerror', (e) => erreurs.push(e.message));
+      await page4.goto(`${base}demo/ui.html${etatDemo === 'base' ? '' : `?etat=${etatDemo}`}`, { waitUntil: 'load' });
+      await page4.waitForTimeout(etatDemo === 'retrouve' ? 2600 : 900);
+      await analyser(page4, `démo ${format} : ${etatDemo === 'base' ? 'plan et carnet' : etatDemo}`);
+      await page4.close();
+    }
+    await contexte4.close();
+  }
 } catch (e) {
   erreurs.push(`ÉCHEC : ${e.message}`);
 } finally {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aleatoire, choisir, deriver } from '../aleatoire';
 import type { Direction, Hall, Plan } from '../contracts';
-import { contientPoint, nomDeSalle, nouveauPlan, RECUL_SEUIL, RECUL_SOCLE, TYPES_SALLE } from './index';
+import { contientPoint, nouveauPlan, RECUL_SEUIL, RECUL_SOCLE, TYPES_SALLE } from './index';
 import type { OeuvreAPlacer, PlanEnCours } from './index';
 import { defautsDuPlan } from './verifier';
 
@@ -66,20 +66,6 @@ describe('types de salles', () => {
   }
 });
 
-describe('nomDeSalle', () => {
-  it.each([
-    ['Le traducteur universel', 'Salle du traducteur universel'],
-    ['La fusion maîtrisée', 'Salle de la fusion maîtrisée'],
-    ['L’eau douce pour tous', 'Salle de l’eau douce pour tous'],
-    ['Les villes-forêts', 'Salle des villes-forêts'],
-    ['Lecture universelle', 'Salle « Lecture universelle »'],
-    ['Laboratoires ouverts', 'Salle « Laboratoires ouverts »'],
-    ['Fusion nucléaire', 'Salle « Fusion nucléaire »'],
-  ])('%s → %s', (titre, nom) => {
-    expect(nomDeSalle(titre)).toBe(nom);
-  });
-});
-
 describe('plan initial', () => {
   const { plan } = nouveauPlan(HALL);
   const hall = plan.salles[0]!;
@@ -119,7 +105,8 @@ function batir(graine: number, n: number, parentAttendu?: (p: PlanEnCours, depui
     const depuis = choisir(rng, enCours.plan.salles).id;
     const attendu = parentAttendu?.(enCours, depuis);
     const oeuvres: OeuvreAPlacer[] = Array.from({ length: 1 + (i % 5) }, (_, k) => ({ oeuvre: `o${i}-${k}`, role: k < 3 ? 'fantome' : 'reussite' }));
-    const salle = enCours.emboiter({ id: `s${i}`, souvenir: `o${i}-0`, nom: `Salle ${i}`, depuis, oeuvres, aleatoire: aleatoire(deriver(graine, 'salle', i)) });
+    const salle = enCours.emboiter({ souvenir: `o${i}-0`, depuis, oeuvres, aleatoire: aleatoire(deriver(graine, 'salle', i)) });
+    expect(salle).toMatchObject({ id: `s${i}`, nom: `Salle ${i}`, souvenir: `o${i}-0` });
     if (parentAttendu) expect(salle.parent, `graine ${graine}, salle s${i}`).toBe(attendu);
   }
   return enCours.plan;

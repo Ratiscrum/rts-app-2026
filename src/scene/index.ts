@@ -9,7 +9,7 @@ import { aleatoire } from '../aleatoire';
 import { HAUTEUR_YEUX, TAILLE_CELLULE } from '../contracts';
 import type { CreerScene, EtatVisuel, Id, Oeuvre, Ouverture, Plan, PointDeVue, Salle, Scene3D, Socle } from '../contracts';
 import { PALETTE } from '../palette';
-import { bordDe, construireArchitecture, EPAISSEUR, HAUTEUR_PORTE, LARGEUR_PORTE, type Architecture, type PorteLocale } from './architecture';
+import { bordDe, construireArchitecture, empriseDe, EPAISSEUR, HAUTEUR_PORTE, LARGEUR_PORTE, type Architecture, type PorteLocale } from './architecture';
 import { Etincelles } from './etincelles';
 import { couleur, creerMateriaux, HAUT_CONE, HAUTEUR_SOCLE } from './materiaux';
 import { peindreCartel, texteCartel } from './textes';
@@ -184,7 +184,13 @@ export const creerScene: CreerScene = (conteneur, options) => {
   const cellules = new Map<string, string>();
   const geoPorte = new THREE.BoxGeometry(LARGEUR_PORTE + 0.8, HAUTEUR_PORTE + 0.3, 1.2).translate(0, (HAUTEUR_PORTE + 0.3) / 2, 0);
   const taches: Tache[] = [];
-  const rappels = { selection: [] as Rappel<Id>[], approche: [] as Rappel<Id>[], changement: [] as Rappel<string>[] };
+  const rappels = {
+    selection: [] as Rappel<Id>[],
+    approche: [] as Rappel<Id>[],
+    changement: [] as Rappel<string>[],
+    deplacement: [] as Rappel<{ x: number; z: number; cap: number }>[],
+  };
+  let lireOeuvre: LireOeuvre | null = null;
   let courante = '';
   let pvCourant = '';
   const pose: Pose = { pos: new THREE.Vector3(0, HAUTEUR_YEUX, 0), lacet: 0, tangage: 0 };
@@ -410,8 +416,31 @@ export const creerScene: CreerScene = (conteneur, options) => {
       r.archi.liberer();
       r.archi.groupe.removeFromParent();
     }
-    r.archi = construireArchitecture(r.salle, portesLocales(r.salle.id), mats, mobile);
+    let sousTitre: string | null = null;
+    if (r.salle.souvenir && lireOeuvre) {
+      try {
+        sousTitre = `ouverte par « ${lireOeuvre(r.salle.souvenir).titre} »`;
+      } catch {
+        sousTitre = null;
+      }
+    }
+    r.archi = construireArchitecture(r.salle, portesLocales(r.salle.id), mats, mobile, sousTitre);
     r.groupe.add(r.archi.groupe);
+    majAnneaux(r);
+  }
+
+  /** L'anneau du point de vue où l'on se tient disparaît, comme dans Street View. */
+  const matriceAnneau = new THREE.Matrix4();
+  function majAnneaux(r: SalleRendue): void {
+    const a = r.archi;
+    if (!a) return;
+    a.idsAnneaux.forEach((id, i) => {
+      const p = a.positionsAnneaux[i]!;
+      matriceAnneau.makeTranslation(p.x, p.y, p.z);
+      if (id === pvCourant) matriceAnneau.scale(new THREE.Vector3(0, 0, 0));
+      a.anneaux.setMatrixAt(i, matriceAnneau);
+    });
+    a.anneaux.instanceMatrix.needsUpdate = true;
   }
 
   function exposer(r: SalleRendue, etatVisuel: LireEtat, oeuvre: LireOeuvre): void {
@@ -515,21 +544,37 @@ export const creerScene: CreerScene = (conteneur, options) => {
     return (r.salle.pointsDeVue.find((p) => p.id === `${salle}:centre`) ?? r.salle.pointsDeVue[0])?.id ?? null;
   }
 
-  function poseDe(pv: PointDeVue): Pose {
+  /** Le point (x, z) est-il dans la salle, à au moins `marge` mètres de ses murs ? */
+  function dansSalle(x: number, z: number, id: string, marge: number): boolean {
+    for (const [dx, dz] of [[-marge, -marge], [marge, -marge], [-marge, marge], [marge, marge]] as const) {
+      if (cellules.get(`${Math.floor((x + dx) / TAILLE_CELLULE)}:${Math.floor((z + dz) / TAILLE_CELLULE)}`) !== id) return false;
+    }
+    const s = salles.get(id)?.salle;
+    if (s?.forme === 'rotonde') {
+      const e = empriseDe(s);
+      const r = Math.min(e.x1 - e.x0, e.z1 - e.z0) / 2 - EPAISSEUR - marge;
+      if (Math.hypot(x - (e.x0 + e.x1) / 2, z - (e.z0 + e.z1) / 2) > r) return false;
+    }
+    return true;
+  }
+
+  function poseDe(pv: PointDeVue, regarder?: THREE.Vector3): Pose {
     const [px, py, pz] = pv.position;
-    let [rx, ry, rz] = pv.regard;
-    // Devant un socle, on regarde le cœur de la sculpture, pas le pied.
-    if (pv.socle) ry = HAUTEUR_SOCLE + 0.75;
+    let [rx, ry, rz] = regarder ? regarder.toArray() : pv.regard;
+    // Devant un socle, on vise le milieu de l'ensemble socle, cartel et sculpture.
+    if (pv.socle && !regarder) ry = HAUTEUR_SOCLE + 0.45;
     if (Math.hypot(rx - px, rz - pz) < 1e-3) [rx, rz] = [px, pz - 1];
     const lacet = Math.atan2(-(rx - px), -(rz - pz));
     const distance = Math.hypot(rx - px, rz - pz);
-    // Devant un socle, on recule assez pour que la sculpture entière tienne dans le champ, surtout en portrait.
+    // Devant un socle, on recule pour cadrer la sculpture et le socle avec son cartel, sans sortir de la salle.
     let recul = 0;
-    if (pv.socle) {
+    if (pv.socle && !regarder) {
       const demiV = THREE.MathUtils.degToRad(camera.fov / 2);
       const demiH = Math.atan(Math.tan(demiV) * camera.aspect);
-      const voulue = Math.max(0.9 / Math.tan(demiH * 0.75), 1.0 / Math.tan(demiV * 0.8));
-      recul = THREE.MathUtils.clamp(voulue - distance, 0, 1.6);
+      const voulue = Math.max(1.0 / Math.tan(demiH * 0.8), 1.4 / Math.tan(demiV * 0.85));
+      recul = THREE.MathUtils.clamp(voulue - distance, 0, 2.6);
+      while (recul > 0 && !dansSalle(px + Math.sin(lacet) * recul, pz + Math.cos(lacet) * recul, pv.salle, 0.6)) recul -= 0.1;
+      recul = Math.max(0, recul);
     }
     const pos = new THREE.Vector3(px + Math.sin(lacet) * recul, py, pz + Math.cos(lacet) * recul);
     const tangage = THREE.MathUtils.clamp(Math.atan2(ry - py, distance + recul), -TANGAGE_MAX, TANGAGE_MAX);
@@ -537,7 +582,12 @@ export const creerScene: CreerScene = (conteneur, options) => {
   }
 
   function arriver(pv: PointDeVue): void {
+    const ancien = pvCourant;
     pvCourant = pv.id;
+    for (const id of new Set([ancien.split(':')[0] ?? '', pv.salle])) {
+      const r = salles.get(id);
+      if (r) majAnneaux(r);
+    }
     changerSalle(pv.salle);
   }
 
@@ -549,7 +599,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     t.fin();
   }
 
-  function allerA(id: string): Promise<void> {
+  function allerA(id: string, regarder?: THREE.Vector3): Promise<void> {
     const pv = trouverPv(id);
     if (!pv || detruit) return Promise.resolve();
     // Une transition en cours s'arrête où elle en est, la suivante part de là.
@@ -558,7 +608,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
       transition = null;
       t.fin();
     }
-    const cible = poseDe(pv);
+    const cible = poseDe(pv, regarder);
     if (perdu) {
       Object.assign(pose, cible);
       arriver(pv);
@@ -567,10 +617,10 @@ export const creerScene: CreerScene = (conteneur, options) => {
     const porte = pv.salle !== courante ? porteEntre(courante, pv.salle) : null;
     if (mouvementReduit || (pv.salle !== courante && !porte)) {
       return (async () => {
-        await anime(0.18, (t) => (voile.style.opacity = String(t)));
+        await anime(0.15, (t) => (voile.style.opacity = String(t)));
         Object.assign(pose, cible);
         arriver(pv);
-        await anime(0.28, (t) => (voile.style.opacity = String(1 - t)));
+        await anime(0.22, (t) => (voile.style.opacity = String(1 - t)));
       })();
     }
     const points = [pose.pos.clone()];
@@ -581,7 +631,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     }
     points.push(cible.pos);
     const courbe = points.length > 2 ? new THREE.CatmullRomCurve3(points, false, 'centripetal') : new THREE.LineCurve3(points[0]!, cible.pos);
-    const d = porte ? 1.1 : Math.min(0.8, 0.35 + pose.pos.distanceTo(cible.pos) * 0.12);
+    const d = porte ? 0.6 : Math.min(0.5, 0.25 + pose.pos.distanceTo(cible.pos) * 0.05);
     return new Promise((fin) => {
       transition = { courbe, de: { pos: pose.pos.clone(), lacet: pose.lacet, tangage: pose.tangage }, vers: cible, t: 0, duree: d, pv, fin };
       majVisibilite();
@@ -602,7 +652,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     for (const id of visibles) {
       const s = salles.get(id);
       if (!s?.archi) continue;
-      cibles.push(s.archi.sol, s.archi.murs);
+      cibles.push(s.archi.sol, s.archi.murs, ...s.archi.reperes);
       for (const e of s.expositions) cibles.push(e.zone);
     }
     for (const p of portes.values()) if (visibles.has(p.a) || visibles.has(p.b)) cibles.push(p.zone);
@@ -618,6 +668,10 @@ export const creerScene: CreerScene = (conteneur, options) => {
       for (const f of rappels.selection) f(id);
       const pv = scene3d.pointDeVueDe(id);
       if (pv && pv !== pvCourant) void allerA(pv);
+      return;
+    }
+    if (d.genre === 'pv' && d.id) {
+      if (d.id !== pvCourant) void allerA(d.id);
       return;
     }
     if (d.genre === 'porte' && d.cle) {
@@ -744,6 +798,13 @@ export const creerScene: CreerScene = (conteneur, options) => {
 
   let precedente = performance.now();
   let prochaineInfo = 0;
+  let prochainDeplacement = 0;
+  let dernierDeplacement = '';
+  const survolAnneau = new THREE.Mesh(mats.geo.anneauSol, mats.repereSurvol);
+  const survolFleche = new THREE.Mesh(mats.geo.fleche, mats.repereSurvol);
+  survolAnneau.visible = survolFleche.visible = false;
+  survolAnneau.renderOrder = survolFleche.renderOrder = 3;
+  scene.add(survolAnneau, survolFleche);
   function image(): void {
     const maintenant = performance.now();
     const dt = Math.min((maintenant - precedente) / 1000, 0.1);
@@ -791,8 +852,27 @@ export const creerScene: CreerScene = (conteneur, options) => {
     if (survol && !geste) {
       const h = viser(survol.x, survol.y);
       const g = h?.object.userData.genre;
-      canvas.style.cursor = g === 'oeuvre' || g === 'porte' ? 'pointer' : 'grab';
+      canvas.style.cursor = g === 'oeuvre' || g === 'porte' || g === 'pv' ? 'pointer' : 'grab';
+      const repere = h?.object.userData.repere as string | undefined;
+      survolAnneau.visible = repere === 'anneau';
+      survolFleche.visible = repere === 'fleche';
+      const cible = repere === 'anneau' ? survolAnneau : repere === 'fleche' ? survolFleche : null;
+      if (cible && h) {
+        cible.position.set(h.object.position.x, 0.02, h.object.position.z);
+        cible.rotation.y = h.object.rotation.y;
+      }
       survol = null;
+    }
+    if (transition) survolAnneau.visible = survolFleche.visible = false;
+    if (survolAnneau.visible) survolAnneau.scale.setScalar(1.12 + 0.05 * Math.sin(temps * 5));
+    if (temps >= prochainDeplacement) {
+      prochainDeplacement = temps + 0.1;
+      const cap = THREE.MathUtils.euclideanModulo(pose.lacet + Math.PI, Math.PI * 2);
+      const cle = `${pose.pos.x.toFixed(2)}:${pose.pos.z.toFixed(2)}:${cap.toFixed(3)}`;
+      if (cle !== dernierDeplacement && rappels.deplacement.length) {
+        dernierDeplacement = cle;
+        for (const f of rappels.deplacement) f({ x: pose.pos.x, z: pose.pos.z, cap });
+      }
     }
 
     camera.position.copy(pose.pos);
@@ -824,6 +904,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
   const scene3d: Scene3D = {
     monter(plan: Readonly<Plan>, etatVisuel, oeuvre) {
       vider();
+      lireOeuvre = oeuvre;
       for (const s of plan.salles) inscrire(s);
       relierPortes(new Set());
       for (const r of salles.values()) {
@@ -840,6 +921,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
 
     async ajouterSalle(salle, etatVisuel, oeuvre) {
       if (salles.has(salle.id)) return;
+      lireOeuvre = oeuvre;
       const r = inscrire(salle);
       const touchees = new Set<string>();
       relierPortes(touchees);
@@ -1022,6 +1104,26 @@ export const creerScene: CreerScene = (conteneur, options) => {
 
     allerA,
 
+    revenirAuCentre(regarder) {
+      const centre = centreDe(courante);
+      if (!centre) return Promise.resolve();
+      const exp = regarder ? expositions.get(regarder) : undefined;
+      const point = exp && exp.salle === courante ? exp.groupe.position.clone().setY(HAUTEUR_SOCLE + 0.55) : undefined;
+      return allerA(centre, point);
+    },
+
+    positionEcran(id) {
+      const exp = expositions.get(id);
+      if (!exp || !visibles.has(exp.salle) || detruit) return null;
+      const haut = new THREE.Box3().setFromObject(exp.sculpture).max.y;
+      const p = exp.groupe.position.clone().setY(Number.isFinite(haut) ? haut : HAUTEUR_SOCLE + 1.6);
+      camera.updateMatrixWorld();
+      p.project(camera);
+      if (p.z > 1 || p.z < -1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return null;
+      const r = canvas.getBoundingClientRect();
+      return { x: r.left + ((p.x + 1) / 2) * r.width, y: r.top + ((1 - p.y) / 2) * r.height };
+    },
+
     pointDeVueDe(id) {
       const exp = expositions.get(id);
       if (!exp) return null;
@@ -1033,6 +1135,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     surSelection: (f) => void rappels.selection.push(f),
     surApproche: (f) => void rappels.approche.push(f),
     surChangementDeSalle: (f) => void rappels.changement.push(f),
+    surDeplacement: (f) => void rappels.deplacement.push(f),
 
     detruire() {
       if (detruit) return;

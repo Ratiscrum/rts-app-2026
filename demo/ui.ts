@@ -1,11 +1,11 @@
 /**
  * Démo de l'interface 2D sur un faux musée. `?etat=` ouvre directement un état pour les captures :
- * intro, carnet, cartel-reussite, cartel-souvenir, cartel-fantome, plan, retrouve, indice, annonces,
- * nom, invitation, visite, confirmation.
+ * intro, carnet, plan, cartel-reussite, cartel-souvenir, cartel-fantome, retrouve, indice, annonces,
+ * tutoriel, tutoriel-fin, nom, invitation, visite, confirmation, aide, apropos.
  */
 import { creerInterface } from '../src/ui';
-import type { ActionsCartel, Id, Plan, Salle } from '../src/contracts';
-import { DONNEES_EXEMPLE, ETAT_EXEMPLE, PLAN_EXEMPLE, etatVisuelExemple, motsVisiblesExemple, oeuvreExemple } from '../src/fixtures/exemple';
+import type { ActionsCartel, EtatVisuel, Id, Oeuvre, Plan, Salle, SectionCarnet, Souvenir } from '../src/contracts';
+import { DONNEES_EXEMPLE, PLAN_EXEMPLE, etatVisuelExemple, motsVisiblesExemple, oeuvreExemple } from '../src/fixtures/exemple';
 
 const ui = creerInterface(document.querySelector<HTMLElement>('#ui')!);
 ui.definirEtiquettes(DONNEES_EXEMPLE.etiquettes);
@@ -39,72 +39,108 @@ function groupe(titre: string, boutons: [string, () => void][]): void {
   contenu.insertBefore(div, journal);
 }
 
-// ───────── Plan plus grand, pour le dessin ─────────
-function salle(id: string, nom: string, forme: Salle['forme'], x0: number, z0: number, l: number, p: number, parent: string, ouvertures: Salle['ouvertures'], fantome?: Id): Salle {
+// ───────── Musée d'exemple agrandi ─────────
+const FICTIFS: Souvenir[] = [
+  { id: 'fusion-maitrisee', nature: 'souvenir', titre: 'La fusion maîtrisée', annee: 2041, emoji: '⚛️', etiquettes: ['energie', 'cooperation'], cartel: 'Un réacteur international fournit une électricité propre et presque illimitée.', recit: 'Je me souviens du soir où la ville s’est rallumée sans une seule cheminée.' },
+  { id: 'vaccin-universel', nature: 'souvenir', titre: 'Le vaccin universel', annee: 2033, emoji: '💉', etiquettes: ['information', 'cooperation'], cartel: 'Un seul vaccin protège de toutes les grippes, distribué partout le même jour.', recit: 'Je me souviens d’une file d’attente joyeuse devant une école, partout dans le monde.' },
+];
+const oeuvre = (id: Id): Oeuvre => FICTIFS.find((o) => o.id === id) ?? oeuvreExemple(id);
+
+function salle(id: string, nom: string, forme: Salle['forme'], x0: number, z0: number, l: number, p: number, parent: string, ouvertures: Salle['ouvertures'], souvenir: Id, fantome?: Id): Salle {
   const cellules = [];
   for (let x = x0; x < x0 + l; x++) for (let z = z0; z < z0 + p; z++) cellules.push({ x, z });
+  const centre: [number, number, number] = [(x0 + l / 2) * 6, 0, (z0 + p / 2) * 6];
   return {
-    id, type: forme, forme, nom, souvenir: null, parent, cellules, ouvertures, pointsDeVue: [],
-    socles: fantome ? [{ id: `${id}:0`, position: [0, 0, 0], orientation: 0, oeuvre: fantome, role: 'fantome' }] : [],
+    id, type: forme, forme, nom, souvenir, parent, cellules, ouvertures, pointsDeVue: [],
+    socles: fantome ? [{ id: `${id}:0`, position: centre, orientation: 0, oeuvre: fantome, role: 'fantome' }] : [],
   };
 }
-const PLAN_GRAND: Plan = {
+const PLAN: Plan = {
   salles: [
     ...PLAN_EXEMPLE.salles,
-    salle('s2', 'Salle de l’eau douce pour tous', 'rect', 2, 2, 1, 3, 's1', [{ cellule: { x: 2, z: 2 }, direction: 'n', versSalle: 's1' }]),
-    salle('s3', 'Salle de la fusion maîtrisée', 'rect', 4, 0, 3, 2, 's1', [{ cellule: { x: 4, z: 0 }, direction: 'o', versSalle: 's1' }], 'x'),
-    salle('s4', 'Salle des forêts revenues', 'rotonde', -2, 0, 2, 2, 'hall', [{ cellule: { x: -1, z: 0 }, direction: 'e', versSalle: 'hall' }]),
-    salle('s5', 'Salle du vaccin universel', 'rect', 0, 2, 2, 1, 'hall', [{ cellule: { x: 0, z: 2 }, direction: 'n', versSalle: 'hall' }], 'y'),
+    salle('s2', 'Salle 2', 'rect', 2, 2, 1, 3, 's1', [{ cellule: { x: 2, z: 2 }, direction: 'n', versSalle: 's1' }], 'eau-douce-pour-tous'),
+    salle('s3', 'Salle 3', 'rect', 4, 0, 3, 2, 's1', [{ cellule: { x: 4, z: 0 }, direction: 'o', versSalle: 's1' }], 'traducteur-universel', 'fusion-maitrisee'),
+    salle('s4', 'Salle 4', 'rotonde', -2, 0, 2, 2, 'hall', [{ cellule: { x: -1, z: 0 }, direction: 'e', versSalle: 'hall' }], 'traducteur-universel'),
+    salle('s5', 'Salle 5', 'rect', 0, 2, 2, 1, 'hall', [{ cellule: { x: 0, z: 2 }, direction: 'n', versSalle: 'hall' }], 'traducteur-universel', 'vaccin-universel'),
   ],
 };
 
 // ───────── Partie simulée ─────────
 let retenue: Id | null = null;
-let carnet: Id[] = [...ETAT_EXEMPLE.carnet];
+const decouvertes = new Set<Id>();
+let courante = 'hall';
 let retrouves = 1;
 const total = 40;
 
-function majCarnet(): void {
-  ui.majCarnet(carnet.map(oeuvreExemple), retenue, [oeuvreExemple('eau-douce-pour-tous')]);
+function etat(id: Id): EtatVisuel {
+  if (FICTIFS.some((o) => o.id === id)) return 'fantome';
+  if (decouvertes.has(id)) return 'trouvee';
+  return etatVisuelExemple(id) ?? 'ombre';
+}
+
+function etats(): Record<Id, EtatVisuel> {
+  return Object.fromEntries(PLAN.salles.flatMap((s) => s.socles.map((so) => [so.oeuvre, etat(so.oeuvre)])));
+}
+
+function sections(): SectionCarnet[] {
+  return PLAN.salles.map((s) => ({
+    salle: s,
+    ouvertePar: s.souvenir ? oeuvre(s.souvenir) : null,
+    fantomes: s.socles.filter((so) => etat(so.oeuvre) === 'fantome').map((so) => oeuvre(so.oeuvre)),
+    trouvees: s.socles.filter((so) => etat(so.oeuvre) === 'trouvee').map((so) => oeuvre(so.oeuvre)),
+  }));
+}
+
+function majTout(): void {
+  ui.majCarnet(sections(), retenue);
+  ui.majPlan(PLAN, courante, etats());
 }
 
 function retenir(id: Id | null): void {
   retenue = id;
-  ui.majRetenue(id ? oeuvreExemple(id) : null);
-  majCarnet();
+  ui.majRetenue(id ? oeuvre(id) : null);
+  majTout();
 }
 
 function cartel(id: Id): void {
-  const etat = etatVisuelExemple(id) ?? 'trouvee';
-  const actions: ActionsCartel = { aller: () => noter(`aller → ${id}`) };
-  if (etat === 'trouvee') {
+  const e = etat(id);
+  const actions: ActionsCartel = {};
+  if (e === 'trouvee') {
     if (retenue !== id) actions.retenir = () => (noter(`retenir → ${id}`), retenir(id));
     if (retenue && retenue !== id) actions.relier = () => relier(retenue!, id);
   }
-  ui.afficherCartel(oeuvreExemple(id), etat, motsVisiblesExemple(id), actions);
+  ui.afficherCartel(oeuvre(id), e, e === 'fantome' && oeuvreExemple(id) ? motsVisiblesExemple(id) : null, actions);
 }
 
 function relier(a: Id, b: Id): void {
   noter(`relier → ${a} + ${b}`);
   retenir(null);
-  if ((a === 'smartphone' && b === 'ia-generative') || (a === 'ia-generative' && b === 'smartphone')) annonceRetrouve();
-  else annonceIndice();
+  if ([a, b].sort().join() === 'ia-generative,smartphone') annonceRetrouve();
+  else annonceIndice(a === 'solaire-bon-marche' || b === 'solaire-bon-marche');
 }
 
 function annonceRetrouve(): void {
   retrouves = Math.min(total, retrouves + 1);
-  ui.annoncer({ genre: 'retrouve', oeuvre: oeuvreExemple('traducteur-universel'), salle: PLAN_EXEMPLE.salles[1]! });
+  ui.annoncer({ genre: 'retrouve', oeuvre: oeuvreExemple('traducteur-universel'), salle: PLAN.salles[1]! });
   ui.majProgression(retrouves, total, retrouves >= 5);
 }
 
 function annonceIndice(proche = false): void {
   const etiquettes = DONNEES_EXEMPLE.etiquettes.filter((e) => e.id === 'energie' || e.id === 'soleil');
-  ui.annoncer({ genre: 'indice', fantome: oeuvreExemple('eau-douce-pour-tous'), salle: PLAN_EXEMPLE.salles[1]!, etiquettes, proche });
+  ui.annoncer({ genre: 'indice', fantome: oeuvreExemple('eau-douce-pour-tous'), salle: PLAN.salles[1]!, etiquettes, proche });
 }
 
-ui.surSelectionCarnet((id) => (noter(`surSelectionCarnet → ${id}`), cartel(id)));
+ui.surSelectionCarnet((id) => (noter(`surSelectionCarnet → ${id}`), retenue && retenue !== id && etat(id) === 'trouvee' ? relier(retenue, id) : cartel(id)));
 ui.surLacher(() => (noter('surLacher'), retenir(null)));
-ui.surAllerSalle((s) => (noter(`surAllerSalle → ${s}`), ui.majPlan(PLAN_GRAND, s, ['eau-douce-pour-tous', 'x', 'y'])));
+ui.surAllerSalle((s) => {
+  noter(`surAllerSalle → ${s}`);
+  courante = s;
+  const sa = PLAN.salles.find((x) => x.id === s)!;
+  const xs = sa.cellules.map((c) => c.x);
+  const zs = sa.cellules.map((c) => c.z);
+  ui.majPosition({ x: ((Math.min(...xs) + Math.max(...xs) + 1) / 2) * 6, z: ((Math.min(...zs) + Math.max(...zs) + 1) / 2) * 6, cap: 0 });
+  majTout();
+});
 ui.surInaugurer(async () => {
   noter('surInaugurer');
   const nom = await ui.demanderNom();
@@ -113,6 +149,10 @@ ui.surInaugurer(async () => {
 });
 ui.surCreerMonMusee(() => noter('surCreerMonMusee'));
 ui.surRecommencer(() => noter('surRecommencer'));
+ui.surFermetureCartel((id) => noter(`surFermetureCartel → ${id}`));
+ui.surFinTutoriel(() => (noter('surFinTutoriel'), ui.tutoriel(null)));
+ui.surTutoriel((actif) => (noter(`surTutoriel → ${actif}`), !actif && ui.tutoriel(null)));
+ui.surSon((actif) => noter(`surSon → ${actif}`));
 
 function invitation(nom = 'Le musée de la Nuit'): void {
   ui.afficherInvitation(
@@ -122,13 +162,46 @@ function invitation(nom = 'Le musée de la Nuit'): void {
 }
 
 ui.majProgression(retrouves, total, false);
-ui.majPlan(PLAN_GRAND, 'hall', ['eau-douce-pour-tous', 'x', 'y']);
-majCarnet();
+ui.majTemps(432);
+majTout();
+ui.majPosition({ x: 6, z: 8, cap: Math.PI });
 document.querySelector('#scene')!.addEventListener('click', () => noter('toucher la scène (passe à travers l’interface)'));
+
+/** Le joueur fait le tour du hall : le plan suit en direct. */
+let promenade = 0;
+function promener(): void {
+  window.clearInterval(promenade);
+  let t = 0;
+  promenade = window.setInterval(() => {
+    t += 0.1;
+    ui.majPosition({ x: 6 + Math.cos(t / 2) * 3, z: 6 + Math.sin(t / 2) * 3, cap: -t / 2 });
+    ui.majTemps(432 + Math.floor(t));
+  }, 100);
+}
+
+/** Bulle du tutoriel qui suit le premier socle du faux musée, recalculée à chaque image. */
+let suivi = 0;
+function tutoriel(finale: boolean): void {
+  cancelAnimationFrame(suivi);
+  const socle = document.querySelector<HTMLElement>('.socle span')!;
+  const image = (): void => {
+    const r = socle.getBoundingClientRect();
+    ui.tutoriel({
+      texte: finale ? 'Bravo ! Continuez ainsi : chaque bonne paire fait renaître un souvenir.' : 'Touchez le smartphone pour l’examiner, puis « Relier… ».',
+      cible: finale ? null : { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+      finale,
+    });
+    if (!finale) suivi = requestAnimationFrame(image);
+  };
+  image();
+}
 
 groupe('Déroulé', [
   ['intro()', () => void ui.intro().then(() => noter('intro terminée'))],
   ['Aide du hall', () => ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.', persistante: true })],
+  ['Tutoriel', () => tutoriel(false)],
+  ['Tutoriel (fin)', () => (cancelAnimationFrame(suivi), tutoriel(true))],
+  ['Promenade', promener],
   ['Progression 5/40', () => ((retrouves = 5), ui.majProgression(5, total, true))],
   ['modeVisite()', () => ui.modeVisite('Le musée de la Nuit')],
 ]);
@@ -141,7 +214,7 @@ groupe('Cartel', [
 groupe('Retenue', [
   ['Retenir smartphone', () => retenir('smartphone')],
   ['Lâcher', () => retenir(null)],
-  ['+ œuvre au carnet', () => ((carnet = [...carnet, 'accord-de-paris'].filter((v, i, t) => t.indexOf(v) === i)), majCarnet())],
+  ['Découvrir l’Accord', () => (decouvertes.add('accord-de-paris'), majTout())],
 ]);
 groupe('Annonces', [
   ['retrouve', annonceRetrouve],
@@ -156,17 +229,25 @@ groupe('Fenêtres', [
 ]);
 
 // ───────── États directs pour les captures ─────────
-const etat = new URLSearchParams(location.search).get('etat');
-if (etat) panneau.hidden = true;
+const etatDemande = new URLSearchParams(location.search).get('etat');
+if (etatDemande) panneau.hidden = true;
 else panneau.open = window.innerWidth >= 900;
 const cliquer = (selecteur: string): void => document.querySelector<HTMLElement>(selecteur)?.click();
-switch (etat) {
+switch (etatDemande) {
   case 'intro':
     void ui.intro();
+    break;
+  case 'intro-phrase':
+    void ui.intro();
+    window.setTimeout(() => document.querySelector('.ui-intro')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), 100);
     break;
   case 'carnet':
     retenir('ia-generative');
     cliquer('.ui-bouton-carnet');
+    break;
+  case 'plan':
+    cliquer('.ui-minicarte');
+    annonceIndice();
     break;
   case 'cartel-reussite':
     retenir('ia-generative');
@@ -178,9 +259,6 @@ switch (etat) {
   case 'cartel-fantome':
     cartel('eau-douce-pour-tous');
     break;
-  case 'plan':
-    cliquer('.ui-barre-actions .ui-bouton-icone');
-    break;
   case 'retrouve':
     annonceRetrouve();
     break;
@@ -188,9 +266,15 @@ switch (etat) {
   case 'annonces':
     retenir('smartphone');
     ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.', persistante: true });
-    if (etat === 'annonces') ui.annoncer({ genre: 'decouverte', oeuvre: oeuvreExemple('accord-de-paris') });
-    annonceIndice(etat === 'indice');
+    if (etatDemande === 'annonces') ui.annoncer({ genre: 'decouverte', oeuvre: oeuvreExemple('accord-de-paris') });
+    annonceIndice(etatDemande === 'indice');
     ui.majProgression(5, total, true);
+    break;
+  case 'tutoriel':
+    tutoriel(false);
+    break;
+  case 'tutoriel-fin':
+    tutoriel(true);
     break;
   case 'nom':
     void ui.demanderNom();
@@ -205,7 +289,7 @@ switch (etat) {
   case 'aide':
   case 'apropos':
     cliquer('[aria-controls="ui-menu"]');
-    cliquer(`.ui-menu-item:nth-child(${etat === 'aide' ? 1 : 2})`);
+    cliquer(`.ui-menu-item:nth-child(${etatDemande === 'aide' ? 1 : 3})`);
     break;
   case 'confirmation':
     cliquer('[aria-controls="ui-menu"]');

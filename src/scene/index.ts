@@ -965,36 +965,37 @@ export const creerScene: CreerScene = (conteneur, options) => {
   let tours = 0;
   const derniere = { x: NaN, y: NaN, z: NaN, lacet: NaN, tangage: NaN };
   // Qualité adaptative (ordinateur) : densité 2, 1,5, 1, puis 1 sans bloom.
-  const PALIERS = [2, 1.5, 1, 1];
-  let palier = PALIERS.findIndex((d) => d <= Math.min(window.devicePixelRatio || 1, 2));
-  if (palier < 0) palier = 2;
+  // Qualité adaptative sur téléphone : densité 1,5, 1,25, puis 1 (jamais de bloom).
+  const PALIERS = mobile ? [1.5, 1.25, 1] : [2, 1.5, 1, 1];
+  const [SEUIL_BAS, SEUIL_HAUT] = mobile ? [28, 50] : [45, 57];
+  let palier = PALIERS.findIndex((d) => d <= Math.min(window.devicePixelRatio || 1, PALIERS[0]!));
+  if (palier < 0) palier = PALIERS.length - 1;
   let mesureDuree = 0;
   let mesureImages = 0;
   let bonnesFenetres = 0;
   function appliquerPalier(): void {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PALIERS[palier]!));
-    if (bloom) bloom.enabled = palier < PALIERS.length - 1;
+    if (bloom) bloom.enabled = palier < 3;
     redimensionner();
   }
-  /** Cadence mesurée seulement quand on rend en continu : sous 45 i/s pendant 2 s, on baisse d'un palier. */
+  /** Cadence mesurée seulement quand on rend en continu : sous le seuil bas pendant 2 s, on baisse d'un palier. */
   function mesurer(dt: number): void {
-    if (mobile) return;
     mesureDuree += dt;
     mesureImages++;
     if (mesureDuree < 2) return;
     const cadence = mesureImages / mesureDuree;
     mesureDuree = 0;
     mesureImages = 0;
-    if (cadence < 45 && palier < PALIERS.length - 1) {
+    if (cadence < SEUIL_BAS && palier < PALIERS.length - 1) {
       palier++;
       bonnesFenetres = 0;
       appliquerPalier();
-    } else if (cadence > 57 && palier > 0 && ++bonnesFenetres >= 4) {
-      // Remontée prudente : 8 s de suite au-dessus de 57 i/s.
+    } else if (cadence > SEUIL_HAUT && palier > 0 && ++bonnesFenetres >= 4) {
+      // Remontée prudente : 8 s de suite au-dessus du seuil haut.
       palier--;
       bonnesFenetres = 0;
       appliquerPalier();
-    } else if (cadence <= 57) bonnesFenetres = 0;
+    } else if (cadence <= SEUIL_HAUT) bonnesFenetres = 0;
   }
   let prochainDeplacement = 0;
   let dernierDeplacement = '';
@@ -1504,7 +1505,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
   const vignettes = new Map<string, Promise<string>>();
   let fileVignettes: Promise<unknown> = Promise.resolve();
   let atelier: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null = null;
-  const TAILLE_VIGNETTE = Math.round(128 * Math.min(2, window.devicePixelRatio || 1));
+  const TAILLE_VIGNETTE = Math.round(128 * Math.min(mobile ? 1.5 : 2, window.devicePixelRatio || 1));
 
   /** Petit rendu hors écran, créé à la première vignette et réutilisé : fond transparent, lumière de studio. */
   function ouvrirAtelier() {
@@ -1532,7 +1533,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
     return atelier;
   }
 
-  function rendreVignette(oeuvre: Oeuvre, fantome: boolean): string {
+  /** Rend la vignette puis l'encode en PNG sans bloquer (toBlob) ; renvoie une URL blob, ou '' en cas d'échec. */
+  function rendreVignette(oeuvre: Oeuvre, fantome: boolean): Promise<string> {
     const { renderer: r, scene: s, camera: c } = ouvrirAtelier();
     const sculpture = options.fabriqueSculpture(oeuvre);
     let matFantome: THREE.ShaderMaterial | null = null;
@@ -1554,10 +1556,10 @@ export const creerScene: CreerScene = (conteneur, options) => {
     c.position.copy(sphere.center).add(new THREE.Vector3(0.62, 0.38, 0.68).normalize().multiplyScalar(distance));
     c.lookAt(sphere.center);
     r.render(s, c);
-    const url = r.domElement.toDataURL('image/png');
     s.remove(sculpture);
     matFantome?.dispose();
-    return url;
+    // Le tampon est conservé (preserveDrawingBuffer) et la file attend cet encodage avant la vignette suivante.
+    return new Promise((resoudre) => r.domElement.toBlob((blob) => resoudre(blob ? URL.createObjectURL(blob) : ''), 'image/png'));
   }
 
   function vignette(id: Id): Promise<string> {
@@ -1581,16 +1583,19 @@ export const creerScene: CreerScene = (conteneur, options) => {
       () =>
         new Promise<string>((resoudre) =>
           requestAnimationFrame(() => {
-            try {
-              resoudre(detruit ? '' : rendreVignette(o, fantome));
-            } catch {
-              resoudre('');
-            }
+            if (detruit) return resoudre('');
+            rendreVignette(o, fantome).then(resoudre, () => resoudre(''));
           }),
         ),
     );
     fileVignettes = promesse;
     vignettes.set(cle, promesse);
+    // Un fantôme retrouvé n'a plus besoin de sa vignette floue : son URL est libérée une fois la nouvelle prête.
+    const ancienne = vignettes.get(`${id}:fantome`);
+    if (!fantome && ancienne) {
+      vignettes.delete(`${id}:fantome`);
+      void Promise.all([ancienne, promesse]).then(([url]) => url && URL.revokeObjectURL(url));
+    }
     return promesse;
   }
 
@@ -1904,6 +1909,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
         atelier.renderer.forceContextLoss();
         atelier = null;
       }
+      for (const p of vignettes.values()) void p.then((url) => url && URL.revokeObjectURL(url));
+      vignettes.clear();
       chemin.dispose();
       geoPorte.dispose();
       etincelles.liberer();
@@ -1930,6 +1937,6 @@ export const creerScene: CreerScene = (conteneur, options) => {
   // Polices et emblème arrivent après le premier rendu : leurs textures sont repeintes, il faut redessiner.
   void document.fonts?.ready.then(() => (sale = true));
   embleme.addEventListener('load', () => (sale = true));
-  if (!mobile) appliquerPalier();
+  appliquerPalier();
   return scene3d;
 };

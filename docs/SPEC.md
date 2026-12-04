@@ -22,7 +22,7 @@ Nuitudiant·e revenu·e de 2046, le **joueur** arrive dans un musée aux souveni
 
 Tout est déterministe : chaque tirage vient de `src/aleatoire.ts`, avec une graine dérivée de la graine de partie (`deriver(graine, 'salle', n)` par exemple). Jamais `Math.random`.
 
-### Lier(a, b, depuisSalle)
+### Lier(a, b)
 1. `a === b` → `refuse / meme-oeuvre`. `a` ou `b` hors du carnet → `refuse / hors-carnet`.
 2. Une recette relie {a, b} :
    - son souvenir est déjà retrouvé → `deja-retrouve` ;
@@ -35,7 +35,7 @@ Tout est déterministe : chaque tirage vient de `src/aleatoire.ts`, avec une gra
 Découpé sur les espaces. Visibles d'office : les mots de 3 caractères ou moins. Les autres se révèlent deux par lien raté, dans un ordre tiré avec une graine dérivée du fantôme. Titre toujours masqué, année visible. Un souvenir retrouvé est entièrement visible.
 
 ### Naissance d'une salle
-Quand un souvenir S est retrouvé depuis la salle P, une salle numérotée dans l'ordre d'ouverture (« Salle 1 », « Salle 2 »…, « ouverte par » S) s'emboîte sur P ; si P n'a plus de place, sur la salle la plus proche de P dans le graphe des portes qui en a. S reste exposé là où son fantôme se trouvait. Son contenu :
+Quand un souvenir S est retrouvé, P désigne la salle où se trouvait son fantôme (le hall s'il n'était dans aucune salle), quel que soit l'endroit où se tient le joueur. Une salle numérotée dans l'ordre d'ouverture (« Salle 1 », « Salle 2 »…, « ouverte par » S) s'emboîte sur P ; si P n'a plus de place, sur la salle la plus proche de P dans le graphe des portes qui en a. S reste exposé là où son fantôme se trouvait. Son contenu :
 - S, s'il n'était dans aucune salle ;
 - jusqu'à 2 nouveaux fantômes choisis parmi les souvenirs pas encore placés ;
 - jusqu'à 2 réussites pas encore placées, d'abord celles qui manquent aux recettes des nouveaux fantômes.

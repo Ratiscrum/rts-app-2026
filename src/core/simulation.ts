@@ -9,7 +9,6 @@ import { nouvellePartie } from './index';
 export interface Coup {
   a: Id;
   b: Id;
-  depuis: string;
   /** Ce que le joueur voyait juste avant le lien. */
   avant: { etatVisuelDuSouvenir: EtatVisuel | null };
   resultat: ResultatLien;
@@ -55,9 +54,9 @@ export function simulerPartie(donnees: JeuDeDonnees, graine: number, options: Op
     }
     const recette = donnees.recettes.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a));
     const avant = { etatVisuelDuSouvenir: recette ? partie.etatVisuel(recette.donne) : null };
-    const resultat = partie.lier(a, b, salle.id);
+    const resultat = partie.lier(a, b);
     coups++;
-    apresCoup?.(partie, { a, b, depuis: salle.id, avant, resultat });
+    apresCoup?.(partie, { a, b, avant, resultat });
   }
   return { partie, coups };
 }

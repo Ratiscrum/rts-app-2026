@@ -70,14 +70,13 @@ async function partieSimulee(objectif) {
     const carnet = new Set(partie.etat().carnet);
     const recette = DONNEES.recettes.find((r) => partie.etatVisuel(r.donne) === 'fantome' && carnet.has(r.a) && carnet.has(r.b));
     if (!recette) throw new Error('Simulation bloquée : aucune recette possible');
-    const salle = partie.plan().salles.find((s) => s.socles.some((x) => x.oeuvre === recette.donne));
-    partie.lier(recette.a, recette.b, salle.id);
+    partie.lier(recette.a, recette.b);
   }
   return partie.etat();
 }
 
 try {
-  // 1. Première arrivée : intro (flèche puis « Passer »), tutoriel, premier lien en deux temps (« Relier », puis « Relier à … » dans la seconde fiche), indice par le bouton « Relier » de la paire, onglets du carnet, reprise.
+  // 1. Première arrivée : intro (flèche puis « Passer »), tutoriel, premier lien en deux temps (« Relier », puis « Relier à … » dans la seconde fiche), indice depuis la fiche (consigne fermée par « Compris »), onglets du carnet, reprise.
   const contexte = await navigateur.newContext(mobile);
   const page = await contexte.newPage();
   surveiller(page, 'partie');
@@ -97,8 +96,13 @@ try {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.waitForTimeout(3000);
   await capture(page, 'salle-nee');
-  const compris = page.getByRole('button', { name: 'Compris' });
-  if (await compris.isVisible()) await compris.click();
+  // Fin du tutoriel : « Suivant » sur les bulles qui expliquent, puis « Compris ».
+  const bulle = page.locator('.ui-tuto-bulle');
+  for (let i = 0; i < 6 && (await bulle.getByRole('button', { name: 'Suivant' }).isVisible()); i++) {
+    await bulle.getByRole('button', { name: 'Suivant' }).click();
+    await page.waitForTimeout(300);
+  }
+  if (await bulle.getByRole('button', { name: 'Compris' }).isVisible()) await bulle.getByRole('button', { name: 'Compris' }).click();
   const sauvegarde = await page.evaluate((cle) => JSON.parse(localStorage.getItem(cle) ?? 'null'), CLE);
   if (sauvegarde?.retrouves?.length !== 1) throw new Error(`Sauvegarde inattendue : ${JSON.stringify(sauvegarde?.retrouves)}`);
   if (!(sauvegarde.duree > 0)) throw new Error(`Temps de visite non compté : ${sauvegarde.duree}`);
@@ -106,20 +110,18 @@ try {
   await choisirDansLeCarnet(page, liens.rate[0]);
   await page.getByRole('button', { name: 'Relier', exact: true }).click();
   await choisirDansLeCarnet(page, liens.rate[1]);
-  // Cette fois, le lien passe par la paire en bas de l'écran : on ferme la fiche, les deux œuvres restent dans la paire.
-  // La fiche de la seconde œuvre s'ouvre (« Relier à … »), puis Échap ferme une couche à la fois : la fiche, puis le carnet.
-  await page.getByRole('button', { name: /^Relier à/ }).waitFor({ timeout: 10000 });
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
-  await page.waitForTimeout(400);
-  await page.getByRole('button', { name: /^Relier « .* » et « .* »$/ }).click({ timeout: 5000 });
+  // Le lien se fait depuis la fiche de la seconde œuvre (« Relier à … ») ; la paire en bas les montre toutes les deux.
+  await page.locator('.ui-paire .ui-paire-case:not([hidden])').nth(1).waitFor({ timeout: 10000 });
+  await page.getByRole('button', { name: /^Relier à/ }).click({ timeout: 10000 });
   await page.getByText('Indice', { exact: true }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
   await capture(page, 'indice');
-  // Le carnet en onglets : la collection montre le souvenir retrouvé et les deux œuvres qui l'ont fait revenir.
+  // L'indice est une consigne : il reste jusqu'à « Compris ».
+  await page.locator('.ui-toast-indice').getByRole('button', { name: 'Compris' }).click();
+  await page.locator('.ui-toast-indice').waitFor({ state: 'detached', timeout: 5000 });
+  // Le carnet en onglets : « À retrouver » ne montre que les souvenirs flous et les œuvres dans l'ombre.
   await page.getByRole('button', { name: /^Carnet/ }).first().click();
-  await page.getByRole('tab', { name: 'Collection' }).click();
-  await page.getByText(/^Retrouvé en reliant/).first().waitFor({ timeout: 5000 });
+  await page.getByRole('tab', { name: 'À retrouver' }).click();
   await page.getByRole('tab', { name: 'Tout voir' }).click();
   await page.keyboard.press('Escape');
 

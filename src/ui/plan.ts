@@ -77,10 +77,12 @@ export function creerPlan(
 ): VuePlan {
   const grand = mode !== 'mini';
   const touchable = mode === 'grand';
+  /** Points nommés au survol, au focus et au toucher : le grand plan, et l'aperçu de la page du musée s'il reçoit des noms. */
+  const pointsNommes = touchable || (mode === 'apercu' && !!noms);
   const racine = svg('svg', {
     class: `ui-plan ui-plan-${mode}`,
     preserveAspectRatio: 'xMidYMid meet',
-    ...(touchable ? { role: 'group', 'aria-label': TP.groupe } : { 'aria-hidden': 'true', focusable: 'false' }),
+    ...(touchable ? { role: 'group', 'aria-label': TP.groupe } : pointsNommes ? { role: 'group', 'aria-label': TP.titre } : { 'aria-hidden': 'true', focusable: 'false' }),
   });
   const calqueSalles = svg('g');
   const calquePoints = svg('g', { class: 'ui-plan-points' });
@@ -113,6 +115,18 @@ export function creerPlan(
       }
     }
     return meilleur;
+  }
+
+  if (mode === 'apercu' && noms) {
+    // Aperçu : on ne s'y déplace pas ; toucher ou survoler un point montre son nom.
+    const montrerSous = (e: PointerEvent): void => {
+      const pt = pointSous(e);
+      if (pt) noms.montrer(pt.nom, pt.cible);
+      else if (points[0]) noms.montrer(null, points[0].cible);
+    };
+    racine.addEventListener('pointerdown', montrerSous);
+    racine.addEventListener('pointermove', (e) => e.pointerType === 'mouse' && montrerSous(e));
+    racine.addEventListener('pointerleave', (e) => e.pointerType === 'mouse' && points[0] && noms.montrer(null, points[0].cible));
   }
 
   if (touchable) {
@@ -225,13 +239,13 @@ export function creerPlan(
           const [x, , z] = s.position;
           if (s.oeuvre === clignote) calquePoints.append(svg('circle', { class: 'ui-plan-onde', cx: x, cy: z, r }));
           calquePoints.append(svg('circle', { class: `ui-plan-point ui-plan-point-${genre}${s.oeuvre === clignote ? ' clignote' : ''}`, cx: x, cy: z, r }));
-          if (touchable) {
+          if (pointsNommes) {
             // Cible du clavier et du lecteur d'écran ; au doigt et à la souris, c'est `pointSous` qui choisit le point.
             const id = s.oeuvre;
             const nom = noms?.nommer(id, genre) ?? '';
-            const cible = svg('circle', { class: 'ui-plan-cible', cx: x, cy: z, r: 1.2, role: 'button', tabindex: '0', 'aria-label': nom });
+            const cible = svg('circle', { class: 'ui-plan-cible', cx: x, cy: z, r: 1.2, role: touchable ? 'button' : 'img', tabindex: '0', 'aria-label': nom });
             cible.addEventListener('keydown', (e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
+              if (touchable && (e.key === 'Enter' || e.key === ' ')) {
                 e.preventDefault();
                 allerOeuvre(id);
               }

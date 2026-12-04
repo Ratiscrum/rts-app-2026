@@ -40,8 +40,7 @@ async function partieSimulee(objectif) {
     const carnet = new Set(partie.etat().carnet);
     const recette = DONNEES.recettes.find((r) => partie.etatVisuel(r.donne) === 'fantome' && carnet.has(r.a) && carnet.has(r.b));
     if (!recette) throw new Error('Simulation bloquée : aucune recette possible');
-    const salle = partie.plan().salles.find((s) => s.socles.some((x) => x.oeuvre === recette.donne));
-    partie.lier(recette.a, recette.b, salle.id);
+    partie.lier(recette.a, recette.b);
   }
   return partie.etat();
 }
@@ -108,8 +107,13 @@ try {
   await analyser(page, 'souvenir retrouvé (récit)');
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.waitForTimeout(3000);
-  const compris = page.getByRole('button', { name: 'Compris' });
-  if (await compris.isVisible()) await compris.click();
+  // Fin du tutoriel : « Suivant » sur les bulles qui expliquent, puis « Compris ».
+  const bulle = page.locator('.ui-tuto-bulle');
+  for (let i = 0; i < 6 && (await bulle.getByRole('button', { name: 'Suivant' }).isVisible()); i++) {
+    await bulle.getByRole('button', { name: 'Suivant' }).click();
+    await page.waitForTimeout(300);
+  }
+  if (await bulle.getByRole('button', { name: 'Compris' }).isVisible()) await bulle.getByRole('button', { name: 'Compris' }).click();
   await choisir(page, liens.rate[0]);
   await page.getByRole('button', { name: 'Relier', exact: true }).click();
   await relierAvec(page, liens.rate[1]);
@@ -168,7 +172,7 @@ try {
   await contexte3.close();
 
   // États difficiles à atteindre dans le jeu : la page de démo de l'interface les montre, en 360 px puis sur ordinateur.
-  const etatsDemo = ['fiche-fantome', 'fiche-souvenir', 'carnet', 'carnet-retrouver', 'carnet-collection', 'paire', 'paire-vide', 'plan', 'tutoriel', 'tutoriel-fin', 'retrouve', 'salle', 'annonces', 'intro-phrase', 'page'];
+  const etatsDemo = ['fiche-fantome', 'fiche-souvenir', 'carnet', 'carnet-retrouver', 'paire', 'paire-vide', 'plan', 'tutoriel', 'tutoriel-suivant', 'tutoriel-fin', 'retrouve', 'salle', 'annonces', 'intro-phrase', 'page'];
   for (const [format, options] of [['360 px', { ...mobile, viewport: { width: 360, height: 740 } }], ['ordinateur', { viewport: { width: 1280, height: 800 } }]]) {
     const contexte4 = await navigateur.newContext(options);
     for (const etatDemo of format === 'ordinateur' ? ['base', 'plan', 'carnet', 'paire', 'fiche-reussite', 'page'] : etatsDemo) {

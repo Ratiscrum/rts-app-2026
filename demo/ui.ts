@@ -1,6 +1,6 @@
 /**
  * Démo de l'interface 2D sur un faux musée. `?etat=` ouvre directement un état pour les captures :
- * intro, intro-phrase, carnet, carnet-retrouver, carnet-collection, paire, paire-vide, plan, fiche-reussite, fiche-souvenir, fiche-fantome, retrouve, indice, annonces,
+ * intro, intro-phrase, carnet, carnet-retrouver, paire, tutoriel-suivant, consigne, paire-vide, plan, fiche-reussite, fiche-souvenir, fiche-fantome, retrouve, indice, annonces,
  * tutoriel, tutoriel-fin, nom, page, visite, confirmation, aide, apropos.
  */
 import { creerInterface } from '../src/ui';
@@ -158,7 +158,7 @@ function annonceIndice(precision: 1 | 2 | 3 = 3, garder = false): void {
 ui.surSelectionCarnet((id) => (noter(`surSelectionCarnet → ${id}`), fiche(id)));
 ui.surOuvrirCase((id) => (noter(`surOuvrirCase → ${id}`), fiche(id)));
 ui.surViderCase((i) => (noter(`surViderCase → ${i}`), i === 0 ? retenir(seconde) : choisirSeconde(null)));
-ui.surRelierPaire(() => (noter('surRelierPaire'), retenue && seconde && relier(retenue, seconde)));
+ui.surSuivantTutoriel(() => (noter('surSuivantTutoriel'), tutoriel(true)));
 // Vignettes de démonstration : l'emoji de l'œuvre dessiné sur fond sombre, après un court délai (comme un vrai rendu).
 ui.definirVignettes(
   (id) =>
@@ -313,10 +313,15 @@ switch (etatDemande) {
     cliquer('.ui-bouton-carnet');
     break;
   case 'carnet-retrouver':
-  case 'carnet-collection':
     retenir('smartphone');
     cliquer('.ui-bouton-carnet');
-    cliquer(`[data-onglet="${etatDemande === 'carnet-collection' ? 'collection' : 'aRetrouver'}"]`);
+    cliquer('[data-onglet="aRetrouver"]');
+    break;
+  case 'tutoriel-suivant':
+    ui.tutoriel({ texte: TEXTES_JEU.tutoriel.premiere('le smartphone'), cible: null, finale: false, suivant: true, element: 'a-retrouver' });
+    break;
+  case 'consigne':
+    ui.annoncer({ genre: 'info', texte: TEXTES_JEU.aidePremierLien, persistante: true });
     break;
   case 'paire':
     retenir('smartphone');

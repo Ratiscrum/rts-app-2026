@@ -276,13 +276,13 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
       return true;
     },
 
-    lier(a, b, depuisSalle) {
+    lier(a, b) {
       if (a === b) return { genre: 'refuse', raison: 'meme-oeuvre' };
       if (!carnetSet.has(a) || !carnetSet.has(b)) return { genre: 'refuse', raison: 'hors-carnet' };
       const recette = index.parPaire.get(clePaire(a, b));
       if (recette) {
         if (retrouvesSet.has(recette.donne)) return { genre: 'deja-retrouve', souvenir: recette.donne };
-        retrouver(recette.donne, depuisSalle, [a, b]);
+        retrouver(recette.donne, placement.get(recette.donne) ?? 'hall', [a, b]);
         ajouterAuCarnet(recette.donne);
         return { genre: 'retrouve', souvenir: recette.donne, nouvelleSalle: plan.salles[plan.salles.length - 1] as Salle };
       }
@@ -294,6 +294,28 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
         essais.push([a, b]);
       }
       return resultat;
+    },
+
+    lienPossible(avec) {
+      const utilisable = (id: Id): boolean => {
+        const etat = etatVisuel(id);
+        return etat === 'trouvee' || etat === 'ombre';
+      };
+      if (avec !== null && !utilisable(avec)) return null;
+      const recettes = donnees.recettes.filter(
+        (r) =>
+          etatVisuel(r.donne) === 'fantome' && utilisable(r.a) && utilisable(r.b) && (avec === null || r.a === avec || r.b === avec),
+      );
+      if (!recettes.length) return null;
+      // D'abord les recettes dont les deux œuvres sont dans le carnet, puis celles qui n'en ont qu'une.
+      const dansCarnet = (r: Recette): number => Number(carnetSet.has(r.a)) + Number(carnetSet.has(r.b));
+      const max = Math.max(...recettes.map(dansCarnet));
+      const recette = choisir(
+        aleatoire(deriver(graine, 'lien-possible', retrouves.length, avec ?? '')),
+        recettes.filter((r) => dansCarnet(r) === max),
+      );
+      if (avec === null) return [recette.a, recette.b];
+      return [avec, recette.a === avec ? recette.b : recette.a];
     },
 
     dejaEssaye(a, b) {

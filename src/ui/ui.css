@@ -2229,7 +2229,20 @@ canvas:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+/* Le fondu ne se joue qu'à la première apparition d'une vignette, jamais quand le carnet se redessine. */
+.ui-vignette img.apparait {
   animation: ui-fondu 200ms ease-out;
+}
+
+/* 1,5 fois plus grandes dans le carnet et la fiche. */
+.ui-vignette-carnet {
+  --taille: 60px;
+}
+
+.ui-fiche-entete .ui-vignette-grande {
+  --taille: 108px;
 }
 
 .ui-vignette-petite {
@@ -2294,19 +2307,7 @@ canvas:focus-visible {
   border-radius: var(--rayon);
 }
 
-.ui-paire-case.est-vide {
-  align-items: center;
-  justify-content: center;
-  padding: 6px 8px;
-  border-style: dashed;
-}
 
-.ui-paire-vide {
-  color: var(--texteDoux);
-  font-size: var(--t-meta);
-  line-height: 1.25;
-  text-align: center;
-}
 
 .ui-paire-ouvrir {
   display: flex;
@@ -2344,10 +2345,6 @@ canvas:focus-visible {
   translate: 0 -50%;
 }
 
-.ui-paire-relier {
-  width: 100%;
-  min-height: 48px;
-}
 
 @media (min-width: 900px) {
   .ui-paire {
@@ -2361,9 +2358,6 @@ canvas:focus-visible {
     min-width: 0;
   }
 
-  .ui-paire-relier {
-    width: auto;
-  }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
@@ -2373,9 +2367,6 @@ canvas:focus-visible {
     padding: 6px;
   }
 
-  .ui-paire-relier {
-    min-height: 44px;
-  }
 }
 
 /* ───────── Liste « À retrouver » en haut à gauche ───────── */
@@ -2525,7 +2516,6 @@ canvas:focus-visible {
   font: italic var(--t-note) var(--police-titre);
 }
 
-.ui-carnet-paire,
 .ui-fiche-paire {
   display: flex;
   flex-wrap: wrap;
@@ -2536,9 +2526,6 @@ canvas:focus-visible {
   font-size: var(--t-meta);
 }
 
-.ui-carnet-paire .ui-vignette {
-  --taille: 28px;
-}
 
 .ui-fiche-paire {
   margin-top: 14px;
@@ -2760,4 +2747,146 @@ body.ui-tremble {
     top: 0;
     translate: none;
   }
+}
+
+/* ───────── V6 : paire compacte, carnet, consignes, page du musée ───────── */
+
+/* La paire prend la largeur de ce qu'elle montre (une case, ou deux avec « + »), centrée sans être bridée à la moitié de l'écran. */
+.ui-paire,
+.ui-paire[class] {
+  left: var(--gauche);
+  right: var(--droite);
+  width: fit-content;
+  max-width: min(calc(100% - var(--gauche) - var(--droite)), 560px);
+  margin-inline: auto;
+  translate: none;
+}
+
+.ui-paire-case {
+  flex: 0 1 220px;
+}
+
+/* Thème partagé avec l'œuvre retenue : bleu pâle (contraste AA sur le panneau), sans gras. */
+.ui-theme-commun {
+  color: var(--fantome);
+}
+
+/* Ligne du carnet avec, à droite, les deux œuvres qui ont fait revenir le souvenir. */
+.ui-carnet-ligne.avec-paire {
+  display: flex;
+  align-items: center;
+}
+
+.ui-carnet-ligne.avec-paire > .ui-carnet-item {
+  flex: 1;
+  min-width: 0;
+}
+
+.ui-carnet-ligne.avec-paire {
+  border-bottom: 1px solid var(--filet);
+}
+
+.ui-carnet-ligne.avec-paire > .ui-carnet-item {
+  border-bottom: 0;
+}
+
+/* Pleine largeur dans le panneau : la ligne entière porte la marge, la colonne de droite reste dans le cadre. */
+.ui-feuille-carnet .ui-carnet-ligne.avec-paire {
+  margin-inline: -20px;
+  padding-right: 16px;
+}
+
+.ui-feuille-carnet .ui-carnet-ligne.avec-paire > .ui-carnet-item {
+  width: auto;
+  margin: 0;
+}
+
+.ui-carnet-reliees .ui-vignette {
+  --taille: 32px;
+}
+
+.ui-carnet-reliees {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  width: 84px;
+  justify-content: flex-end;
+  padding-right: 4px;
+}
+
+.ui-carnet-reliees-plus {
+  color: var(--texteDoux);
+}
+
+.ui-carnet-reliee {
+  position: relative;
+  display: inline-flex;
+  border-radius: var(--rayon);
+}
+
+.ui-carnet-reliee::after {
+  content: attr(data-titre);
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 2;
+  width: max-content;
+  max-width: 200px;
+  padding: 4px 8px;
+  border-radius: var(--rayon);
+  background: var(--texte);
+  color: var(--nuit);
+  font: 700 var(--t-note) / 1.3 var(--police-texte);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+
+.ui-carnet-reliee:focus-visible::after {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+  .ui-carnet-reliee:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Consignes : un pied avec « Compris ». */
+.ui-toast-pied {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 8px 6px;
+}
+
+.ui-toast-compris {
+  min-height: 40px;
+  padding-inline: 8px;
+}
+
+.ui-toast.est-consigne .ui-toast-corps {
+  padding-bottom: 4px;
+}
+
+/* Page du musée : le plan nomme ses points, les souvenirs retrouvés en liste verticale. */
+.ui-page-plan {
+  position: relative;
+}
+
+.ui-page-souvenirs {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
+
+.ui-page-souvenirs li {
+  border: 0;
+  border-bottom: 1px solid var(--filet);
+  border-radius: 0;
+  padding: 6px 0;
+}
+
+.ui-page-souvenir-texte {
+  display: flex;
+  flex-direction: column;
 }

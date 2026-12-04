@@ -213,7 +213,8 @@ export interface Partie {
   etatVisuel(id: Id): EtatVisuel | null;
   /** Réussite dans l'ombre approchée par le joueur : elle rejoint le carnet. Renvoie true si elle est nouvelle. */
   decouvrir(id: Id): boolean;
-  lier(a: Id, b: Id, depuisSalle: string): ResultatLien;
+  /** Un souvenir retrouvé ouvre sa salle à partir de la salle où se trouvait son fantôme (elle s'y emboîte, ou au plus près). */
+  lier(a: Id, b: Id): ResultatLien;
   /** Mots du cartel d'un fantôme, null pour un mot encore masqué. */
   motsVisibles(fantome: Id): (string | null)[];
   peutInaugurer(): boolean;
@@ -229,6 +230,11 @@ export interface Partie {
   invitation(): string | null;
   /** Piste vers une œuvre à aller voir, pour guider un joueur bloqué (sans compter d'indice) ; null si le musée est complet. */
   suggestion(): Piste | null;
+  /**
+   * Un lien qui fait retrouver un fantôme présent, avec deux œuvres posées dans le musée (trouvées ou dans l'ombre), pour le
+   * chemin de lumière. `avec` : le lien doit contenir cette œuvre, renvoyée en premier ; null s'il n'y en a aucun.
+   */
+  lienPossible(avec: Id | null): [Id, Id] | null;
   /** Cette paire a déjà été essayée sans recette (un nouveau lien serait refusé « déjà essayé »). */
   dejaEssaye(a: Id, b: Id): boolean;
 }
@@ -385,10 +391,12 @@ export interface SectionCarnet {
 export interface EtapeTutoriel {
   texte: string;
   cible: { x: number; y: number } | null;
-  /** Dernière étape : bouton « Compris ». */
+  /** Dernière étape : bouton « Compris » (`surFinTutoriel`). */
   finale: boolean;
+  /** Étape qui ne fait qu'expliquer : bouton « Suivant » (`surSuivantTutoriel`). Les autres avancent avec le geste demandé. */
+  suivant?: boolean;
   /** Élément de l'interface à faire briller à cette étape (halo qui pulse toutes les 5 s environ). */
-  element?: 'carnet' | 'relier' | 'paire';
+  element?: 'carnet' | 'relier' | 'paire' | 'a-retrouver';
 }
 
 export interface Interface2D {
@@ -409,8 +417,9 @@ export interface Interface2D {
   /** Carnet rangé par salle, dans l'ordre d'ouverture ; toucher le titre d'une section appelle `surAllerSalle`. */
   majCarnet(sections: SectionCarnet[], retenue: Id | null): void;
   /**
-   * La paire en bas de l'écran : deux vignettes avec le titre de chaque œuvre. Seconde absente : « Choisissez une deuxième
-   * œuvre ». Jamais « A + B » : on nomme les œuvres. `dejaEssayes` : œuvres déjà essayées avec la première (grisées dans le carnet).
+   * La paire en bas de l'écran, compacte : la vignette et le titre de la première œuvre, puis « + » et la seconde quand il y en a
+   * une (sa fiche est ouverte). Sans seconde, rien d'autre. Pas de bouton : on relie depuis la fiche. Rien quand les deux sont
+   * vides. Jamais « A + B » écrit : on nomme les œuvres. `dejaEssayes` : œuvres déjà essayées avec la première (grisées dans le carnet).
    */
   majPaire(premiere: Oeuvre | null, seconde: Oeuvre | null, dejaEssayes: Id[]): void;
   /** Un indice reste affiché jusqu'à l'annonce suivante d'un lien ; il fait clignoter son fantôme sur le plan. */
@@ -443,8 +452,6 @@ export interface Interface2D {
   surOuvrirCase(rappel: (id: Id) => void): void;
   /** La croix d'une case : la vider (0 la première, 1 la seconde). */
   surViderCase(rappel: (indexCase: 0 | 1) => void): void;
-  /** Le bouton « Relier » de la paire. */
-  surRelierPaire(rappel: () => void): void;
   surAllerSalle(rappel: (salle: string) => void): void;
   /** Toucher le point d'une œuvre sur le plan : aller devant elle et l'ouvrir (jamais de lien depuis le plan). */
   surAllerOeuvre(rappel: (id: Id) => void): void;
@@ -458,6 +465,8 @@ export interface Interface2D {
   surFermetureFiche(rappel: (id: Id) => void): void;
   /** « Compris » sur la dernière bulle du tutoriel. */
   surFinTutoriel(rappel: () => void): void;
+  /** « Suivant » sur une bulle du tutoriel qui ne fait qu'expliquer. */
+  surSuivantTutoriel(rappel: () => void): void;
   /** « Passer le tutoriel », après confirmation dans l'interface : pour cette partie seulement. */
   surPasserTutoriel(rappel: () => void): void;
   /** Menu « Revoir l'intro et le tutoriel ». */

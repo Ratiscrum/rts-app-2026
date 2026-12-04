@@ -261,17 +261,18 @@ export const creerSon: CreerSon = () => {
   let accordCourant = -1;
   let prochainAccord = 0;
   let prochainScintillement = 0;
+  let reprise = false;
 
   const audible = (): boolean => moteur !== null && !coupe && !detruit && document.visibilityState !== 'hidden';
 
-  function jouerAccord(m: Moteur, t: number): number {
+  function jouerAccord(m: Moteur, t: number, enchaine = true): number {
     let indice = Math.floor(rng() * ACCORDS.length);
     if (indice === accordCourant) indice = (indice + 1 + Math.floor(rng() * (ACCORDS.length - 1))) % ACCORDS.length;
     accordCourant = indice;
     const accord = ACCORDS[indice]!;
     // L'accord suivant monte pendant que celui-ci s'éteint : fondu enchaîné de plusieurs secondes.
     const duree = 9 + rng() * 6;
-    const attaque = 4 + rng() * 2;
+    const attaque = enchaine ? 4 + rng() * 2 : 0.8 + rng() * 0.4;
     const tenue = duree - attaque + 1;
     const chute = 7;
     for (const midi of accord.notes) {
@@ -302,7 +303,10 @@ export const creerSon: CreerSon = () => {
     if (!moteur || !ambianceEnCours) return;
     const t = moteur.ctx.currentTime;
     if (moteur.ctx.state === 'running') {
-      if (t + 1 >= prochainAccord) prochainAccord = jouerAccord(moteur, Math.max(t + 0.1, prochainAccord));
+      if (t + 1 >= prochainAccord) {
+        prochainAccord = jouerAccord(moteur, Math.max(t + 0.1, prochainAccord), !reprise);
+        reprise = false;
+      }
       if (t >= prochainScintillement) {
         scintiller(moteur, t + 0.05);
         prochainScintillement = t + 3 + rng() * 6;
@@ -325,12 +329,13 @@ export const creerSon: CreerSon = () => {
         ambianceEnCours = true;
         m.ambiance.gain.cancelScheduledValues(t);
         m.ambiance.gain.setValueAtTime(0, t);
-        m.ambiance.gain.linearRampToValueAtTime(NIVEAU_AMBIANCE, t + 6);
+        m.ambiance.gain.linearRampToValueAtTime(NIVEAU_AMBIANCE, t + (reprise ? 1 : 6));
         prochainAccord = t;
         prochainScintillement = t + 4;
         planifier();
       }
     } else {
+      if (ambianceEnCours) reprise = true;
       ambianceEnCours = false;
       clearTimeout(minuterie);
       minuterie = undefined;
@@ -346,12 +351,36 @@ export const creerSon: CreerSon = () => {
   const surVisibilite = (): void => appliquer();
   if (Constructeur) document.addEventListener('visibilitychange', surVisibilite);
 
+  const GESTES = ['pointerup', 'touchend', 'click'] as const;
+  function retirerGestes(): void {
+    for (const g of GESTES) document.removeEventListener(g, surGeste, true);
+  }
+  function surGeste(): void {
+    if (detruit || !moteur) return retirerGestes();
+    if (moteur.ctx.state === 'running') return retirerGestes();
+    if (coupe) return;
+    const m = moteur;
+    m.ctx.resume().then(() => {
+      if (m.ctx.state === 'running') retirerGestes();
+    }).catch(() => undefined);
+  }
+  function armerGestes(): void {
+    if (!moteur || moteur.ctx.state === 'running' || detruit) return;
+    for (const g of GESTES) document.addEventListener(g, surGeste, true);
+  }
+
   const son: Son = {
     activer() {
       if (detruit || !Constructeur) return;
       try {
         if (!moteur) moteur = construireMoteur(new Constructeur(), rng);
-        if (moteur.ctx.state !== 'running') moteur.ctx.resume().catch(() => undefined);
+        const m = moteur;
+        if (m.ctx.state !== 'running' && !coupe) {
+          m.ctx.resume().then(() => {
+            if (m.ctx.state !== 'running') armerGestes();
+          }).catch(() => armerGestes());
+          armerGestes();
+        }
         appliquer();
       } catch {
         moteur = null;
@@ -375,6 +404,7 @@ export const creerSon: CreerSon = () => {
       clearTimeout(minuterie);
       clearTimeout(suspension);
       document.removeEventListener('visibilitychange', surVisibilite);
+      retirerGestes();
       moteur?.ctx.close().catch(() => undefined);
       moteur = null;
     },

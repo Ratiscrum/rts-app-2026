@@ -20,6 +20,7 @@ export const TEXTES_JEU = {
   erreurOuverture: 'Le musée ne s’ouvre pas sur cet appareil. Essayez un navigateur récent, avec WebGL activé.',
   affichagePerdu: 'L’affichage du musée s’est arrêté. Rechargez la page : votre partie est gardée.',
   recharger: 'Recharger',
+  rienAvec: (titre: string) => `« ${titre} » ne va avec aucune œuvre pour l’instant. Touchez sa croix, en bas, et essayez-en une autre.`,
   invitationIllisible: 'Cette invitation ne s’ouvre pas : le lien est peut-être incomplet. Voici votre propre musée.',
   nomParDefaut: 'Musée sans nom',
   tutoriel: {
@@ -27,10 +28,11 @@ export const TEXTES_JEU = {
     etiquettes: (premiere: string) => `Ses thèmes disent quoi relier. Fermez cette fiche, puis touchez ${premiere} : cette réussite partage un de ces thèmes.`,
     retenir: 'Touchez « Relier » pour prendre cette œuvre avec vous.',
     carnet: (titre: string) => `Votre carnet garde toutes les œuvres que vous trouvez. Ouvrez-le et touchez ${titre}.`,
-    seconde: (titre: string) => `Touchez maintenant ${titre}, puis « Relier à… » dans sa fiche.`,
+    relierA: 'Touchez « Relier à… » : si les deux œuvres vont ensemble, un souvenir revient.',
     premiere: (titre: string) => `Touchez ${titre}, puis « Relier ».`,
     regarderAutour: 'Glissez pour regarder autour de vous.',
-    fin: 'Votre premier souvenir est revenu, et une salle s’ouvre avec lui. Il reste d’autres souvenirs flous : touchez-en un pour lire ses thèmes.',
+    fin: 'Votre premier souvenir est revenu, et une salle s’ouvre avec lui.',
+    aRetrouver: 'Voici les souvenirs flous qui restent à retrouver. Touchez-en un pour lire ses thèmes.',
   },
 } as const;
 
@@ -110,9 +112,6 @@ export const TEXTES_UI = {
   continuer: 'Continuer',
   paire: {
     groupe: 'Les deux œuvres à relier',
-    choisir: 'Choisissez une deuxième œuvre',
-    relier: 'Relier',
-    relierAria: (a: string, b: string) => `Relier « ${a} » et « ${b} »`,
     ouvrir: (titre: string) => `Ouvrir la fiche de « ${titre} »`,
     vider: (titre: string) => `Retirer « ${titre} »`,
   },
@@ -155,8 +154,9 @@ export const TEXTES_UI = {
     etiquettes: 'Thèmes : ',
     retenue: ', dans la paire',
     dejaEssaye: 'déjà essayé',
-    onglets: { groupe: 'Que montrer', tout: 'Tout voir', aRetrouver: 'À retrouver', collection: 'Collection' },
-    retrouveAvec: (a: string, b: string) => `Retrouvé en reliant « ${a} » et « ${b} »`,
+    onglets: { groupe: 'Que montrer', tout: 'Tout voir', aRetrouver: 'À retrouver' },
+    themeCommun: ' (en commun avec l’œuvre retenue)',
+    reliees: 'Retrouvé en reliant',
   },
   plan: {
     titre: 'Plan',
@@ -183,6 +183,7 @@ export const TEXTES_UI = {
     aide: 'Premier lien',
     fermer: (quoi: string) => `Fermer : ${quoi}`,
     fermerAnnonce: 'Fermer l’annonce',
+    compris: 'Compris',
   },
   indice: {
     theme: (etiquette: string) => `qui parle ${/^[aeiouyhâàéèêîïôûœ]/i.test(etiquette) ? `d’${etiquette}` : `de ${etiquette}`}`,
@@ -194,6 +195,7 @@ export const TEXTES_UI = {
   tutoriel: {
     surtitre: 'Premier lien',
     compris: 'Compris',
+    suivant: 'Suivant',
     passer: 'Passer le tutoriel',
     confirmerTitre: 'Passer le tutoriel ?',
     confirmerTexte: 'Vous pourrez le revoir quand vous voulez, depuis le menu.',

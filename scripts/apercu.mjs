@@ -16,7 +16,7 @@ while (partie.etat().retrouves.length < 5) {
   for (const s of partie.plan().salles) for (const x of s.socles) if (partie.etatVisuel(x.oeuvre) === 'ombre') partie.decouvrir(x.oeuvre);
   const carnet = new Set(partie.etat().carnet);
   const r = DONNEES.recettes.find((r) => partie.etatVisuel(r.donne) === 'fantome' && carnet.has(r.a) && carnet.has(r.b));
-  partie.lier(r.a, r.b, partie.plan().salles.find((s) => s.socles.some((x) => x.oeuvre === r.donne)).id);
+  partie.lier(r.a, r.b);
 }
 const navigateur = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 const contexte = await navigateur.newContext({ viewport: { width: 1200, height: 630 } });

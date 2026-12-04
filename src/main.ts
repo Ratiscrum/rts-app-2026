@@ -366,7 +366,8 @@ async function demarrer(): Promise<void> {
         const a = retenue;
         actions.relier = () => void relier(a, id);
       }
-      if (retenue !== id) {
+      // Avec une première œuvre en main, on ne la remplace pas d'ici : sa croix, dans la paire, la retire.
+      if (!retenue) {
         actions.retenir = () => {
           retenue = id;
           seconde = null;

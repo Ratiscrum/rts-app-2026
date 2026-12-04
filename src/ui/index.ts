@@ -520,7 +520,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
     boutonPlan.setAttribute('aria-expanded', String(ouvrir));
     if (ouvrir) {
       basculer(carnet, false, false);
-      requestAnimationFrame(agrandirPlan);
       if (focus) panneauTitre.focus({ preventScroll: true });
     } else if (panneau.contains(document.activeElement)) {
       boutonPlan.focus({ preventScroll: true });
@@ -549,28 +548,10 @@ export const creerInterface: CreerInterface = (conteneur) => {
     miniPlan.maj(planCourant.plan, planCourant.salle, planCourant.etats, clignote);
     grandPlan.maj(planCourant.plan, planCourant.salle, planCourant.etats, clignote);
     cadrePlan.style.setProperty('--ratio-plan', String(grandPlan.ratio));
-    if (panneauOuvert) requestAnimationFrame(agrandirPlan);
     if (planPage) {
       planPage.maj(planCourant.plan, planCourant.salle, planCourant.etats, null);
       planPage.svg.parentElement?.style.setProperty('--ratio-plan', String(planPage.ratio));
     }
-  }
-
-  /**
-   * Chaque point du grand plan garde 44 px d'écran pour lui : si deux points sont plus proches à cette échelle, le plan
-   * s'agrandit dans son cadre, qui défile.
-   */
-  function agrandirPlan(): void {
-    grandPlan.svg.style.width = '';
-    grandPlan.svg.style.height = '';
-    cadrePlan.classList.remove('defile');
-    const echelle = grandPlan.echelle();
-    if (!echelle || !Number.isFinite(grandPlan.ecartMin)) return;
-    const facteur = 44 / (grandPlan.ecartMin * echelle);
-    if (facteur <= 1) return;
-    cadrePlan.classList.add('defile');
-    grandPlan.svg.style.width = `${Math.ceil(cadrePlan.clientWidth * facteur)}px`;
-    grandPlan.svg.style.height = `${Math.ceil(cadrePlan.clientHeight * facteur)}px`;
   }
 
   /** Distance en portes entre la salle courante et chaque salle. */
@@ -614,7 +595,12 @@ export const creerInterface: CreerInterface = (conteneur) => {
         });
         const b = bouton('ui-a-retrouver-item', [
           vignette(o, 'petite', 'floue'),
-          el('span', { class: 'ui-a-retrouver-themes', 'aria-hidden': 'true' }, ...visibles),
+          el(
+            'span',
+            { class: 'ui-a-retrouver-texte', 'aria-hidden': 'true' },
+            el('span', { class: 'ui-masque ui-a-retrouver-titre-flou' }, o.titre.split(' ').map(masquer).join(' ')),
+            el('span', { class: 'ui-a-retrouver-themes' }, ...visibles),
+          ),
           el('span', { class: 'ui-sr' }, fr(T.aRetrouver.souvenir(o.annee, themes))),
         ]);
         b.addEventListener('click', () => rappels.allerOeuvre(o.id));
@@ -1123,7 +1109,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
         rangee.append(b);
       }
       if (actions.retenir) {
-        const b = bouton(`ui-bouton${actions.relier ? '' : ' ui-bouton-indice'}${!actions.relier && tutoElement === 'relier' ? ' ui-brille' : ''}`, [actions.relier ? T.fiche.retenirALaPlace : T.fiche.relier]);
+        const b = bouton(`ui-bouton ui-bouton-indice${tutoElement === 'relier' ? ' ui-brille' : ''}`, [T.fiche.relier]);
         b.addEventListener('click', agir(actions.retenir));
         rangee.append(b);
       }
@@ -1367,18 +1353,21 @@ export const creerInterface: CreerInterface = (conteneur) => {
     },
 
     majProgression(retrouves, nomMusee) {
+      // Le compte reste toujours ; l'objectif et sa jauge, tant qu'il n'est pas atteint ; puis le nom du musée s'y ajoute.
+      const avecObjectif = retrouves < SOUVENIRS_POUR_INAUGURER;
+      compte.replaceChildren(
+        avecObjectif
+          ? el('strong', {}, String(retrouves), el('span', { class: 'ui-compte-sep' }, '/'), String(SOUVENIRS_POUR_INAUGURER))
+          : el('strong', {}, String(retrouves)),
+        ` ${retrouves > 1 || avecObjectif ? T.objectif.compte : T.objectif.compteUn}`,
+      );
+      objectif.setAttribute('aria-label', avecObjectif ? T.objectif.aria(retrouves, SOUVENIRS_POUR_INAUGURER) : T.objectif.ariaSans(retrouves));
+      blocJauge.hidden = !avecObjectif;
+      jauge.style.transform = `scaleX(${Math.min(retrouves, SOUVENIRS_POUR_INAUGURER) / SOUVENIRS_POUR_INAUGURER})`;
+      boutonNom.hidden = nomMusee === null;
       if (nomMusee !== null) {
-        objectif.hidden = true;
-        boutonNom.hidden = false;
         boutonNom.textContent = fr(nomMusee);
         boutonNom.setAttribute('aria-label', fr(T.objectif.nomAria(nomMusee)));
-      } else {
-        objectif.hidden = false;
-        boutonNom.hidden = true;
-        const n = Math.min(retrouves, SOUVENIRS_POUR_INAUGURER);
-        compte.replaceChildren(el('strong', {}, String(n), el('span', { class: 'ui-compte-sep' }, '/'), String(SOUVENIRS_POUR_INAUGURER)), ` ${T.objectif.compte}`);
-        objectif.setAttribute('aria-label', T.objectif.aria(n, SOUVENIRS_POUR_INAUGURER));
-        jauge.style.transform = `scaleX(${n / SOUVENIRS_POUR_INAUGURER})`;
       }
     },
 
@@ -1524,28 +1513,37 @@ export const creerInterface: CreerInterface = (conteneur) => {
           chiffre(String(page.reussitesDecouvertes), P.reussites),
         ),
         e('p', { class: 'ui-page-restants' }, P.restants(page.restants.souvenirs, page.restants.reussites)),
-        ...(fondateur
-          ? [
-              el(
-                'figure',
-                { class: 'ui-page-fondateur' },
-                el('figcaption', {}, e('span', { class: 'ui-surtitre' }, P.fondateur), el('span', { class: 'ui-page-fondateur-tete' }, vignette(fondateur, 'grande'), e('span', { class: 'ui-page-fondateur-titre' }, fondateur.titre))),
-                ...(fondateur.nature === 'souvenir' ? [e('blockquote', { class: 'ui-souvenir-recit' }, fondateur.recit)] : []),
-              ),
-            ]
-          : []),
         e('label', { class: 'ui-champ-etiquette', for: 'ui-url' }, P.invitation),
         champ,
         actions,
         etat,
-        // Dernier bloc : une ligne par souvenir retrouvé (il peut y en avoir 46).
+        // Dernier bloc : une ligne par souvenir retrouvé (il peut y en avoir 46), le premier en tête avec son récit.
         e('h3', { class: 'ui-page-titre' }, P.souvenirs),
         el(
           'ul',
           { class: 'ui-page-souvenirs' },
-          ...page.souvenirsRetrouves.map((o) =>
-            el('li', {}, vignette(o, 'moyenne'), el('span', { class: 'ui-page-souvenir-texte' }, e('span', { class: 'ui-page-souvenir-titre' }, o.titre), el('span', { class: 'ui-carnet-annee' }, String(o.annee)))),
-          ),
+          ...(fondateur
+            ? [
+                el(
+                  'li',
+                  { class: 'ui-page-fondateur' },
+                  vignette(fondateur, 'moyenne'),
+                  el(
+                    'span',
+                    { class: 'ui-page-souvenir-texte' },
+                    e('span', { class: 'ui-surtitre' }, P.fondateur),
+                    e('span', { class: 'ui-page-souvenir-titre' }, fondateur.titre),
+                    el('span', { class: 'ui-carnet-annee' }, String(fondateur.annee)),
+                    ...(fondateur.nature === 'souvenir' ? [e('blockquote', { class: 'ui-souvenir-recit' }, fondateur.recit)] : []),
+                  ),
+                ),
+              ]
+            : []),
+          ...page.souvenirsRetrouves
+            .filter((o) => o.id !== fondateur?.id)
+            .map((o) =>
+              el('li', {}, vignette(o, 'moyenne'), el('span', { class: 'ui-page-souvenir-texte' }, e('span', { class: 'ui-page-souvenir-titre' }, o.titre), el('span', { class: 'ui-carnet-annee' }, String(o.annee)))),
+            ),
         ),
       );
       const colonnePlan = el('div', { class: 'ui-page-colonne-plan' }, e('h3', { class: 'ui-page-titre' }, P.plan), cadre, legende());

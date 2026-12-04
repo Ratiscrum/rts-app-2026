@@ -28,10 +28,6 @@ export interface VuePlan {
   maj(plan: Readonly<Plan>, courante: string, etats: Readonly<Record<Id, EtatVisuel>>, clignote: Id | null): void;
   /** Largeur sur hauteur du grand plan, pour cadrer le panneau sur son contenu. */
   ratio: number;
-  /** Plus petit écart entre deux points d'œuvre, en mètres (Infinity s'il y en a moins de deux). */
-  ecartMin: number;
-  /** Pixels d'écran par mètre, à l'échelle affichée (0 tant que le plan n'est pas affiché). */
-  echelle(): number;
   position(p: PositionJoueur): void;
 }
 
@@ -180,8 +176,6 @@ export function creerPlan(
   const vuePlan: VuePlan = {
     svg: racine,
     ratio: 4 / 3,
-    ecartMin: Infinity,
-    echelle: () => racine.getScreenCTM()?.a ?? 0,
 
     maj(plan, courante, etats, clignote) {
       calqueSalles.replaceChildren();
@@ -264,10 +258,6 @@ export function creerPlan(
         }
       });
       calqueSalles.append(portes);
-      let ecart = Infinity;
-      for (let i = 0; i < points.length; i++)
-        for (let j = i + 1; j < points.length; j++) ecart = Math.min(ecart, Math.hypot(points[i]!.x - points[j]!.x, points[i]!.z - points[j]!.z));
-      vuePlan.ecartMin = ecart;
       if (grand) {
         const x0 = Math.min(...boites.map((b) => b.x0)) - MARGE;
         const z0 = Math.min(...boites.map((b) => b.z0)) - MARGE;

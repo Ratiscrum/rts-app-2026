@@ -2,11 +2,13 @@
  * Démo de l'interface 2D sur un faux musée. `?etat=` ouvre directement un état pour les captures :
  * intro, intro-phrase, carnet, carnet-retrouver, paire, tutoriel-suivant, consigne, paire-vide, plan, fiche-reussite, fiche-souvenir, fiche-fantome, retrouve, indice, annonces,
  * tutoriel, tutoriel-fin, repere-cible, repere-direction, repere-ligne, repere-ligne-ouvert, repere-ligne-voisine, repere-carnet, repere-relier,
- * repere-fermer, repere-a-retrouver, geste, nom, page, page-4, page-20, visite, confirmation, aide, apropos.
+ * repere-fermer, repere-a-retrouver, geste, nom, page, page-4, page-20, plan-15, visite, confirmation, aide, apropos.
  */
 import { creerInterface } from '../src/ui';
 import { TEXTES_JEU } from '../src/textes';
 import type { ActionsFiche, EtatVisuel, Id, Oeuvre, Plan, Salle, SectionCarnet, Souvenir } from '../src/contracts';
+import { aleatoire, choisir, deriver } from '../src/aleatoire';
+import { nouveauPlan } from '../src/plan';
 import { DONNEES_EXEMPLE, PLAN_EXEMPLE, etatVisuelExemple, motsVisiblesExemple, oeuvreExemple } from '../src/fixtures/exemple';
 
 const ui = creerInterface(document.querySelector<HTMLElement>('#ui')!);
@@ -118,7 +120,7 @@ function fiche(id: Id): void {
   const e = etat(id);
   const actions: ActionsFiche = {};
   if (e === 'trouvee') {
-    if (retenue !== id) actions.retenir = () => (noter(`retenir → ${id}`), retenir(id));
+    if (!retenue) actions.retenir = () => (noter(`retenir → ${id}`), retenir(id));
     if (retenue && retenue !== id) {
       actions.relier = () => relier(retenue!, id);
       choisirSeconde(id);
@@ -350,6 +352,18 @@ switch (etatDemande) {
     cliquer('.ui-miniplan');
     annonceIndice();
     break;
+  case 'plan-15': {
+    // Un musée de 15 salles, pour voir le plan entier tenir à l'écran.
+    const enCours = nouveauPlan({ reussites: ['r1', 'r2', 'r3'], fantome: 'f0' });
+    const rng = aleatoire(7);
+    for (let i = 1; i < 15; i++) {
+      const oeuvres = Array.from({ length: 3 + (i % 3) }, (_, k) => ({ oeuvre: `o${i}-${k}`, role: k < 2 ? ('fantome' as const) : ('reussite' as const) }));
+      enCours.emboiter({ souvenir: `o${i}-0`, depuis: choisir(rng, enCours.plan.salles).id, oeuvres, aleatoire: aleatoire(deriver(7, 'salle', i)) });
+    }
+    ui.majPlan(enCours.plan, 'hall', {});
+    cliquer('.ui-miniplan');
+    break;
+  }
   case 'fiche-reussite':
     retenir('ia-generative');
     fiche('smartphone');

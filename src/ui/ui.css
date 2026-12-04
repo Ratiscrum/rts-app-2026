@@ -2530,31 +2530,13 @@ canvas:focus-visible {
   padding: 4px 10px 4px 4px;
 }
 
-.ui-page-fondateur {
-  margin: 20px 0 0;
-  padding: 14px 16px;
-  border: 1px solid color-mix(in srgb, var(--souvenir) 40%, transparent);
-  border-radius: var(--rayon-grand);
-}
-
-.ui-page-fondateur figcaption {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ui-page-fondateur-tete {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.ui-page-fondateur-titre {
-  font: 500 var(--t-titre-2) / 1.2 var(--police-titre);
+/* Le premier souvenir, en tête de la liste, avec son récit. */
+.ui-page-souvenirs li.ui-page-fondateur {
+  align-items: flex-start;
 }
 
 .ui-page-fondateur .ui-souvenir-recit {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2952,15 +2934,6 @@ canvas:focus-visible {
 }
 
 /* Grand plan agrandi pour garder 44 px par point : il défile dans son cadre. */
-.ui-panneau-plan.defile {
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
-.ui-panneau-plan.defile > .ui-plan {
-  max-width: none;
-}
-
 /* La bulle du tutoriel en tête de la fiche (téléphone en portrait). */
 .ui-tuto-bulle.dans-fiche {
   margin: 0 12px 8px;
@@ -3532,4 +3505,59 @@ canvas:focus-visible {
   .ui-page-pied {
     padding-top: 8px;
   }
+}
+
+/* Chaque ligne « À retrouver » : le titre flou (caractères masqués), puis ses thèmes. */
+.ui-a-retrouver-item .ui-a-retrouver-texte,
+.ui-a-retrouver-item .ui-a-retrouver-texte[class] {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.ui-a-retrouver-titre-flou {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.ui-a-retrouver-item,
+.ui-a-retrouver-item[class] {
+  min-height: 48px;
+}
+
+/* Page du musée en deux colonnes : le plan prend toute la place de sa colonne, entier et fixe. */
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .ui-page-plan,
+  .ui-page-plan[class] {
+    flex: 1 1 auto;
+    width: 100%;
+    aspect-ratio: auto;
+  }
+}
+
+/* Le compte reste entier sur sa ligne ; le nom du musée, à côté, se coupe s'il manque de place. */
+.ui-progression {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.ui-objectif {
+  flex: none;
+}
+
+.ui-compte {
+  white-space: nowrap;
+}
+
+.ui-nom-musee,
+.ui-nom-musee[class] {
+  display: block;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }

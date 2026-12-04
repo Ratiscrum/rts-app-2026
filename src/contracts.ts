@@ -445,8 +445,9 @@ export interface Interface2D {
   /** Position et cap du joueur sur le plan (voir `Scene3D.surDeplacement`). */
   majPosition(position: { x: number; z: number; cap: number }): void;
   /**
-   * En haut à gauche. Avant l'inauguration : l'objectif (« 3 / 4 souvenirs »), sans bouton : la fenêtre d'inauguration
-   * s'ouvre d'elle-même. Ensuite : le nom du musée, un bouton qui appelle `surOuvrirPageMusee`.
+   * En haut à gauche, le compte de souvenirs retrouvés, toujours : avec l'objectif tant qu'il n'est pas atteint
+   * (« 3 / 4 souvenirs »), puis sans objectif (« 7 souvenirs »). Sans bouton : la fenêtre d'inauguration s'ouvre d'elle-même.
+   * Après l'inauguration, le nom du musée s'y ajoute, en bouton qui appelle `surOuvrirPageMusee`.
    */
   majProgression(retrouves: number, nomMusee: string | null): void;
   /** Souvenir retrouvé, montré sur l'œuvre : « Souvenir retrouvé » et récit dans la fiche ; résolue sur « Continuer ». */

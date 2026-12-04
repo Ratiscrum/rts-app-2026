@@ -69,6 +69,8 @@ export const TEXTES_UI = {
   },
   objectif: {
     compte: 'souvenirs',
+    compteUn: 'souvenir',
+    ariaSans: (n: number) => `${n} souvenir${n > 1 ? 's' : ''} retrouvé${n > 1 ? 's' : ''}`,
     aria: (n: number, total: number) => `Objectif : ${n} souvenir${n > 1 ? 's' : ''} retrouvé${n > 1 ? 's' : ''} sur ${total}. Ensuite, inaugurez votre musée pour les Nuitudiants`,
     nomAria: (nom: string) => `${nom} : ouvrir la page du musée`,
     batir: 'Bâtir votre musée',
@@ -138,7 +140,6 @@ export const TEXTES_UI = {
     nouvelOnglet: ' (nouvel onglet)',
     relier: 'Relier',
     relierA: (titre: string) => `Relier à « ${titre} »`,
-    retenirALaPlace: 'Retenir celle-ci à la place',
     retrouveAvec: (a: string, b: string) => `Retrouvé en reliant « ${a} » et « ${b} »`,
   },
   souvenirRetrouve: {

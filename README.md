@@ -10,7 +10,7 @@ Vous revenez de 2046 et vos souvenirs s’effacent. Dans un musée plongé dans 
 
 - Touchez une œuvre pour la retenir, puis une autre pour les relier. Le carnet permet les mêmes gestes sans viser en 3D.
 - Un lien qui ne mène à rien donne un indice : un fantôme grésille et un mot de son cartel se révèle.
-- Dès 5 souvenirs retrouvés, inaugurez votre musée et partagez l’invitation.
+- Dès 4 souvenirs retrouvés, inaugurez votre musée et partagez l’invitation.
 - Tout se joue au doigt, à la souris ou au clavier ; la partie est sauvegardée dans le navigateur.
 
 ## Le contenu

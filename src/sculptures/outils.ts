@@ -55,8 +55,6 @@ export function maillage(
 ): Mesh {
   const m = new Mesh(geometrie, materiau);
   m.position.set(x, y, z);
-  m.castShadow = true;
-  m.receiveShadow = true;
   parent.add(m);
   return m;
 }

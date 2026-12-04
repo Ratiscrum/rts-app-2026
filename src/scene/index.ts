@@ -9,10 +9,12 @@ import { aleatoire } from '../aleatoire';
 import { HAUTEUR_YEUX, TAILLE_CELLULE } from '../contracts';
 import type { CreerScene, EtatVisuel, Id, Oeuvre, Ouverture, Plan, PointDeVue, Salle, Scene3D, Socle } from '../contracts';
 import { PALETTE } from '../palette';
+import { TEXTES_SCENE } from '../textes';
 import { bordDe, construireArchitecture, empriseDe, EPAISSEUR, HAUTEUR_PORTE, LARGEUR_PORTE, type Architecture, type PorteLocale } from './architecture';
 import { Etincelles } from './etincelles';
 import { couleur, creerMateriaux, HAUT_CONE, HAUTEUR_SOCLE } from './materiaux';
-import { peindreCartel, texteCartel } from './textes';
+import { peindreCartel, peindrePanneau, texteCartel } from './textes';
+import emblemeSvg from '../../public/ratiscope-embleme.svg?raw';
 
 type Rappel<T> = (valeur: T) => void;
 type LireEtat = (id: Id) => EtatVisuel | null;
@@ -57,6 +59,8 @@ interface Porte {
   /** Normale sortante depuis `a`. */
   n: THREE.Vector3;
   zone: THREE.Mesh;
+  /** Panneaux « → Salle voisine » au-dessus de la porte, un de chaque côté (rangés dans la salle de leur côté). */
+  panneaux: { mesh: THREE.Mesh; vers: string; liberer: () => void }[];
 }
 
 interface Pose {
@@ -94,7 +98,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
   const rng = aleatoire(2026);
 
   // ─────────────── Rendu ───────────────
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  // Sur ordinateur, le composer fait déjà le MSAA : pas d'antialias du canvas.
+  const renderer = new THREE.WebGLRenderer({ antialias: mobile, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -104,7 +109,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
   Object.assign(canvas.style, { display: 'block', width: '100%', height: '100%', touchAction: 'none', outline: 'none', cursor: 'grab' });
   canvas.tabIndex = 0;
   canvas.setAttribute('role', 'application');
-  canvas.setAttribute('aria-label', 'Musée en 3D. Flèches pour regarder autour. Le carnet et le plan permettent de tout faire sans viser.');
+  canvas.setAttribute('aria-label', TEXTES_SCENE.canvas);
   if (getComputedStyle(conteneur).position === 'static') conteneur.style.position = 'relative';
   const voile = document.createElement('div');
   Object.assign(voile.style, { position: 'absolute', inset: '0', background: PALETTE.nuit, opacity: '0', pointerEvents: 'none' });
@@ -138,10 +143,12 @@ export const creerScene: CreerScene = (conteneur, options) => {
   scene.add(etincelles.points);
 
   let composer: EffectComposer | null = null;
+  let bloom: UnrealBloomPass | null = null;
   if (!mobile) {
     composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 }));
     composer.addPass(new RenderPass(scene, camera));
-    composer.addPass(new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.82));
+    bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.55, 0.45, 0.82);
+    composer.addPass(bloom);
     composer.addPass(new OutputPass());
   }
 
@@ -191,6 +198,10 @@ export const creerScene: CreerScene = (conteneur, options) => {
   })();
   let idRetenue: Id | null = null;
 
+  // Emblème du Ratiscope pour l'enseigne du hall, inclus dans le bundle.
+  const embleme = new Image();
+  embleme.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(emblemeSvg)}`;
+
   // ─────────────── État ───────────────
   const salles = new Map<string, SalleRendue>();
   const expositions = new Map<Id, Exposition>();
@@ -203,6 +214,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     approche: [] as Rappel<Id>[],
     changement: [] as Rappel<string>[],
     deplacement: [] as Rappel<{ x: number; z: number; cap: number }>[],
+    perte: [] as (() => void)[],
   };
   let lireOeuvre: LireOeuvre | null = null;
   let courante = '';
@@ -211,6 +223,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
   let transition: { courbe: THREE.Curve<THREE.Vector3>; de: Pose; vers: Pose; t: number; duree: number; pv: PointDeVue; fin: () => void } | null = null;
   let temps = 0;
   let detruit = false;
+  // Rendu à la demande : `sale` force la prochaine image ; sinon on ne rend que si quelque chose bouge.
+  let sale = true;
   /** Contexte WebGL perdu : la boucle est arrêtée, les animations se terminent aussitôt. */
   let perdu = false;
 
@@ -224,6 +238,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
 
   // ─────────────── Œuvres ───────────────
   function appliquer(exp: Exposition, etat: EtatVisuel): void {
+    sale = true;
     exp.etat = etat;
     const m = etat === 'fantome' ? (exp.signal ? mats.signal : mats.fantome) : etat === 'ombre' ? mats.ombre : null;
     for (const [mesh, orig] of exp.originaux) mesh.material = m ?? orig;
@@ -418,8 +433,57 @@ export const creerScene: CreerScene = (conteneur, options) => {
     zone.rotation.y = Math.atan2(-b.nx, -b.nz);
     zone.userData = { genre: 'porte', cle: b.cle };
     scene.add(zone);
-    portes.set(b.cle, { cle: b.cle, a: depuis, b: o.versSalle, centre: new THREE.Vector3(b.cx, 0, b.cz), n: new THREE.Vector3(b.nx, 0, b.nz), zone });
+    const porte: Porte = { cle: b.cle, a: depuis, b: o.versSalle, centre: new THREE.Vector3(b.cx, 0, b.cz), n: new THREE.Vector3(b.nx, 0, b.nz), zone, panneaux: [] };
+    for (const [cote, vers] of [
+      [depuis, o.versSalle],
+      [o.versSalle, depuis],
+    ] as const) {
+      porte.panneaux.push(creerPanneau(porte, cote, vers));
+    }
+    portes.set(b.cle, porte);
     touchees.add(depuis).add(o.versSalle);
+  }
+
+  function creerPanneau(p: Porte, cote: string, vers: string): { mesh: THREE.Mesh; vers: string; liberer: () => void } {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 128;
+    const nom = salles.get(vers)?.salle.nom ?? vers;
+    peindrePanneau(c, nom);
+    const texture = new THREE.CanvasTexture(c);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = 4;
+    void document.fonts?.ready.then(() => {
+      peindrePanneau(c, nom);
+      texture.needsUpdate = true;
+    });
+    const materiau = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false });
+    const mesh = new THREE.Mesh(mats.geo.panneau, materiau);
+    const dedans = p.n.clone().multiplyScalar(p.b === cote ? 1 : -1);
+    let recul = EPAISSEUR + 0.04;
+    // Côté rotonde, la porte est au bout d'un couloir : le panneau va sur le linteau, à l'entrée du cercle.
+    const salleCote = salles.get(cote)?.salle;
+    if (salleCote?.forme === 'rotonde') {
+      const e = empriseDe(salleCote);
+      const r = Math.min(e.x1 - e.x0, e.z1 - e.z0) / 2 - EPAISSEUR - 0.09;
+      const ox = p.centre.x - (e.x0 + e.x1) / 2;
+      const oz = p.centre.z - (e.z0 + e.z1) / 2;
+      const b = ox * dedans.x + oz * dedans.z;
+      const disc = b * b - (ox * ox + oz * oz - r * r);
+      if (disc >= 0) recul = Math.max(recul, -b - Math.sqrt(disc));
+    }
+    mesh.position.copy(p.centre).addScaledVector(dedans, recul).setY(HAUTEUR_PORTE + 0.38);
+    mesh.rotation.y = Math.atan2(dedans.x, dedans.z);
+    salles.get(cote)?.groupe.add(mesh);
+    return {
+      mesh,
+      vers,
+      liberer() {
+        mesh.removeFromParent();
+        texture.dispose();
+        materiau.dispose();
+      },
+    };
   }
 
   function relierPortes(touchees: Set<string>): void {
@@ -443,12 +507,12 @@ export const creerScene: CreerScene = (conteneur, options) => {
     let sousTitre: string | null = null;
     if (r.salle.souvenir && lireOeuvre) {
       try {
-        sousTitre = `ouverte par « ${lireOeuvre(r.salle.souvenir).titre} »`;
+        sousTitre = TEXTES_SCENE.ouvertePar(lireOeuvre(r.salle.souvenir).titre);
       } catch {
         sousTitre = null;
       }
     }
-    r.archi = construireArchitecture(r.salle, portesLocales(r.salle.id), mats, mobile, sousTitre);
+    r.archi = construireArchitecture(r.salle, portesLocales(r.salle.id), mats, mobile, sousTitre, embleme);
     r.groupe.add(r.archi.groupe);
     majAnneaux(r);
   }
@@ -499,12 +563,17 @@ export const creerScene: CreerScene = (conteneur, options) => {
   }
 
   const visibles = new Set<string>();
+  /** Salles nées dont la porte n'est pas encore déverrouillée : entièrement cachées. */
+  const cachees = new Set<string>();
   function majVisibilite(): void {
+    sale = true;
     visibles.clear();
     visibles.add(courante);
     for (const v of voisins(courante)) visibles.add(v);
     if (transition) visibles.add(transition.pv.salle);
-    for (const [id, r] of salles) r.groupe.visible = visibles.has(id);
+    for (const [id, r] of salles) r.groupe.visible = visibles.has(id) && !cachees.has(id);
+    // Le panneau qui annonce une salle encore scellée n'apparaît qu'à l'ouverture.
+    for (const p of portes.values()) for (const x of p.panneaux) x.mesh.visible = !cachees.has(x.vers);
   }
 
   function changerSalle(id: string): void {
@@ -594,7 +663,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
       const demiH = Math.atan(Math.tan(demiV) * camera.aspect);
       const voulue = Math.max(1.0 / Math.tan(demiH * 0.8), 1.4 / Math.tan(demiV * 0.85));
       recul = THREE.MathUtils.clamp(voulue - distance, 0, 2.6);
-      while (recul > 0 && !dansSalle(px + Math.sin(lacet) * recul, pz + Math.cos(lacet) * recul, pv.salle, 0.6)) recul -= 0.1;
+      while (recul > 0 && !dansSalle(px + Math.sin(lacet) * recul, pz + Math.cos(lacet) * recul, pv.salle, 1.0)) recul -= 0.1;
       recul = Math.max(0, recul);
     }
     const pos = new THREE.Vector3(px + Math.sin(lacet) * recul, py, pz + Math.cos(lacet) * recul);
@@ -651,6 +720,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
       const t = transition;
       transition = null;
       t.fin();
+      // Arrêté en route : la salle courante est celle où se trouve la caméra, pas celle d'où elle partait.
+      changerSalle(salleDuPoint(pose.pos.x, pose.pos.z));
     }
     const cible = calculer();
     if (perdu) {
@@ -849,6 +920,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     mats.echelle.value = renderer.getPixelRatio();
     rectCanvas = canvas.getBoundingClientRect();
     appliquerBas();
+    sale = true;
   }
   const observateur = new ResizeObserver(() => redimensionner());
   observateur.observe(conteneur);
@@ -866,17 +938,64 @@ export const creerScene: CreerScene = (conteneur, options) => {
       t.maj(1, 0);
       t.fin();
     }
+    // Sans retour du contexte en 4 s, la scène est perdue pour de bon : on prévient une seule fois.
+    clearTimeout(minuteurPerte);
+    minuteurPerte = window.setTimeout(() => {
+      if (!perdu || detruit || perteSignalee) return;
+      perteSignalee = true;
+      for (const f of rappels.perte) f();
+    }, 4000);
   });
   ecouter(canvas, 'webglcontextrestored', () => {
+    clearTimeout(minuteurPerte);
     perdu = false;
+    sale = true;
     genererEnvironnement();
     redimensionner();
     renderer.setAnimationLoop(image);
   });
   redimensionner();
 
+  let minuteurPerte = 0;
+  let perteSignalee = false;
   let precedente = performance.now();
   let prochaineInfo = 0;
+  let dernierRendu = 0;
+  let images = 0;
+  let tours = 0;
+  const derniere = { x: NaN, y: NaN, z: NaN, lacet: NaN, tangage: NaN };
+  // Qualité adaptative (ordinateur) : densité 2, 1,5, 1, puis 1 sans bloom.
+  const PALIERS = [2, 1.5, 1, 1];
+  let palier = PALIERS.findIndex((d) => d <= Math.min(window.devicePixelRatio || 1, 2));
+  if (palier < 0) palier = 2;
+  let mesureDuree = 0;
+  let mesureImages = 0;
+  let bonnesFenetres = 0;
+  function appliquerPalier(): void {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, PALIERS[palier]!));
+    if (bloom) bloom.enabled = palier < PALIERS.length - 1;
+    redimensionner();
+  }
+  /** Cadence mesurée seulement quand on rend en continu : sous 45 i/s pendant 2 s, on baisse d'un palier. */
+  function mesurer(dt: number): void {
+    if (mobile) return;
+    mesureDuree += dt;
+    mesureImages++;
+    if (mesureDuree < 2) return;
+    const cadence = mesureImages / mesureDuree;
+    mesureDuree = 0;
+    mesureImages = 0;
+    if (cadence < 45 && palier < PALIERS.length - 1) {
+      palier++;
+      bonnesFenetres = 0;
+      appliquerPalier();
+    } else if (cadence > 57 && palier > 0 && ++bonnesFenetres >= 4) {
+      // Remontée prudente : 8 s de suite au-dessus de 57 i/s.
+      palier--;
+      bonnesFenetres = 0;
+      appliquerPalier();
+    } else if (cadence <= 57) bonnesFenetres = 0;
+  }
   let prochainDeplacement = 0;
   let dernierDeplacement = '';
   const survolAnneau = new THREE.Mesh(mats.geo.anneauSol, mats.repereSurvol);
@@ -929,6 +1048,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
     }
     etincelles.maj(dt);
     majGuide();
+    valeur.maj(temps);
     if (!mouvementReduit) for (const id of visibles) for (const e of salles.get(id)?.expositions ?? []) e.animer?.(temps);
     if (retenue.visible) {
       const [a1, a2] = retenue.userData.anneaux as THREE.Mesh[];
@@ -968,12 +1088,33 @@ export const creerScene: CreerScene = (conteneur, options) => {
     camera.position.copy(pose.pos);
     camera.rotation.set(pose.tangage, pose.lacet, 0);
     ciel.position.copy(pose.pos);
-    renderer.info.reset();
-    if (composer) composer.render(dt);
-    else renderer.render(scene, camera);
-    if (temps >= prochaineInfo) {
+    tours++;
+    const bouge =
+      taches.length > 0 ||
+      transition !== null ||
+      touches.size > 0 ||
+      geste?.glisse === true ||
+      etincelles.actives ||
+      basCourant !== basVoulu ||
+      (!mouvementReduit && (guide !== null || valeur.groupe.visible || survolAnneau.visible || retenue.visible));
+    const vue = camera.position.x !== derniere.x || camera.position.y !== derniere.y || camera.position.z !== derniere.z || pose.lacet !== derniere.lacet || pose.tangage !== derniere.tangage;
+    // Décor vivant (étoiles, fantômes, poussière, sculptures animées) : 20 images par seconde suffisent quand rien d'autre ne bouge.
+    const decor = !mouvementReduit && maintenant - dernierRendu >= 50;
+    if (sale || bouge || vue || decor) {
+      if (bouge || vue) mesurer(dt);
+      sale = false;
+      dernierRendu = maintenant;
+      Object.assign(derniere, { x: camera.position.x, y: camera.position.y, z: camera.position.z, lacet: pose.lacet, tangage: pose.tangage });
+      images++;
+      renderer.info.reset();
+      if (composer) composer.render(dt);
+      else renderer.render(scene, camera);
+    }
+    if (import.meta.env.DEV && temps >= prochaineInfo) {
       prochaineInfo = temps + 1;
-      canvas.dispatchEvent(new CustomEvent('scene-infos', { bubbles: true, detail: { appels: renderer.info.render.calls, triangles: renderer.info.render.triangles } }));
+      canvas.dispatchEvent(
+        new CustomEvent('scene-infos', { bubbles: true, detail: { appels: renderer.info.render.calls, triangles: renderer.info.render.triangles, images, tours, palier } }),
+      );
     }
   }
   renderer.setAnimationLoop(image);
@@ -1198,6 +1339,8 @@ export const creerScene: CreerScene = (conteneur, options) => {
   async function montrerNouvelleSalle(salle: Salle, etatVisuel: LireEtat, oeuvre: LireOeuvre): Promise<void> {
     if (detruit) return;
     const neuve = !salles.has(salle.id);
+    // Tant que le sceau n'a pas éclaté, la nouvelle salle reste entièrement cachée (murs, sol, œuvres, nom, panneau).
+    if (neuve) cachees.add(salle.id);
     const r = neuve ? enregistrer(salle, etatVisuel, oeuvre) : salles.get(salle.id)!;
     const parent = salle.parent && porteEntre(salle.parent, salle.id) ? salle.parent : voisins(salle.id)[0];
     const porte = parent ? porteEntre(parent, salle.id) : null;
@@ -1219,7 +1362,10 @@ export const creerScene: CreerScene = (conteneur, options) => {
     }));
     let apparue: Promise<void> = Promise.resolve();
     await deverrouiller(porte, parent, () => {
-      if (neuve) apparue = fondu(r.groupe, duree(1.2));
+      if (!neuve) return;
+      cachees.delete(salle.id);
+      majVisibilite();
+      apparue = fondu(r.groupe, duree(1.2));
     });
     await apparue;
   }
@@ -1315,6 +1461,139 @@ export const creerScene: CreerScene = (conteneur, options) => {
     chemin.instanceMatrix.needsUpdate = true;
   }
 
+  // ─────────────── Mise en valeur (tutoriel) ───────────────
+  const valeur = (() => {
+    const groupe = new THREE.Group();
+    const matHalo = new THREE.SpriteMaterial({ map: mats.halo, color: couleur(PALETTE.souvenir, 1.3), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false });
+    const halo = new THREE.Sprite(matHalo);
+    halo.scale.setScalar(2.6);
+    halo.position.y = HAUTEUR_SOCLE + 0.8;
+    halo.renderOrder = 6;
+    const matOnde = new THREE.MeshBasicMaterial({ color: couleur(PALETTE.souvenir, 1.4), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    const onde = new THREE.Mesh(mats.geo.anneau, matOnde);
+    onde.position.y = 0.03;
+    groupe.add(halo, onde);
+    groupe.visible = false;
+    return {
+      groupe,
+      maj(t: number) {
+        if (!groupe.visible) return;
+        if (mouvementReduit) {
+          matHalo.opacity = 0.55;
+          matOnde.opacity = 0;
+          return;
+        }
+        // Une pulsation douce d'environ 1,5 s toutes les 5 s : le halo s'avive, une onde s'élargit au sol.
+        const phase = (t % 5) / 5;
+        const k = phase < 0.3 ? phase / 0.3 : 1;
+        const pulse = phase < 0.3 ? Math.sin(k * Math.PI) : 0;
+        matHalo.opacity = 0.3 + 0.55 * pulse;
+        halo.scale.setScalar(2.6 + 0.4 * pulse);
+        onde.scale.setScalar(1.2 + 1.1 * sortie(k));
+        matOnde.opacity = phase < 0.3 ? 0.8 * (1 - k) : 0;
+      },
+      liberer() {
+        groupe.removeFromParent();
+        matHalo.dispose();
+        matOnde.dispose();
+      },
+    };
+  })();
+
+  // ─────────────── Vignettes ───────────────
+  const vignettes = new Map<string, Promise<string>>();
+  let fileVignettes: Promise<unknown> = Promise.resolve();
+  let atelier: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.PerspectiveCamera } | null = null;
+  const TAILLE_VIGNETTE = Math.round(128 * Math.min(2, window.devicePixelRatio || 1));
+
+  /** Petit rendu hors écran, créé à la première vignette et réutilisé : fond transparent, lumière de studio. */
+  function ouvrirAtelier() {
+    if (atelier) return atelier;
+    const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    r.setPixelRatio(1);
+    r.setSize(TAILLE_VIGNETTE, TAILLE_VIGNETTE, false);
+    r.setClearColor(0x000000, 0);
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.15;
+    const s = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(r);
+    const env = new RoomEnvironment();
+    s.environment = pmrem.fromScene(env, 0.04).texture;
+    s.environmentIntensity = 0.5;
+    env.dispose();
+    pmrem.dispose();
+    s.add(new THREE.HemisphereLight('#c8d0ff', '#20183a', 1.4));
+    const cle = new THREE.DirectionalLight('#fff1d6', 2.2);
+    cle.position.set(2, 4, 3);
+    const contre = new THREE.DirectionalLight('#7ee8ff', 1.2);
+    contre.position.set(-3, 2, -2);
+    s.add(cle, contre);
+    atelier = { renderer: r, scene: s, camera: new THREE.PerspectiveCamera(28, 1, 0.05, 50) };
+    return atelier;
+  }
+
+  function rendreVignette(oeuvre: Oeuvre, fantome: boolean): string {
+    const { renderer: r, scene: s, camera: c } = ouvrirAtelier();
+    const sculpture = options.fabriqueSculpture(oeuvre);
+    let matFantome: THREE.ShaderMaterial | null = null;
+    if (fantome) {
+      matFantome = mats.clonerFantome();
+      matFantome.uniforms = { ...matFantome.uniforms, uTemps: { value: 0.37 } };
+      sculpture.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) (o as THREE.Mesh).material = matFantome!;
+        else if (o !== sculpture && !(o as THREE.Group).isGroup) o.visible = false;
+      });
+    }
+    sculpture.userData.animer?.(1.3);
+    s.add(sculpture);
+    // Trois quarts, un peu en plongée, cadré sur la sphère englobante.
+    const boite = new THREE.Box3().setFromObject(sculpture);
+    const sphere = boite.getBoundingSphere(new THREE.Sphere());
+    const rayon = Math.max(0.2, sphere.radius);
+    const distance = (rayon / Math.sin(THREE.MathUtils.degToRad(c.fov / 2))) * 1.02;
+    c.position.copy(sphere.center).add(new THREE.Vector3(0.62, 0.38, 0.68).normalize().multiplyScalar(distance));
+    c.lookAt(sphere.center);
+    r.render(s, c);
+    const url = r.domElement.toDataURL('image/png');
+    s.remove(sculpture);
+    matFantome?.dispose();
+    return url;
+  }
+
+  function vignette(id: Id): Promise<string> {
+    const exp = expositions.get(id);
+    const fantome = exp?.etat === 'fantome';
+    const cle = `${id}:${fantome ? 'fantome' : 'oeuvre'}`;
+    const deja = vignettes.get(cle);
+    if (deja) return deja;
+    let oeuvre: Oeuvre | null = exp?.oeuvre ?? null;
+    if (!oeuvre && lireOeuvre) {
+      try {
+        oeuvre = lireOeuvre(id);
+      } catch {
+        oeuvre = null;
+      }
+    }
+    if (!oeuvre || detruit) return Promise.resolve('');
+    const o = oeuvre;
+    // Une vignette à la fois, chacune sur sa propre image d'animation : le jeu ne se fige pas.
+    const promesse = fileVignettes.then(
+      () =>
+        new Promise<string>((resoudre) =>
+          requestAnimationFrame(() => {
+            try {
+              resoudre(detruit ? '' : rendreVignette(o, fantome));
+            } catch {
+              resoudre('');
+            }
+          }),
+        ),
+    );
+    fileVignettes = promesse;
+    vignettes.set(cle, promesse);
+    return promesse;
+  }
+
   // ─────────────── Contrat ───────────────
   function vider(): void {
     if (transition) finirTransition();
@@ -1322,7 +1601,10 @@ export const creerScene: CreerScene = (conteneur, options) => {
     salles.clear();
     expositions.clear();
     cellules.clear();
-    for (const p of portes.values()) p.zone.removeFromParent();
+    for (const p of portes.values()) {
+      p.zone.removeFromParent();
+      for (const x of p.panneaux) x.liberer();
+    }
     portes.clear();
     courante = '';
     pvCourant = '';
@@ -1394,6 +1676,18 @@ export const creerScene: CreerScene = (conteneur, options) => {
 
     montrerNouvelleSalle,
     entrerDans,
+    vignette,
+
+    mettreEnValeur(id) {
+      const exp = id ? expositions.get(id) : undefined;
+      if (!exp) {
+        valeur.groupe.removeFromParent();
+        valeur.groupe.visible = false;
+        return;
+      }
+      exp.groupe.add(valeur.groupe);
+      valeur.groupe.visible = true;
+    },
 
     guider(id) {
       guide = id && expositions.has(id) ? id : null;
@@ -1428,7 +1722,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
       const geoHalo = new THREE.TubeGeometry(courbe, seg, 0.075, rad, false);
       const base = couleur(PALETTE.indice, 1.8);
       const mat = new THREE.MeshBasicMaterial({ color: base, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-      const matHalo = new THREE.MeshBasicMaterial({ color: couleur(PALETTE.indice, 0.7), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      const matHalo = new THREE.MeshBasicMaterial({ color: couleur(PALETTE.indice, 0.7), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, depthTest: false, toneMapped: false });
       const fil = new THREE.Mesh(geo, mat);
       const halo = new THREE.Mesh(geoHalo, matHalo);
       fil.frustumCulled = halo.frustumCulled = false;
@@ -1543,7 +1837,9 @@ export const creerScene: CreerScene = (conteneur, options) => {
     allerA,
 
     revenirAuCentre(regarder) {
-      const centre = centreDe(courante);
+      // Le centre de la salle où se trouve la caméra (pas d'une salle quittée en route), jamais un mur.
+      if (!transition) changerSalle(salleDuPoint(pose.pos.x, pose.pos.z));
+      const centre = centreDe(transition ? transition.pv.salle : courante);
       if (!centre) return Promise.resolve();
       const exp = regarder ? expositions.get(regarder) : undefined;
       const pv = trouverPv(centre);
@@ -1588,9 +1884,11 @@ export const creerScene: CreerScene = (conteneur, options) => {
     surApproche: (f) => void rappels.approche.push(f),
     surChangementDeSalle: (f) => void rappels.changement.push(f),
     surDeplacement: (f) => void rappels.deplacement.push(f),
+    surPerteDefinitive: (f) => void rappels.perte.push(f),
 
     detruire() {
       if (detruit) return;
+      clearTimeout(minuteurPerte);
       renderer.setAnimationLoop(null);
       vider();
       detruit = true;
@@ -1599,6 +1897,13 @@ export const creerScene: CreerScene = (conteneur, options) => {
       for (const [cible, type, f] of ecoutes) cible.removeEventListener(type, f);
       ciel.geometry.dispose();
       chemin.geometry.dispose();
+      valeur.liberer();
+      if (atelier) {
+        atelier.scene.environment?.dispose();
+        atelier.renderer.dispose();
+        atelier.renderer.forceContextLoss();
+        atelier = null;
+      }
       chemin.dispose();
       geoPorte.dispose();
       etincelles.liberer();
@@ -1612,5 +1917,19 @@ export const creerScene: CreerScene = (conteneur, options) => {
       voile.remove();
     },
   };
+  // Tout appel du contrat peut changer l'image : la prochaine est rendue, même à l'arrêt.
+  const methodes = scene3d as unknown as Record<string, unknown>;
+  const lectures = new Set(['positionEcran', 'pointDeVueDe', 'salleCourante', 'vignette']);
+  for (const [cle, f] of Object.entries(methodes)) {
+    if (typeof f !== 'function' || lectures.has(cle) || cle.startsWith('sur')) continue;
+    methodes[cle] = (...args: unknown[]) => {
+      sale = true;
+      return (f as (...a: unknown[]) => unknown)(...args);
+    };
+  }
+  // Polices et emblème arrivent après le premier rendu : leurs textures sont repeintes, il faut redessiner.
+  void document.fonts?.ready.then(() => (sale = true));
+  embleme.addEventListener('load', () => (sale = true));
+  if (!mobile) appliquerPalier();
   return scene3d;
 };

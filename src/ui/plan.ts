@@ -63,7 +63,18 @@ function repere(salle: Salle): string {
   return numero?.[1] ?? salle.nom.charAt(0);
 }
 
-export function creerPlan(mode: 'mini' | 'grand' | 'apercu', aller: (salle: string) => void = () => {}, allerOeuvre: (id: Id) => void = () => {}): VuePlan {
+/** Grand plan : nommer un point d'œuvre, et montrer ou cacher ce nom au survol et au focus. */
+export interface NomsPlan {
+  nommer: (id: Id, genre: 'reussite' | 'souvenir' | 'ombre' | 'fantome') => string;
+  montrer: (nom: string | null, point: SVGElement) => void;
+}
+
+export function creerPlan(
+  mode: 'mini' | 'grand' | 'apercu',
+  aller: (salle: string) => void = () => {},
+  allerOeuvre: (id: Id) => void = () => {},
+  noms?: NomsPlan,
+): VuePlan {
   const grand = mode !== 'mini';
   const touchable = mode === 'grand';
   const racine = svg('svg', {
@@ -80,6 +91,51 @@ export function creerPlan(mode: 'mini' | 'grand' | 'apercu', aller: (salle: stri
     svg('circle', { r: grand ? 0.9 : 1.1 }),
   );
   racine.append(calqueSalles, calquePoints, joueur);
+
+  /** Points d'œuvre du grand plan : leur position en mètres, leur nom et leur cible focalisable au clavier. */
+  let points: { id: Id; x: number; z: number; nom: string; cible: SVGCircleElement }[] = [];
+  /** Rayon de toucher garanti : 22 px d'écran (une zone de 44 × 44 px), quelle que soit l'échelle du plan. */
+  const RAYON_ECRAN = 22;
+
+  /** Le point le plus proche du pointeur, s'il est à moins de 22 px d'écran : le plus proche gagne, jamais le dernier dessiné. */
+  function pointSous(e: MouseEvent): (typeof points)[number] | null {
+    const ctm = racine.getScreenCTM();
+    if (!ctm || !points.length) return null;
+    const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(ctm.inverse());
+    const seuil = RAYON_ECRAN / ctm.a;
+    let meilleur: (typeof points)[number] | null = null;
+    let dMin = seuil;
+    for (const pt of points) {
+      const d = Math.hypot(pt.x - p.x, pt.z - p.y);
+      if (d <= dMin) {
+        dMin = d;
+        meilleur = pt;
+      }
+    }
+    return meilleur;
+  }
+
+  if (touchable) {
+    // Un seul écouteur pour tous les points, avant ceux des salles : le toucher d'un point ne descend pas à sa salle.
+    racine.addEventListener(
+      'click',
+      (e) => {
+        const pt = pointSous(e);
+        if (!pt) return;
+        e.stopPropagation();
+        allerOeuvre(pt.id);
+      },
+      true,
+    );
+    racine.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const pt = pointSous(e);
+      racine.style.cursor = pt ? 'pointer' : '';
+      if (pt) noms?.montrer(pt.nom, pt.cible);
+      else if (points[0]) noms?.montrer(null, points[0].cible);
+    });
+    racine.addEventListener('pointerleave', () => points[0] && noms?.montrer(null, points[0].cible));
+  }
   let dernier: PositionJoueur | null = null;
   let centreSalle: [number, number] = [T, T];
   let aPosition = false;
@@ -110,6 +166,7 @@ export function creerPlan(mode: 'mini' | 'grand' | 'apercu', aller: (salle: stri
     maj(plan, courante, etats, clignote) {
       calqueSalles.replaceChildren();
       calquePoints.replaceChildren();
+      points = [];
       if (!plan.salles.length) return;
       const boites = plan.salles.map(boite);
       const portes = svg('g', { class: 'ui-plan-portes' });
@@ -169,11 +226,20 @@ export function creerPlan(mode: 'mini' | 'grand' | 'apercu', aller: (salle: stri
           if (s.oeuvre === clignote) calquePoints.append(svg('circle', { class: 'ui-plan-onde', cx: x, cy: z, r }));
           calquePoints.append(svg('circle', { class: `ui-plan-point ui-plan-point-${genre}${s.oeuvre === clignote ? ' clignote' : ''}`, cx: x, cy: z, r }));
           if (touchable) {
-            // Zone de toucher généreuse autour du point : aller devant l'œuvre (le carnet offre le même geste au clavier).
-            const cible = svg('circle', { class: 'ui-plan-cible', cx: x, cy: z, r: 2.2 });
+            // Cible du clavier et du lecteur d'écran ; au doigt et à la souris, c'est `pointSous` qui choisit le point.
             const id = s.oeuvre;
-            cible.addEventListener('click', () => allerOeuvre(id));
+            const nom = noms?.nommer(id, genre) ?? '';
+            const cible = svg('circle', { class: 'ui-plan-cible', cx: x, cy: z, r: 1.2, role: 'button', tabindex: '0', 'aria-label': nom });
+            cible.addEventListener('keydown', (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                allerOeuvre(id);
+              }
+            });
+            cible.addEventListener('focus', () => noms?.montrer(nom, cible));
+            cible.addEventListener('blur', () => noms?.montrer(null, cible));
             calquePoints.append(cible);
+            points.push({ id, x, z, nom, cible });
           }
         }
       });

@@ -1,5 +1,5 @@
 import './style.css';
-import type { ActionsFiche, EtapeTutoriel, EtatVisuel, Id, PageMusee, Partie, SectionCarnet } from './contracts';
+import type { ActionsFiche, EtapeTutoriel, EtatVisuel, Id, Oeuvre, PageMusee, Partie, SectionCarnet } from './contracts';
 import { SOUVENIRS_POUR_INAUGURER } from './contracts';
 import { lireInvitation, nouvellePartie, reprendrePartie } from './core';
 import { DONNEES } from './data';
@@ -13,37 +13,54 @@ import { creerInterface } from './ui';
 /** Un joueur sans souvenir retrouvé depuis ce délai, ou après autant de liens ratés d'affilée, est guidé au sol. */
 const DELAI_AVANT_GUIDE = 60;
 const RATES_AVANT_GUIDE = 3;
+/** Millisecondes pendant lesquelles l'œuvre du tutoriel doit rester dans le champ, ou hors champ, avant que le texte change. */
+const DELAI_HORS_CHAMP = 800;
+/** Préférence : la graine de la partie dont le joueur a passé le tutoriel. */
+const TUTORIEL_PASSE = 'tutoriel-passe';
 
-function montrerErreur(message: string): void {
+function montrerErreur(message: string, action?: { libelle: string; faire: () => void }): void {
   const boite = document.createElement('div');
   boite.id = 'erreur';
   boite.setAttribute('role', 'alert');
-  boite.textContent = message;
+  const texte = document.createElement('p');
+  texte.textContent = message;
+  boite.append(texte);
+  if (action) {
+    const bouton = document.createElement('button');
+    bouton.type = 'button';
+    bouton.textContent = action.libelle;
+    bouton.addEventListener('click', action.faire);
+    boite.append(bouton);
+  }
   document.body.append(boite);
+  boite.querySelector('button')?.focus();
 }
 
 /** Invitation dans l'adresse, sinon partie sauvegardée, sinon nouvelle partie. */
-function ouvrirPartie(): { partie: Partie; visite: boolean } {
+function ouvrirPartie(): { partie: Partie; visite: boolean; invitationIllisible: boolean } {
   const fragment = location.hash.slice(1);
   if (fragment) {
     const etat = lireInvitation(DONNEES, fragment);
     if (etat) {
       try {
-        return { partie: reprendrePartie(DONNEES, etat), visite: true };
+        return { partie: reprendrePartie(DONNEES, etat), visite: true, invitationIllisible: false };
       } catch {
-        // Invitation d'une ancienne version du jeu : on ouvre le musée du joueur à la place.
+        // Invitation d'une ancienne version du jeu : traitée comme illisible ci-dessous.
       }
     }
+    // Le joueur ouvre son propre musée ; l'adresse perd l'invitation pour qu'un rechargement ne la relise pas.
+    history.replaceState(null, '', sansFragment());
   }
+  const invitationIllisible = fragment !== '';
   const sauvegarde = chargerSauvegarde();
   if (sauvegarde) {
     try {
-      return { partie: reprendrePartie(DONNEES, sauvegarde), visite: false };
+      return { partie: reprendrePartie(DONNEES, sauvegarde), visite: false, invitationIllisible };
     } catch {
       effacerSauvegarde();
     }
   }
-  return { partie: nouvellePartie(DONNEES), visite: false };
+  return { partie: nouvellePartie(DONNEES), visite: false, invitationIllisible };
 }
 
 function sansFragment(): string {
@@ -59,7 +76,7 @@ async function demarrer(): Promise<void> {
   conteneurUi.id = 'ui';
   racine.append(conteneurScene, conteneurUi);
 
-  const { partie, visite } = ouvrirPartie();
+  const { partie, visite, invitationIllisible } = ouvrirPartie();
   const mobile = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
   const mouvementReduit = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -70,6 +87,10 @@ async function demarrer(): Promise<void> {
   });
   const ui = creerInterface(conteneurUi);
   ui.definirEtiquettes(DONNEES.etiquettes);
+  scene.surPerteDefinitive(() => {
+    if (!visite) sauvegarder(partie.etat());
+    montrerErreur(TEXTES_JEU.affichagePerdu, { libelle: TEXTES_JEU.recharger, faire: () => location.reload() });
+  });
 
   // ───────── Son : coupé ou non selon la préférence, activé au premier geste (règle des navigateurs) ─────────
   const son = creerSon();
@@ -94,15 +115,18 @@ async function demarrer(): Promise<void> {
   };
   const dansLeCarnet = (id: Id) => partie.etat().carnet.includes(id);
 
+  /** La paire : la première œuvre (gardée après un lien raté) et la seconde, choisie en ouvrant sa fiche. */
   let retenue: Id | null = null;
+  let seconde: Id | null = null;
   let occupe = false;
   let ficheOuverte: Id | null = null;
   // État du tutoriel et du guidage, déclaré avant tout rappel : un toucher peut arriver pendant le chargement.
   const hall = partie.hall();
-  const [premiere, seconde] = premiereRecette(hall.fantome, hall.reussites);
+  const [premiere, secondeDuHall] = premiereRecette(hall.fantome, hall.reussites);
   let tutorielEnCours = false;
   let fantomeVu = false;
-  let derniereAvancee = Date.now();
+  /** Secondes de jeu, page visible, depuis la dernière avancée du joueur. */
+  let secondesSansAvancee = 0;
   let ratesDAffilee = 0;
   let cibleDuGuide: Id | null = null;
   let dernierePiste: Id | null = null;
@@ -122,8 +146,14 @@ async function demarrer(): Promise<void> {
     return resultat;
   };
 
-  const sections = (): SectionCarnet[] =>
-    partie.plan().salles.map((s) => {
+  const paireDe = (souvenir: Id): [Oeuvre, Oeuvre] | undefined => {
+    const p = partie.etat().retrouves.find((r) => r.souvenir === souvenir)?.paire;
+    return p ? [oeuvre(p[0]), oeuvre(p[1])] : undefined;
+  };
+  const sections = (): SectionCarnet[] => {
+    const paires: Record<Id, [Oeuvre, Oeuvre]> = {};
+    for (const r of partie.etat().retrouves) if (r.paire) paires[r.souvenir] = [oeuvre(r.paire[0]), oeuvre(r.paire[1])];
+    return partie.plan().salles.map((s) => {
       const de = (etat: EtatVisuel) => s.socles.filter((x) => partie.etatVisuel(x.oeuvre) === etat).map((x) => oeuvre(x.oeuvre));
       return {
         salle: s,
@@ -131,14 +161,17 @@ async function demarrer(): Promise<void> {
         fantomes: de('fantome'),
         trouvees: s.socles.filter((x) => partie.etatVisuel(x.oeuvre) === 'trouvee' && dansLeCarnet(x.oeuvre)).map((x) => oeuvre(x.oeuvre)),
         ombres: de('ombre'),
+        paires,
       };
     });
+  };
 
   const majProgression = () => ui.majProgression(partie.etat().retrouves.length, !visite && partie.peutInaugurer(), partie.etat().nom);
 
   const rafraichir = () => {
     ui.majCarnet(sections(), retenue);
-    ui.majRetenue(retenue ? oeuvre(retenue) : null);
+    const essayes = retenue ? partie.etat().carnet.filter((id) => id !== retenue && partie.dejaEssaye(retenue as Id, id)) : [];
+    ui.majPaire(retenue ? oeuvre(retenue) : null, seconde ? oeuvre(seconde) : null, essayes);
     majProgression();
     ui.majPlan(partie.plan(), scene.salleCourante(), etats());
     scene.definirRetenue(retenue);
@@ -150,13 +183,13 @@ async function demarrer(): Promise<void> {
     scene.guider(id);
   };
   const progresser = () => {
-    derniereAvancee = Date.now();
+    secondesSansAvancee = 0;
     ratesDAffilee = 0;
     guider(null);
   };
   const verifierSiBloque = () => {
     if (visite || tutorielEnCours || occupe || cibleDuGuide) return;
-    const bloque = Date.now() - derniereAvancee > DELAI_AVANT_GUIDE * 1000 || ratesDAffilee >= RATES_AVANT_GUIDE;
+    const bloque = secondesSansAvancee > DELAI_AVANT_GUIDE || ratesDAffilee >= RATES_AVANT_GUIDE;
     if (!bloque) return;
     const cible = dernierePiste && partie.etatVisuel(dernierePiste) ? dernierePiste : (partie.suggestion()?.oeuvre ?? null);
     if (cible) guider(cible);
@@ -180,6 +213,8 @@ async function demarrer(): Promise<void> {
       restants: { souvenirs: souvenirs - etat.retrouves.length, reussites: reussites - decouvertes },
       plaque: partie.plaque(),
       invitation: `${sansFragment()}#${fragment}`,
+      fondateur: etat.retrouves[0] ? oeuvre(etat.retrouves[0].souvenir) : null,
+      complet: etat.retrouves.length === souvenirs,
     };
   };
   const ouvrirPageDuMusee = () => {
@@ -204,13 +239,15 @@ async function demarrer(): Promise<void> {
     ui.fermerFiche();
     ui.fermerCarnet();
     ficheOuverte = null;
-    retenue = null;
     rafraichir();
     try {
       const resultat = partie.lier(a, b, scene.salleCourante());
       // Sauvegarde immédiate : un rechargement ou une mise en veille pendant l'animation ne perd rien.
       enregistrer();
       majProgression();
+      // Un lien réussi vide la paire ; sinon on garde la première œuvre pour en essayer une autre.
+      if (resultat.genre === 'retrouve') retenue = null;
+      seconde = null;
       switch (resultat.genre) {
         case 'retrouve': {
           progresser();
@@ -234,6 +271,7 @@ async function demarrer(): Promise<void> {
         case 'indice': {
           ratesDAffilee++;
           dernierePiste = resultat.piste.oeuvre;
+          ui.signalerErreur();
           son.jouer('lien-rate');
           await scene.filDeLumiere(a, b, false);
           son.jouer('indice');
@@ -247,9 +285,12 @@ async function demarrer(): Promise<void> {
           break;
         }
         case 'deja-retrouve':
+          ui.signalerErreur();
           ui.annoncer({ genre: 'info', texte: TEXTES_JEU.dejaRetrouve(oeuvre(resultat.souvenir).titre) });
           break;
         case 'refuse':
+          ui.signalerErreur();
+          son.jouer('lien-rate');
           ui.annoncer({ genre: 'info', texte: TEXTES_JEU.refus[resultat.raison] });
           break;
       }
@@ -257,9 +298,10 @@ async function demarrer(): Promise<void> {
       occupe = false;
       rafraichir();
     }
-    // Au 5ᵉ souvenir, l'inauguration se propose d'elle-même, une fois la porte ouverte.
+    // L'inauguration se propose d'elle-même une fois la porte ouverte ; le dernier souvenir ouvre la page « Musée complet ».
     const etat = partie.etat();
     if (!visite && etat.nom === null && etat.retrouves.length === SOUVENIRS_POUR_INAUGURER) await inaugurer();
+    else if (!visite && etat.nom !== null && pageDuMusee()?.complet) ouvrirPageDuMusee();
   }
 
   function ouvrirFiche(id: Id): void {
@@ -268,12 +310,15 @@ async function demarrer(): Promise<void> {
     const actions: ActionsFiche = {};
     if (!visite && etat === 'trouvee' && dansLeCarnet(id) && !occupe) {
       if (retenue && retenue !== id) {
+        // Ouvrir la fiche d'une autre œuvre la place dans la paire, à côté de la première.
+        seconde = id;
         const a = retenue;
         actions.relier = () => void relier(a, id);
       }
       if (retenue !== id) {
         actions.retenir = () => {
           retenue = id;
+          seconde = null;
           ui.fermerFiche();
           ficheOuverte = null;
           rafraichir();
@@ -283,7 +328,8 @@ async function demarrer(): Promise<void> {
     }
     ficheOuverte = id;
     if (id === cibleDuGuide) guider(null);
-    ui.afficherFiche(oeuvre(id), etat, etat === 'fantome' ? partie.motsVisibles(id) : null, actions);
+    rafraichir();
+    ui.afficherFiche(oeuvre(id), etat, etat === 'fantome' ? partie.motsVisibles(id) : null, actions, paireDe(id));
   }
 
   /** Une réussite dans l'ombre que le joueur est allé voir s'allume et rejoint le carnet. */
@@ -316,10 +362,16 @@ async function demarrer(): Promise<void> {
     ficheOuverte = null;
     void scene.revenirAuCentre(null);
   });
-  ui.surLacher(() => {
-    retenue = null;
+  ui.surOuvrirCase((id) => void allerEtOuvrir(id));
+  ui.surViderCase((indexCase) => {
+    if (indexCase === 0) retenue = seconde;
+    seconde = null;
     rafraichir();
   });
+  ui.surRelierPaire(() => {
+    if (retenue && seconde) void relier(retenue, seconde);
+  });
+  ui.definirVignettes((id) => scene.vignette(id));
   scene.surApproche(decouvrir);
   scene.surChangementDeSalle(() => rafraichir());
   scene.surDeplacement((position) => ui.majPosition(position));
@@ -333,6 +385,7 @@ async function demarrer(): Promise<void> {
   });
   ui.surRecommencer(() => {
     effacerSauvegarde();
+    ecrirePreference(TUTORIEL_PASSE, null);
     location.assign(sansFragment());
   });
   addEventListener('hashchange', () => location.reload());
@@ -344,6 +397,7 @@ async function demarrer(): Promise<void> {
     setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       partie.compterTemps(1);
+      secondesSansAvancee++;
       ui.majTemps(partie.etat().duree);
       if (++secondes % 10 === 0) enregistrer();
       if (secondes % 5 === 0) verifierSiBloque();
@@ -361,10 +415,17 @@ async function demarrer(): Promise<void> {
   // ───────── Tutoriel : à chaque nouvelle partie ; « Passer le tutoriel » vaut pour cette partie seulement ─────────
   const t = TEXTES_JEU.tutoriel;
   const titreCourt = (id: Id) => oeuvre(id).titre.replace(/^(L’|Le |La |Les )/u, (article) => article.toLowerCase());
+  // La caméra ne tourne jamais seule : si l'œuvre à toucher est hors champ, on invite à regarder autour.
+  // L'invitation ne change qu'après un état stable, sinon la bulle se réannonce à chaque passage du bord de l'écran.
+  let horsChamp = { id: null as Id | null, valeur: false, depuis: 0 };
   const vers = (id: Id, texte: string): EtapeTutoriel => {
-    // La caméra ne tourne jamais seule : si l'œuvre à toucher est hors champ, on invite à regarder autour.
     const cible = scene.positionEcran(id);
-    return { texte: cible ? texte : `${texte} ${t.regarderAutour}`, cible, finale: false };
+    const maintenant = performance.now();
+    if (horsChamp.id !== id) horsChamp = { id, valeur: cible === null, depuis: 0 };
+    else if ((cible === null) === horsChamp.valeur) horsChamp.depuis = 0;
+    else if (!horsChamp.depuis) horsChamp.depuis = maintenant;
+    else if (maintenant - horsChamp.depuis > DELAI_HORS_CHAMP) horsChamp = { id, valeur: cible === null, depuis: 0 };
+    return { texte: horsChamp.valeur ? `${texte} ${t.regarderAutour}` : texte, cible, finale: false };
   };
   const etapeTutoriel = (): EtapeTutoriel | null => {
     if (occupe) return null;
@@ -374,22 +435,33 @@ async function demarrer(): Promise<void> {
       return { texte: t.etiquettes(titreCourt(premiere)), cible: null, finale: false };
     }
     if (retenue) {
-      const autre = retenue === premiere ? seconde : premiere;
-      return ficheOuverte === autre ? { texte: t.seconde(titreCourt(autre)), cible: null, finale: false } : vers(autre, t.seconde(titreCourt(autre)));
+      const autre = retenue === premiere ? secondeDuHall : premiere;
+      return ficheOuverte === autre ? { texte: t.seconde(titreCourt(autre)), cible: null, finale: false, element: 'relier' } : vers(autre, t.seconde(titreCourt(autre)));
     }
-    if (ficheOuverte) return { texte: t.retenir, cible: null, finale: false };
+    if (ficheOuverte) return { texte: t.retenir, cible: null, finale: false, element: 'relier' };
     if (!fantomeVu) return vers(hall.fantome, t.fantome);
-    return vers(premiere, t.premiere(titreCourt(premiere)));
+    // Juste après le fantôme : présenter le carnet, d'où l'on peut aussi ouvrir la première œuvre.
+    return { ...vers(premiere, t.carnet(titreCourt(premiere))), element: 'carnet' };
   };
+  /** L'œuvre que l'étape demande de toucher, pour son halo en 3D. */
+  const oeuvreDeLEtape = (): Id | null => {
+    if (occupe || partie.etat().retrouves.length > 0 || ficheOuverte) return null;
+    if (retenue) return retenue === premiere ? secondeDuHall : premiere;
+    return fantomeVu ? premiere : hall.fantome;
+  };
+  let haloCourant: Id | null = null;
   const animerTutoriel = () => {
     if (!tutorielEnCours) return;
     ui.tutoriel(etapeTutoriel());
+    const halo = oeuvreDeLEtape();
+    if (halo !== haloCourant) scene.mettreEnValeur((haloCourant = halo));
     requestAnimationFrame(animerTutoriel);
   };
   const arreterTutoriel = () => {
     tutorielEnCours = false;
     ui.tutoriel(null);
-    derniereAvancee = Date.now();
+    scene.mettreEnValeur((haloCourant = null));
+    secondesSansAvancee = 0;
   };
   const lancerTutoriel = () => {
     fantomeVu = false;
@@ -399,20 +471,30 @@ async function demarrer(): Promise<void> {
   ui.surFinTutoriel(arreterTutoriel);
   ui.surPasserTutoriel(() => {
     arreterTutoriel();
+    ecrirePreference(TUTORIEL_PASSE, String(partie.etat().graine));
     ui.annoncer({ genre: 'info', texte: TEXTES_JEU.aidePremierLien, persistante: true });
   });
   ui.surRevoirIntro(async () => {
     arreterTutoriel();
+    ecrirePreference(TUTORIEL_PASSE, null);
     await ui.intro();
     if (partie.etat().retrouves.length === 0) lancerTutoriel();
   });
 
+  const signalerInvitationIllisible = () => {
+    if (invitationIllisible) ui.annoncer({ genre: 'info', texte: TEXTES_JEU.invitationIllisible, persistante: true });
+  };
   if (visite) {
     ui.modeVisite(partie.etat().nom ?? TEXTES_JEU.nomParDefaut);
     return;
   }
-  if (partie.etat().retrouves.length > 0) return;
+  // Une partie déjà commencée, ou dont le tutoriel a été passé, reprend sans l'intro.
+  if (partie.etat().retrouves.length > 0 || lirePreference(TUTORIEL_PASSE) === String(partie.etat().graine)) {
+    signalerInvitationIllisible();
+    return;
+  }
   await ui.intro();
+  signalerInvitationIllisible();
   lancerTutoriel();
 }
 

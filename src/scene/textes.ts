@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { EtatVisuel, Oeuvre } from '../contracts';
 import { PALETTE } from '../palette';
+import { TEXTES_SCENE } from '../textes';
 
 const POLICE_TITRE = '"Fraunces Variable", "Fraunces", Georgia, serif';
 const POLICE_TEXTE = '"Atkinson Hyperlegible", system-ui, sans-serif';
@@ -114,4 +115,61 @@ export function peindreNom(c: HTMLCanvasElement, nom: string, sousTitre: string 
     ctx.fillStyle = PALETTE.texteDoux;
     ctx.fillText(sousTitre, l / 2, h * 0.76);
   }
+}
+
+/** Enseigne du hall : l'emblème du Ratiscope, son nom, et en dessous le nom du hall. */
+export function peindreEnseigne(c: HTMLCanvasElement, embleme: HTMLImageElement | null, sousTitre: string): void {
+  const ctx = contexte(c);
+  const { width: l, height: h } = c;
+  ctx.clearRect(0, 0, l, h);
+  if (embleme?.complete && embleme.naturalWidth > 0) {
+    ctx.shadowColor = PALETTE.lumiere;
+    ctx.shadowBlur = 30;
+    ctx.drawImage(embleme, l / 2 - 250, 30, 500, 500);
+    ctx.shadowBlur = 0;
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = PALETTE.lumiere;
+  ctx.shadowBlur = 24;
+  ctx.fillStyle = PALETTE.texte;
+  ctx.font = `600 150px ${POLICE_TITRE}`;
+  ctx.fillText(TEXTES_SCENE.enseigne, l / 2, 660);
+  ctx.shadowBlur = 0;
+  const g = ctx.createLinearGradient(l / 2 - 300, 0, l / 2 + 300, 0);
+  g.addColorStop(0, 'rgba(255, 213, 138, 0)');
+  g.addColorStop(0.5, 'rgba(255, 213, 138, 0.9)');
+  g.addColorStop(1, 'rgba(255, 213, 138, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(l / 2 - 300, 770, 600, 4);
+  ctx.fillStyle = PALETTE.texteDoux;
+  ctx.font = `italic 400 72px ${POLICE_TITRE}`;
+  ctx.fillText(sousTitre, l / 2, 860);
+}
+
+/** Panneau au-dessus d'une porte : « → Salle 2 ». */
+export function peindrePanneau(c: HTMLCanvasElement, nom: string): void {
+  const ctx = contexte(c);
+  const { width: l, height: h } = c;
+  ctx.clearRect(0, 0, l, h);
+  ctx.fillStyle = 'rgba(10, 14, 32, 0.85)';
+  ctx.beginPath();
+  ctx.roundRect(6, 6, l - 12, h - 12, 18);
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.reussite;
+  ctx.globalAlpha = 0.7;
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = PALETTE.texte;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  let taille = 64;
+  ctx.font = `600 ${taille}px ${POLICE_TEXTE}`;
+  const texte = `→ ${nom}`;
+  while (ctx.measureText(texte).width > l - 60 && taille > 28) {
+    taille -= 4;
+    ctx.font = `600 ${taille}px ${POLICE_TEXTE}`;
+  }
+  ctx.fillText(texte, l / 2, h / 2 + 2);
 }

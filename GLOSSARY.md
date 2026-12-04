@@ -21,6 +21,9 @@ L'ensemble des salles qu'un joueur a ouvertes pendant sa partie, bâti pour mont
 Un espace du musée, ouvert par un souvenir retrouvé et numéroté dans l'ordre d'ouverture.
 _Avoid_: aile, pièce, zone
 
+**Salle scellée** :
+Une salle qui vient de naître d'un souvenir retrouvé et dont le sceau de porte ne s'est pas encore brisé sous les yeux du joueur ; d'ici là, elle n'existe pas pour lui et rien n'y est accessible.
+
 **Type de salle** :
 Une forme architecturale (couloir, rotonde, grand hall…) à partir de laquelle une salle est bâtie.
 _Avoid_: module, gabarit
@@ -87,18 +90,28 @@ Faire passer un souvenir de l'état de fantôme à celui d'œuvre exposée.
 _Avoid_: débloquer, restaurer, déverrouiller
 
 **Œuvre retenue** :
-La première œuvre choisie pour un lien, en attente de la seconde.
+La première œuvre choisie pour un lien ; elle reste en main après un lien raté.
+
+**Paire** :
+Les deux œuvres qu'on s'apprête à relier, montrées ensemble : l'œuvre retenue, et la deuxième tant que sa fiche est ouverte. Elle disparaît dès qu'un souvenir est retrouvé. Au joueur, on nomme toujours les œuvres, jamais « A + B ».
+
+**Lien essayé** :
+Une paire déjà reliée sans succès ; la relier de nouveau est refusé.
+
+**Chemin de lumière** :
+La trace au sol qui mène un joueur qui piétine vers les deux œuvres d'un lien qui marche : la première, puis, une fois celle-ci retenue, la deuxième.
+_Avoid_: aide au sol, guidage
 
 **Indice** :
 Ce que rapporte un lien qui ne correspond à aucune recette : une piste vers une œuvre qui manque à un fantôme, décrite par son thème puis par sa salle, sans jamais la nommer.
 _Avoid_: aide, solution
 
 **Carnet** :
-La liste, rangée par salle, des fantômes à retrouver et des œuvres que le joueur a trouvées.
+La liste, rangée par salle, des souvenirs flous, des œuvres dans l'ombre et des œuvres trouvées, en trois vues : tout, à retrouver, collection.
 _Avoid_: inventaire
 
 **Tutoriel** :
-Le premier lien guidé, proposé à l'arrivée sur une nouvelle partie.
+Le premier lien guidé, proposé à l'arrivée sur une nouvelle partie ; il donne une seule consigne à la fois.
 _Avoid_: onboarding, didacticiel
 
 **Temps de visite** :
@@ -106,7 +119,7 @@ Le temps passé dans le musée au cours d'une partie.
 _Avoid_: chrono, minuteur, timer
 
 **Inauguration** :
-Le moment où, après 5 souvenirs retrouvés, le joueur nomme son musée ; la visite continue ensuite.
+Le moment où, après 4 souvenirs retrouvés, le joueur nomme son musée ; la visite continue ensuite.
 
 **Page du musée** :
 Le récapitulatif d'un musée inauguré (nom, plan, temps de visite, souvenirs retrouvés, ce qui reste à trouver, invitation), que le joueur peut rouvrir à tout moment.

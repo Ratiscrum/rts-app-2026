@@ -36,8 +36,10 @@ async function capture(page, nom) {
 }
 
 async function choisirDansLeCarnet(page, titre) {
-  await page.getByRole('button', { name: /^Carnet/ }).first().click();
-  await page.getByRole('button', { name: new RegExp(titre) }).first().click();
+  // Le bouton Carnet ouvre et ferme : on ne le touche que si le carnet est fermé, et on revient sur « Tout voir ».
+  if ((await page.locator('#ui-carnet[data-ouverte="oui"]').count()) === 0) await page.getByRole('button', { name: /^Carnet/ }).first().click();
+  await page.getByRole('tab', { name: 'Tout voir' }).click();
+  await page.locator('#ui-carnet').getByRole('button', { name: new RegExp(titre) }).first().click();
 }
 
 /** Les titres du premier lien : la recette du hall de cette partie (lu dans le carnet), puis une paire sans recette (indice). */
@@ -75,7 +77,7 @@ async function partieSimulee(objectif) {
 }
 
 try {
-  // 1. Première arrivée : intro (flèche puis « Passer »), tutoriel, premier lien en deux temps (« Relier », puis « Relier à … » dans la seconde fiche), indice, reprise.
+  // 1. Première arrivée : intro (flèche puis « Passer »), tutoriel, premier lien en deux temps (« Relier », puis « Relier à … » dans la seconde fiche), indice par le bouton « Relier » de la paire, onglets du carnet, reprise.
   const contexte = await navigateur.newContext(mobile);
   const page = await contexte.newPage();
   surveiller(page, 'partie');
@@ -104,10 +106,22 @@ try {
   await choisirDansLeCarnet(page, liens.rate[0]);
   await page.getByRole('button', { name: 'Relier', exact: true }).click();
   await choisirDansLeCarnet(page, liens.rate[1]);
-  await page.getByRole('button', { name: /^Relier à/ }).click();
+  // Cette fois, le lien passe par la paire en bas de l'écran : on ferme la fiche, les deux œuvres restent dans la paire.
+  // La fiche de la seconde œuvre s'ouvre (« Relier à … »), puis Échap ferme une couche à la fois : la fiche, puis le carnet.
+  await page.getByRole('button', { name: /^Relier à/ }).waitFor({ timeout: 10000 });
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  await page.getByRole('button', { name: /^Relier « .* » et « .* »$/ }).click({ timeout: 5000 });
   await page.getByText('Indice', { exact: true }).first().waitFor({ timeout: 15000 });
   await page.waitForTimeout(1500);
   await capture(page, 'indice');
+  // Le carnet en onglets : la collection montre le souvenir retrouvé et les deux œuvres qui l'ont fait revenir.
+  await page.getByRole('button', { name: /^Carnet/ }).first().click();
+  await page.getByRole('tab', { name: 'Collection' }).click();
+  await page.getByText(/^Retrouvé en reliant/).first().waitFor({ timeout: 5000 });
+  await page.getByRole('tab', { name: 'Tout voir' }).click();
+  await page.keyboard.press('Escape');
 
   await page.reload({ waitUntil: 'load' });
   await page.waitForTimeout(4000);

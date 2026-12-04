@@ -28,6 +28,19 @@ body {
   display: grid;
   place-items: center;
   padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  align-content: center;
+  gap: 16px;
+  background: #070b1a;
   font: 16px/1.5 system-ui, sans-serif;
   text-align: center;
+}
+
+#erreur button {
+  min-height: 44px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 8px;
+  background: #ffc861;
+  color: #070b1a;
+  font: 600 16px/1 system-ui, sans-serif;
 }

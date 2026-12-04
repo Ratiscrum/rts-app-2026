@@ -68,7 +68,9 @@ const ouvrirCarnet = (page) => page.getByRole('button', { name: /^Carnet/ }).fir
 const choisir = async (page, titre) => {
   if ((await page.locator('#ui-carnet[data-ouverte="oui"]').count()) === 0) await ouvrirCarnet(page);
   await page.waitForTimeout(300);
-  await page.getByRole('button', { name: new RegExp(titre) }).first().click();
+  // Les œuvres trouvées sont sous l'onglet « Tout voir » (l'onglet choisi reste d'une ouverture à l'autre).
+  await page.getByRole('tab', { name: 'Tout voir' }).click();
+  await page.locator('#ui-carnet').getByRole('button', { name: new RegExp(titre) }).first().click();
 };
 /** Relier en deux temps : la seconde œuvre s'ouvre dans sa fiche, avec « Relier à … ». */
 const relierAvec = async (page, titre) => {
@@ -166,10 +168,10 @@ try {
   await contexte3.close();
 
   // États difficiles à atteindre dans le jeu : la page de démo de l'interface les montre, en 360 px puis sur ordinateur.
-  const etatsDemo = ['fiche-fantome', 'fiche-souvenir', 'carnet', 'plan', 'tutoriel', 'tutoriel-fin', 'retrouve', 'salle', 'annonces', 'intro-phrase', 'page'];
+  const etatsDemo = ['fiche-fantome', 'fiche-souvenir', 'carnet', 'carnet-retrouver', 'carnet-collection', 'paire', 'paire-vide', 'plan', 'tutoriel', 'tutoriel-fin', 'retrouve', 'salle', 'annonces', 'intro-phrase', 'page'];
   for (const [format, options] of [['360 px', { ...mobile, viewport: { width: 360, height: 740 } }], ['ordinateur', { viewport: { width: 1280, height: 800 } }]]) {
     const contexte4 = await navigateur.newContext(options);
-    for (const etatDemo of format === 'ordinateur' ? ['base', 'plan', 'carnet', 'fiche-reussite', 'page'] : etatsDemo) {
+    for (const etatDemo of format === 'ordinateur' ? ['base', 'plan', 'carnet', 'paire', 'fiche-reussite', 'page'] : etatsDemo) {
       const page4 = await contexte4.newPage();
       page4.on('pageerror', (e) => erreurs.push(e.message));
       await page4.goto(`${base}demo/ui.html${etatDemo === 'base' ? '' : `?etat=${etatDemo}`}`, { waitUntil: 'load' });

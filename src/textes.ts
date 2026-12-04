@@ -15,18 +15,30 @@ export const TEXTES_JEU = {
     'hors-carnet': 'Ces deux œuvres doivent d’abord être dans votre carnet.',
     'meme-oeuvre': 'Choisissez une autre œuvre.',
     'musee-complet': 'Tous vos souvenirs sont revenus. Votre musée est complet !',
+    'deja-essaye': 'Vous avez déjà essayé ces deux œuvres ensemble. Essayez-en une autre.',
   },
   erreurOuverture: 'Le musée ne s’ouvre pas sur cet appareil. Essayez un navigateur récent, avec WebGL activé.',
+  affichagePerdu: 'L’affichage du musée s’est arrêté. Rechargez la page : votre partie est gardée.',
+  recharger: 'Recharger',
+  invitationIllisible: 'Cette invitation ne s’ouvre pas : le lien est peut-être incomplet. Voici votre propre musée.',
   nomParDefaut: 'Musée sans nom',
   tutoriel: {
     fantome: `Voici un souvenir flou de 2046. Retrouvez ${SOUVENIRS_POUR_INAUGURER} souvenirs pour ouvrir votre musée aux Nuitudiants. Touchez celui-ci pour commencer.`,
     etiquettes: (premiere: string) => `Ses thèmes disent quoi relier. Fermez cette fiche, puis touchez ${premiere} : cette réussite partage un de ces thèmes.`,
     retenir: 'Touchez « Relier » pour prendre cette œuvre avec vous.',
+    carnet: (titre: string) => `Votre carnet garde toutes les œuvres que vous trouvez. Ouvrez-le et touchez ${titre}.`,
     seconde: (titre: string) => `Touchez maintenant ${titre}, puis « Relier à… » dans sa fiche.`,
     premiere: (titre: string) => `Touchez ${titre}, puis « Relier ».`,
     regarderAutour: 'Glissez pour regarder autour de vous.',
-    fin: 'Bravo, votre premier souvenir est revenu ! Une salle s’ouvre avec lui. Continuez à relier des œuvres : les thèmes des souvenirs flous vous guident.',
+    fin: 'Votre premier souvenir est revenu, et une salle s’ouvre avec lui. Il reste d’autres souvenirs flous : touchez-en un pour lire ses thèmes.',
   },
+} as const;
+
+/** Textes de la scène 3D : panneaux peints dans le musée et description du canvas pour les lecteurs d'écran. */
+export const TEXTES_SCENE = {
+  canvas: 'Musée en 3D. Flèches pour regarder autour. Le carnet et le plan permettent de tout faire sans viser.',
+  ouvertePar: (titre: string) => `ouverte par « ${titre} »`,
+  enseigne: 'Ratiscope',
 } as const;
 
 /**
@@ -96,10 +108,18 @@ export const TEXTES_UI = {
   fermer: 'Fermer',
   annuler: 'Annuler',
   continuer: 'Continuer',
-  retenue: {
-    surtitre: 'Œuvre retenue',
-    ouvrir: '. Ouvrir sa fiche',
-    lacher: (titre: string) => `Lâcher « ${titre} »`,
+  paire: {
+    groupe: 'Les deux œuvres à relier',
+    choisir: 'Choisissez une deuxième œuvre',
+    relier: 'Relier',
+    relierAria: (a: string, b: string) => `Relier « ${a} » et « ${b} »`,
+    ouvrir: (titre: string) => `Ouvrir la fiche de « ${titre} »`,
+    vider: (titre: string) => `Retirer « ${titre} »`,
+  },
+  aRetrouver: {
+    titre: 'À retrouver',
+    toutVoir: 'Tout voir',
+    souvenir: (annee: number, themes: string) => `Souvenir flou de ${annee} : ${themes}. Y aller`,
   },
   fiche: {
     fermer: 'Fermer la fiche',
@@ -115,6 +135,7 @@ export const TEXTES_UI = {
     relier: 'Relier',
     relierA: (titre: string) => `Relier à « ${titre} »`,
     retenirALaPlace: 'Retenir celle-ci à la place',
+    retrouveAvec: (a: string, b: string) => `Retrouvé en reliant « ${a} » et « ${b} »`,
   },
   souvenirRetrouve: {
     surtitre: (annee: number) => `Souvenir retrouvé · ${annee}`,
@@ -132,8 +153,10 @@ export const TEXTES_UI = {
     ombre: 'Œuvre dans l’ombre',
     ombreAria: 'Œuvre dans l’ombre, allez la voir, ',
     etiquettes: 'Thèmes : ',
-    piste: ' (piste)',
-    retenue: ', œuvre retenue',
+    retenue: ', dans la paire',
+    dejaEssaye: 'déjà essayé',
+    onglets: { groupe: 'Que montrer', tout: 'Tout voir', aRetrouver: 'À retrouver', collection: 'Collection' },
+    retrouveAvec: (a: string, b: string) => `Retrouvé en reliant « ${a} » et « ${b} »`,
   },
   plan: {
     titre: 'Plan',
@@ -144,6 +167,8 @@ export const TEXTES_UI = {
     groupe: 'Plan du musée : touchez une salle pour y aller, ou une œuvre pour la voir',
     ici: ', vous êtes ici',
     flous: (n: number) => `, ${n} souvenir${n > 1 ? 's' : ''} flou${n > 1 ? 's' : ''}`,
+    nomFlou: 'Souvenir flou',
+    nomOmbre: 'Œuvre dans l’ombre',
     legende: { joueur: 'Vous', reussite: 'Réussite', souvenir: 'Souvenir', ombre: 'Dans l’ombre', fantome: 'Souvenir flou', indice: 'Indice' },
   },
   annonces: {
@@ -183,6 +208,8 @@ export const TEXTES_UI = {
   },
   pageMusee: {
     surtitre: 'Votre musée',
+    complet: 'Musée complet',
+    fondateur: 'Le premier souvenir',
     plan: 'Le plan',
     duree: 'Temps de visite',
     souvenirs: 'Souvenirs retrouvés',
@@ -191,7 +218,6 @@ export const TEXTES_UI = {
       souvenirs + reussites === 0
         ? 'Tout est retrouvé. Votre musée est complet !'
         : `Il reste ${souvenirs} souvenir${souvenirs > 1 ? 's' : ''} et ${reussites} réussite${reussites > 1 ? 's' : ''} à trouver.`,
-    plaque: 'La plaque d’entrée',
     invitation: 'Invitation à partager',
     copier: 'Copier',
     copie: 'Adresse copiée.',

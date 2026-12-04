@@ -41,6 +41,11 @@ export class Etincelles {
     this.points.renderOrder = 10;
   }
 
+  /** Vraies tant qu'une étincelle est en vol : la scène doit être redessinée. */
+  get actives(): boolean {
+    return this.vivantes > 0;
+  }
+
   emettre(p: THREE.Vector3, v: THREE.Vector3, c: THREE.Color, vie: number): void {
     const i = this.prochain;
     this.prochain = (i + 1) % this.capacite;

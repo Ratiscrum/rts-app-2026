@@ -25,6 +25,7 @@ import { nouveauPlan } from '../plan';
 import { acces, choisirContenu, estDisponible, fantomes as fantomesPresents } from './contenu';
 import type { EtatContenu } from './contenu';
 import { indexer } from './donnees';
+import type { Index } from './donnees';
 import { hallValide, tirerHall } from './hall';
 import { decoderTexte, encoderTexte } from './invitation';
 import { rediger } from './plaque';
@@ -75,6 +76,9 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
   const carnetSet = new Set<Id>();
   const revelations: Record<Id, number> = {};
   const indices: Record<Id, number> = {};
+  /** Paires essayées sans recette, dans l'ordre ; `essaisSet` contient leurs clés non ordonnées. */
+  const essais: [Id, Id][] = [];
+  const essaisSet = new Set<string>();
   const parIdEtiquette = new Map(donnees.etiquettes.map((e) => [e.id, e] as const));
   const etiquette = (id: string): Etiquette | undefined => parIdEtiquette.get(id);
   let nom: string | null = typeof depart.nom === 'string' ? normaliserNom(depart.nom) : null;
@@ -100,10 +104,10 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
   };
 
   /** Le souvenir est retrouvé depuis `depuis` : une salle naît. */
-  function retrouver(souvenir: Id, depuis: string): void {
+  function retrouver(souvenir: Id, depuis: string, paire: [Id, Id] | undefined): void {
     const n = plan.salles.length;
     const salleDepart = plan.salles.some((s) => s.id === depuis) ? depuis : 'hall';
-    retrouves.push({ souvenir, depuis: salleDepart });
+    retrouves.push(paire ? { souvenir, depuis: salleDepart, paire: [...paire] } : { souvenir, depuis: salleDepart });
     retrouvesSet.add(souvenir);
     const rng = aleatoire(deriver(graine, 'salle', n));
     const contenu = choisirContenu(etatContenu(), souvenir, rng);
@@ -113,7 +117,18 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
 
   // Rejoue l'historique : même graine, mêmes souvenirs dans le même ordre, même plan.
   for (const r of depart.retrouves) {
-    if (index.parId.get(r.souvenir)?.nature === 'souvenir' && !retrouvesSet.has(r.souvenir)) retrouver(r.souvenir, r.depuis);
+    if (index.parId.get(r.souvenir)?.nature !== 'souvenir' || retrouvesSet.has(r.souvenir)) continue;
+    // Paire absente des parties anciennes ; une paire qui ne fait pas retrouver ce souvenir est ignorée.
+    retrouver(r.souvenir, r.depuis, paireDe(index, r.souvenir, r.paire) ?? undefined);
+  }
+  for (const e of depart.essais ?? []) {
+    if (!Array.isArray(e) || e.length !== 2) continue;
+    const [a, b] = e;
+    if (typeof a !== 'string' || typeof b !== 'string' || a === b || !index.parId.has(a) || !index.parId.has(b)) continue;
+    const cle = clePaire(a, b);
+    if (index.parPaire.has(cle) || essaisSet.has(cle)) continue;
+    essaisSet.add(cle);
+    essais.push([a, b]);
   }
   for (const id of hall.reussites) ajouterAuCarnet(id);
   for (const id of depart.carnet) {
@@ -239,10 +254,11 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
     etat: () => ({
       version: 1,
       graine,
-      retrouves: retrouves.map((r) => ({ ...r })),
+      retrouves: retrouves.map((r) => (r.paire ? { ...r, paire: [...r.paire] } : { ...r })),
       carnet: [...carnet],
       revelations: { ...revelations },
       indices: { ...indices },
+      essais: essais.map(([a, b]) => [a, b]),
       nom,
       duree,
       hall: { reussites: [...hall.reussites], fantome: hall.fantome },
@@ -266,11 +282,22 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
       const recette = index.parPaire.get(clePaire(a, b));
       if (recette) {
         if (retrouvesSet.has(recette.donne)) return { genre: 'deja-retrouve', souvenir: recette.donne };
-        retrouver(recette.donne, depuisSalle);
+        retrouver(recette.donne, depuisSalle, [a, b]);
         ajouterAuCarnet(recette.donne);
         return { genre: 'retrouve', souvenir: recette.donne, nouvelleSalle: plan.salles[plan.salles.length - 1] as Salle };
       }
-      return indice(oeuvre(a), oeuvre(b));
+      const cle = clePaire(a, b);
+      if (essaisSet.has(cle)) return { genre: 'refuse', raison: 'deja-essaye' };
+      const resultat = indice(oeuvre(a), oeuvre(b));
+      if (resultat.genre === 'indice') {
+        essaisSet.add(cle);
+        essais.push([a, b]);
+      }
+      return resultat;
+    },
+
+    dejaEssaye(a, b) {
+      return essaisSet.has(clePaire(a, b));
     },
 
     motsVisibles(fantome) {
@@ -324,16 +351,25 @@ function creerPartie(donnees: JeuDeDonnees, depart: EtatPartie): Partie {
   return partie;
 }
 
+/** La paire lue fait bien retrouver ce souvenir ; null sinon. */
+function paireDe(index: Index, souvenir: Id, paire: unknown): [Id, Id] | null {
+  if (!Array.isArray(paire) || paire.length !== 2) return null;
+  const [a, b] = paire as unknown[];
+  if (typeof a !== 'string' || typeof b !== 'string') return null;
+  return index.parPaire.get(clePaire(a, b))?.donne === souvenir ? [a, b] : null;
+}
+
 function encoderInvitation(graine: number, hall: Hall, retrouves: Retrouve[], nom: string, duree: number): string {
   const h = [...hall.reussites, hall.fantome];
-  const json = JSON.stringify({ v: VERSION_INVITATION, g: graine, h, r: retrouves.map((r) => [r.souvenir, r.depuis]), n: nom, d: Math.round(duree) });
+  const r = retrouves.map((x) => (x.paire ? [x.souvenir, x.depuis, ...x.paire] : [x.souvenir, x.depuis]));
+  const json = JSON.stringify({ v: VERSION_INVITATION, g: graine, h, r, n: nom, d: Math.round(duree) });
   return `invitation=${encoderTexte(json)}`;
 }
 
 export const nouvellePartie: NouvellePartie = (donnees, graineDonnee) => {
   const graine = (graineDonnee ?? nouvelleGraine()) >>> 0;
   const hall = tirerHall(donnees, graine);
-  return creerPartie(donnees, { version: 1, graine, retrouves: [], carnet: [], revelations: {}, indices: {}, nom: null, duree: 0, hall });
+  return creerPartie(donnees, { version: 1, graine, retrouves: [], carnet: [], revelations: {}, indices: {}, essais: [], nom: null, duree: 0, hall });
 };
 
 export const reprendrePartie: ReprendrePartie = (donnees, etat) => creerPartie(donnees, etat);
@@ -365,15 +401,22 @@ export const lireInvitation: LireInvitation = (donnees, fragment) => {
 
   const parId = new Map(donnees.oeuvres.map((o) => [o.id, o] as const));
   const retrouves: Retrouve[] = [];
+  const index = indexer(donnees);
   for (const [i, entree] of r.entries()) {
-    if (!Array.isArray(entree) || entree.length !== 2) return null;
-    const [souvenir, depuis] = entree as unknown[];
+    // [souvenir, depuis] ou [souvenir, depuis, a, b] avec la paire reliée (absente des invitations anciennes).
+    if (!Array.isArray(entree) || (entree.length !== 2 && entree.length !== 4)) return null;
+    const [souvenir, depuis, a, b] = entree as unknown[];
     if (typeof souvenir !== 'string' || typeof depuis !== 'string') return null;
     if (parId.get(souvenir)?.nature !== 'souvenir' || retrouves.some((x) => x.souvenir === souvenir)) return null;
     // Avant le i-ème souvenir, le musée compte le hall et les salles s1 … si.
     const numero = /^s([1-9]\d*)$/.exec(depuis)?.[1];
     if (depuis !== 'hall' && !(numero !== undefined && Number(numero) <= i)) return null;
-    retrouves.push({ souvenir, depuis });
+    if (entree.length === 2) retrouves.push({ souvenir, depuis });
+    else {
+      const paire = paireDe(index, souvenir, [a, b]);
+      if (!paire) return null;
+      retrouves.push({ souvenir, depuis, paire });
+    }
   }
 
   // Durée facultative : une valeur illisible vaut 0 sans rendre l'invitation invalide.
@@ -384,5 +427,5 @@ export const lireInvitation: LireInvitation = (donnees, fragment) => {
     .plan()
     .salles.flatMap((s) => s.socles.map((socle) => socle.oeuvre))
     .filter((id) => parId.get(id)?.nature === 'reussite' || retrouvesSet.has(id));
-  return { version: 1, graine: g, retrouves, carnet, revelations: {}, indices: {}, nom: normaliserNom(n), duree, hall };
+  return { version: 1, graine: g, retrouves, carnet, revelations: {}, indices: {}, essais: [], nom: normaliserNom(n), duree, hall };
 };

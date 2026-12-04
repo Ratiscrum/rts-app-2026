@@ -5,7 +5,7 @@ import { HAUTEUR_PLAFOND, TAILLE_CELLULE } from '../contracts';
 import type { Direction, Ouverture, Salle } from '../contracts';
 import { PALETTE } from '../palette';
 import { couleur, mergeIndexees, type Materiaux } from './materiaux';
-import { peindreNom } from './textes';
+import { peindreEnseigne, peindreNom } from './textes';
 
 const T = TAILLE_CELLULE;
 const HP = HAUTEUR_PLAFOND;
@@ -214,8 +214,17 @@ function incrustationsRect(e: Emprise, liseres: Boites): void {
   liseres.ajouter(p, 0.004, 0.05, e.x1 - m, 0.004, zm, 0, 1, fixe(C_INCRUSTATION));
 }
 
-/** Où accrocher le nom : là où regarde le point de vue central, au-dessus des portes. */
-function placerNom(salle: Salle, e: Emprise, rotonde: { cx: number; cz: number; r: number } | null): { x: number; z: number; angle: number; largeur: number } {
+/**
+ * Où accrocher le nom (ou l'enseigne) : d'abord le mur que regarde le point de vue central, sinon un autre mur,
+ * jamais devant une porte ni derrière un socle. `libre` est faux si aucun mur ne convient (on monte alors au-dessus).
+ */
+function placerNom(
+  salle: Salle,
+  e: Emprise,
+  rotonde: { cx: number; cz: number; r: number } | null,
+  portes: PorteLocale[],
+  largeurVoulue: number,
+): { x: number; z: number; angle: number; largeur: number; libre: boolean } {
   const pv = salle.pointsDeVue.find((p) => p.id === `${salle.id}:centre`) ?? salle.pointsDeVue[0];
   const ox = pv?.position[0] ?? (e.x0 + e.x1) / 2;
   const oz = pv?.position[2] ?? (e.z0 + e.z1) / 2;
@@ -224,28 +233,52 @@ function placerNom(salle: Salle, e: Emprise, rotonde: { cx: number; cz: number; 
   const n = Math.hypot(dx, dz);
   if (n < 1e-6) [dx, dz] = [0, -1];
   else [dx, dz] = [dx / n, dz / n];
-  let t: number;
-  let largeur: number;
-  let recul = EPAISSEUR + 0.03;
-  if (rotonde) {
-    const px = ox - rotonde.cx;
-    const pz = oz - rotonde.cz;
-    const b = px * dx + pz * dz;
-    const ri = rotonde.r - EPAISSEUR / 2;
-    t = -b + Math.sqrt(Math.max(0, b * b - (px * px + pz * pz - ri * ri)));
-    largeur = Math.min(5.2, ri * 0.9);
-    recul = ri - Math.sqrt(ri * ri - (largeur / 2) ** 2) + 0.04;
-  } else {
-    const tx = dx > 0 ? (e.x1 - ox) / dx : dx < 0 ? (e.x0 - ox) / dx : Infinity;
-    const tz = dz > 0 ? (e.z1 - oz) / dz : dz < 0 ? (e.z0 - oz) / dz : Infinity;
-    t = Math.min(tx, tz);
-    largeur = 5.4;
-    recul = EPAISSEUR + 0.2;
+  const essais: [number, number][] = [
+    [dx, dz],
+    [-dx, -dz],
+    [-dz, dx],
+    [dz, -dx],
+  ];
+  let premier: { x: number; z: number; angle: number; largeur: number; libre: boolean } | null = null;
+  for (const [ux, uz] of essais) {
+    let t: number;
+    let largeur: number;
+    let recul: number;
+    if (rotonde) {
+      const px = ox - rotonde.cx;
+      const pz = oz - rotonde.cz;
+      const b = px * ux + pz * uz;
+      const ri = rotonde.r - EPAISSEUR / 2;
+      t = -b + Math.sqrt(Math.max(0, b * b - (px * px + pz * pz - ri * ri)));
+      largeur = Math.min(largeurVoulue, ri * 0.9);
+      recul = ri - Math.sqrt(ri * ri - (largeur / 2) ** 2) + 0.04;
+    } else {
+      const tx = ux > 1e-6 ? (e.x1 - ox) / ux : ux < -1e-6 ? (e.x0 - ox) / ux : Infinity;
+      const tz = uz > 1e-6 ? (e.z1 - oz) / uz : uz < -1e-6 ? (e.z0 - oz) / uz : Infinity;
+      t = Math.min(tx, tz);
+      largeur = largeurVoulue;
+      recul = EPAISSEUR + 0.2;
+    }
+    const x = ox + ux * (t - recul);
+    const z = oz + uz * (t - recul);
+    const lieu = { x, z, angle: Math.atan2(-ux, -uz), largeur, libre: true };
+    const gene =
+      portes.some((p) => Math.hypot(p.cx - x, p.cz - z) < largeur / 2 + LARGEUR_PORTE / 2 + 0.2) ||
+      salle.socles.some((s) => Math.hypot(s.position[0] - x, s.position[2] - z) < largeur / 2 + 1.6);
+    if (!gene) return lieu;
+    premier ??= { ...lieu, libre: false };
   }
-  return { x: ox + dx * (t - recul), z: oz + dz * (t - recul), angle: Math.atan2(-dx, -dz), largeur };
+  return premier!;
 }
 
-export function construireArchitecture(salle: Salle, portes: PorteLocale[], mats: Materiaux, mobile: boolean, sousTitre: string | null): Architecture {
+export function construireArchitecture(
+  salle: Salle,
+  portes: PorteLocale[],
+  mats: Materiaux,
+  mobile: boolean,
+  sousTitre: string | null,
+  enseigne: HTMLImageElement | null,
+): Architecture {
   const groupe = new THREE.Group();
   groupe.name = `architecture:${salle.id}`;
   const e = empriseDe(salle);
@@ -279,22 +312,34 @@ export function construireArchitecture(salle: Salle, portes: PorteLocale[], mats
   const sol = new THREE.Mesh(geoSol, mats.sol);
   sol.userData.genre = 'sol';
 
-  // Nom de la salle.
+  // Nom de la salle à mi-hauteur du mur ; dans le hall, l'enseigne du musée (emblème, « Ratiscope », nom du hall).
+  const estHall = salle.parent === null;
   const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 384;
-  peindreNom(canvas, salle.nom, sousTitre);
+  canvas.width = estHall ? 1024 : 2048;
+  canvas.height = estHall ? 1024 : 384;
+  const peindre = () => (estHall ? peindreEnseigne(canvas, enseigne, salle.nom) : peindreNom(canvas, salle.nom, sousTitre));
+  peindre();
   const texNom = new THREE.CanvasTexture(canvas);
   texNom.colorSpace = THREE.SRGBColorSpace;
   texNom.anisotropy = 4;
   void document.fonts?.ready.then(() => {
-    peindreNom(canvas, salle.nom, sousTitre);
+    peindre();
     texNom.needsUpdate = true;
   });
-  const lieu = placerNom(salle, e, rotonde);
+  if (estHall && enseigne && !enseigne.complete) {
+    enseigne.addEventListener('load', () => {
+      peindre();
+      texNom.needsUpdate = true;
+    });
+  }
+  let lieu = placerNom(salle, e, rotonde, portes, estHall ? 2.6 : 5.4);
+  // Aucun mur libre : l'enseigne rapetisse et tout monte sous la corniche, au-dessus des portes et des sculptures.
+  if (!lieu.libre && estHall) lieu = { ...placerNom(salle, e, rotonde, portes, 1.8), libre: false };
   const matNom = new THREE.MeshBasicMaterial({ map: texNom, transparent: true, depthWrite: false, toneMapped: false });
-  const nom = new THREE.Mesh(new THREE.PlaneGeometry(lieu.largeur, (lieu.largeur * 384) / 2048), matNom);
-  nom.position.set(lieu.x, HAUTEUR_PORTE + 0.85, lieu.z);
+  const hauteurPlan = (lieu.largeur * canvas.height) / canvas.width;
+  const nom = new THREE.Mesh(new THREE.PlaneGeometry(lieu.largeur, hauteurPlan), matNom);
+  const yMilieu = estHall ? 2.45 : 2.35;
+  nom.position.set(lieu.x, lieu.libre ? yMilieu : HAUTEUR_PLAFOND - 0.12 - hauteurPlan / 2, lieu.z);
   nom.rotation.y = lieu.angle;
 
   // Poussière de souvenirs qui dérive dans la salle.

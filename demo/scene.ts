@@ -65,9 +65,16 @@ function noter(texte: string): void {
   journal.prepend(p);
   while (journal.childElementCount > 40) journal.lastElementChild?.remove();
 }
+// Mesure du rendu à la demande : images rendues et tours de boucle (ce que l'ancienne boucle aurait rendu) sur 5 s.
+const fenetre: { t: number; images: number; tours: number }[] = [];
 conteneur.addEventListener('scene-infos', (e) => {
-  const { appels, triangles } = (e as CustomEvent<{ appels: number; triangles: number }>).detail;
-  document.querySelector('#infos')!.textContent = `${mobile ? 'mobile' : 'desktop'} · ${appels} appels · ${(triangles / 1000).toFixed(1)} k tri · ${deplacement}`;
+  const { appels, triangles, images, tours, palier } = (e as CustomEvent<{ appels: number; triangles: number; images: number; tours: number; palier: number }>).detail;
+  fenetre.push({ t: performance.now(), images, tours });
+  while (fenetre.length > 6) fenetre.shift();
+  const a = fenetre[0]!;
+  const b = fenetre[fenetre.length - 1]!;
+  const sur5 = fenetre.length > 1 ? `${b.images - a.images} images / ${b.tours - a.tours} tours en ${((b.t - a.t) / 1000).toFixed(1)} s` : '';
+  document.querySelector('#infos')!.textContent = `${mobile ? 'mobile' : `desktop palier ${palier}`} · ${appels} appels · ${(triangles / 1000).toFixed(1)} k tri · ${sur5} · ${deplacement}`;
 });
 scene.surSelection((id) => noter(`surSelection(${id})`));
 scene.surApproche((id) => {
@@ -138,6 +145,11 @@ const allerPuis = async (id: Id, f: () => Promise<void> | void) => {
 let retenue: Id | null = null;
 let feuille = false;
 let guide: Id | null = null;
+let enValeur: Id | null = null;
+// Planche de vignettes, par-dessus la scène.
+const planche = document.createElement('div');
+Object.assign(planche.style, { position: 'fixed', left: '8px', right: '8px', top: '45%', display: 'none', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: '6px', background: 'rgba(7, 11, 26, 0.85)', padding: '8px', borderRadius: '8px', pointerEvents: 'none', font: '11px system-ui', color: '#a9b3d9' });
+document.body.append(planche);
 // Simule la feuille du cartel : un panneau opaque sur la moitié basse de l'écran.
 const voileFeuille = document.createElement('div');
 Object.assign(voileFeuille.style, { position: 'fixed', left: '0', right: '0', bottom: '0', height: '50%', background: 'rgba(27, 35, 66, 0.96)', borderTop: '1px solid #ffc861', display: 'none', pointerEvents: 'none' });
@@ -237,6 +249,30 @@ const actions: Record<string, [string, () => Promise<void> | void]> = {
       guide = guide ? null : 'accord-de-paris';
       scene.guider(guide);
       noter(`guider(${guide})`);
+    },
+  ],
+  valeur: [
+    'Mettre en valeur l’IA / éteindre',
+    () => {
+      enValeur = enValeur ? null : 'ia-generative';
+      scene.mettreEnValeur(enValeur);
+      noter(`mettreEnValeur(${enValeur})`);
+    },
+  ],
+  vignettes: [
+    'Planche de vignettes',
+    async () => {
+      planche.replaceChildren();
+      planche.style.display = 'grid';
+      for (const id of oeuvres.keys()) {
+        const url = await scene.vignette(id);
+        const figure = document.createElement('figure');
+        figure.innerHTML = `<img alt="" width="128" height="128"><figcaption></figcaption>`;
+        figure.querySelector('img')!.src = url;
+        figure.querySelector('figcaption')!.textContent = `${id} (${etatVisuel(id) ?? '—'})`;
+        planche.append(figure);
+      }
+      noter('vignettes prêtes');
     },
   ],
   monter: ['Remonter le plan', () => scene.monter(plan, etatVisuel, oeuvre)],

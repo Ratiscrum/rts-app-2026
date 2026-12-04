@@ -148,6 +148,8 @@ export interface Retrouve {
   souvenir: Id;
   /** Salle où se tenait le joueur quand il a fait le lien. */
   depuis: string;
+  /** Les deux œuvres reliées (absent des parties anciennes). */
+  paire?: [Id, Id];
 }
 
 /** Tout l'état sauvegardé d'une partie. Avec le jeu de données, `graine` + `retrouves` reconstruisent le plan à l'identique. */
@@ -169,6 +171,8 @@ export interface EtatPartie {
   duree: number;
   /** Hall tiré au début de la partie (absent des sauvegardes anciennes : celui du jeu de données). */
   hall?: Hall;
+  /** Paires déjà essayées sans recette (absent des sauvegardes anciennes : aucune). */
+  essais?: [Id, Id][];
 }
 
 /**
@@ -198,7 +202,7 @@ export type ResultatLien =
   /** `proche` : l'une des deux œuvres reliées sert à une recette du fantôme désigné (« vous brûlez »). */
   | { genre: 'indice'; fantome: Id; salle: string; mot: string | null; etiquettesCommunes: Etiquette[]; proche: boolean; piste: Piste }
   | { genre: 'deja-retrouve'; souvenir: Id }
-  | { genre: 'refuse'; raison: 'hors-carnet' | 'meme-oeuvre' | 'musee-complet' };
+  | { genre: 'refuse'; raison: 'hors-carnet' | 'meme-oeuvre' | 'musee-complet' | 'deja-essaye' };
 
 export interface Partie {
   readonly donnees: JeuDeDonnees;
@@ -225,6 +229,8 @@ export interface Partie {
   invitation(): string | null;
   /** Piste vers une œuvre à aller voir, pour guider un joueur bloqué (sans compter d'indice) ; null si le musée est complet. */
   suggestion(): Piste | null;
+  /** Cette paire a déjà été essayée sans recette (un nouveau lien serait refusé « déjà essayé »). */
+  dejaEssaye(a: Id, b: Id): boolean;
 }
 
 /** Ce que montre la page du musée, après l'inauguration. */
@@ -238,12 +244,17 @@ export interface PageMusee {
   reussitesDecouvertes: number;
   /** Ce qui reste à trouver, en nombre seulement (rien n'est dévoilé). */
   restants: { souvenirs: number; reussites: number };
+  /** Texte de la plaque (pour le partage) ; la page ne l'affiche pas. */
   plaque: string;
   /** Adresse complète de l'invitation, à jour. */
   invitation: string;
+  /** Le premier souvenir retrouvé : la page montre son récit. */
+  fondateur: Oeuvre | null;
+  /** Tous les souvenirs sont retrouvés : moment « Musée complet ». */
+  complet: boolean;
 }
 
-export const SOUVENIRS_POUR_INAUGURER = 5;
+export const SOUVENIRS_POUR_INAUGURER = 4;
 
 /** src/core/index.ts */
 export type NouvellePartie = (donnees: JeuDeDonnees, graine?: number) => Partie;
@@ -294,6 +305,10 @@ export interface Scene3D {
   entrerDans(salle: string): Promise<void>;
   /** Chemin de lumière discret au sol, de la position du joueur vers l'œuvre (en passant par les portes) ; null l'éteint. */
   guider(id: Id | null): void;
+  /** Tutoriel : un halo qui pulse toutes les 5 s environ autour de l'œuvre à toucher ; null l'éteint. */
+  mettreEnValeur(id: Id | null): void;
+  /** Vignette de la sculpture de l'œuvre (image PNG en data URL, environ 128 px, fond transparent), calculée une fois puis gardée. */
+  vignette(id: Id): Promise<string>;
   /** Change l'état d'une œuvre ; anime fantôme → trouvée (matérialisation) et ombre → trouvée (allumage). */
   majOeuvre(id: Id, etat: EtatVisuel, anime: boolean): Promise<void>;
   /** Fil de lumière entre deux œuvres ; `reussi` règle la fin de l'animation (fusion ou dissipation). */
@@ -321,6 +336,8 @@ export interface Scene3D {
   /** Le joueur arrive devant une réussite dans l'ombre (jamais en entrant simplement dans une salle). */
   surApproche(rappel: (id: Id) => void): void;
   surChangementDeSalle(rappel: (salle: string) => void): void;
+  /** Le contexte WebGL est perdu et ne revient pas (après quelques secondes) : la scène ne peut plus s'afficher. */
+  surPerteDefinitive(rappel: () => void): void;
   /** Position du joueur au sol (mètres, monde) et cap (radians, 0 = regarde vers +z), 10 fois par seconde au plus. */
   surDeplacement(rappel: (position: { x: number; z: number; cap: number }) => void): void;
   detruire(): void;
@@ -360,6 +377,8 @@ export interface SectionCarnet {
   trouvees: Oeuvre[];
   /** Réussites encore dans l'ombre : listées comme les autres, titre caché, avec une animation qui invite à aller les voir. */
   ombres: Oeuvre[];
+  /** Souvenir retrouvé → les deux œuvres qui l'ont fait revenir (onglet « Collection »). */
+  paires: Record<Id, [Oeuvre, Oeuvre]>;
 }
 
 /** Une étape du premier lien guidé. `cible` : où pointer à l'écran (pixels CSS), null pour une bulle sans flèche. */
@@ -368,21 +387,32 @@ export interface EtapeTutoriel {
   cible: { x: number; y: number } | null;
   /** Dernière étape : bouton « Compris ». */
   finale: boolean;
+  /** Élément de l'interface à faire briller à cette étape (halo qui pulse toutes les 5 s environ). */
+  element?: 'carnet' | 'relier' | 'paire';
 }
 
 export interface Interface2D {
   /** Vocabulaire des étiquettes, pour afficher leurs libellés accentués. */
   definirEtiquettes(etiquettes: Etiquette[]): void;
+  /** Source des vignettes 3D des œuvres (elles remplacent les emojis partout dans l'interface). */
+  definirVignettes(source: (id: Id) => Promise<string>): void;
+  /** Erreur (lien raté, paire déjà essayée, action refusée) : liseré rouge et court tremblement de l'écran ; liseré seul en mouvement réduit. */
+  signalerErreur(): void;
   /** Carte de titre puis phrases de contexte. Rien n'avance seul : chaque carte attend une flèche « → » ou un toucher ; « Passer » saute tout. */
   intro(): Promise<void>;
   /** La fiche d'une œuvre (« fiche » pour le joueur ; jamais « cartel »). */
-  afficherFiche(oeuvre: Oeuvre, etat: EtatVisuel, mots: (string | null)[] | null, actions: ActionsFiche): void;
+  /** `paire` : pour un souvenir retrouvé, les deux œuvres qui l'ont fait revenir. */
+  afficherFiche(oeuvre: Oeuvre, etat: EtatVisuel, mots: (string | null)[] | null, actions: ActionsFiche, paire?: [Oeuvre, Oeuvre]): void;
   fermerFiche(): void;
   /** Referme la feuille du carnet sur téléphone, pour que l'animation d'un lien reste visible ; le panneau d'ordinateur reste. */
   fermerCarnet(): void;
   /** Carnet rangé par salle, dans l'ordre d'ouverture ; toucher le titre d'une section appelle `surAllerSalle`. */
   majCarnet(sections: SectionCarnet[], retenue: Id | null): void;
-  majRetenue(oeuvre: Oeuvre | null): void;
+  /**
+   * La paire en bas de l'écran : deux vignettes avec le titre de chaque œuvre. Seconde absente : « Choisissez une deuxième
+   * œuvre ». Jamais « A + B » : on nomme les œuvres. `dejaEssayes` : œuvres déjà essayées avec la première (grisées dans le carnet).
+   */
+  majPaire(premiere: Oeuvre | null, seconde: Oeuvre | null, dejaEssayes: Id[]): void;
   /** Un indice reste affiché jusqu'à l'annonce suivante d'un lien ; il fait clignoter son fantôme sur le plan. */
   annoncer(annonce: Annonce): void;
   /** Plan de navigation en direct : salles, œuvres placées (points colorés selon `etats`), sans action sur les œuvres. */
@@ -409,7 +439,12 @@ export interface Interface2D {
   /** Bandeau du mode visite. */
   modeVisite(nomMusee: string): void;
   surSelectionCarnet(rappel: (id: Id) => void): void;
-  surLacher(rappel: () => void): void;
+  /** Toucher une case de la paire : rouvrir la fiche de son œuvre. */
+  surOuvrirCase(rappel: (id: Id) => void): void;
+  /** La croix d'une case : la vider (0 la première, 1 la seconde). */
+  surViderCase(rappel: (indexCase: 0 | 1) => void): void;
+  /** Le bouton « Relier » de la paire. */
+  surRelierPaire(rappel: () => void): void;
   surAllerSalle(rappel: (salle: string) => void): void;
   /** Toucher le point d'une œuvre sur le plan : aller devant elle et l'ouvrir (jamais de lien depuis le plan). */
   surAllerOeuvre(rappel: (id: Id) => void): void;

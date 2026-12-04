@@ -301,6 +301,7 @@ export interface Materiaux {
     anneauSol: THREE.BufferGeometry;
     fleche: THREE.BufferGeometry;
     zoneRepere: THREE.BoxGeometry;
+    panneau: THREE.PlaneGeometry;
   };
   /** Clone d'un matériau fantôme, branché sur le temps partagé (pour l'animer seul). */
   clonerFantome(): THREE.ShaderMaterial;
@@ -368,6 +369,7 @@ export function creerMateriaux(anisotropie: number): Materiaux {
       anneauSol: new THREE.RingGeometry(0.3, 0.37, 40).rotateX(-Math.PI / 2),
       fleche: chevron(),
       zoneRepere: new THREE.BoxGeometry(1.2, 0.2, 1.2).translate(0, 0.1, 0),
+      panneau: new THREE.PlaneGeometry(1.6, 0.4),
     },
     clonerFantome() {
       const c = fantome.clone();

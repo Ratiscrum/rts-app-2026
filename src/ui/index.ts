@@ -1,7 +1,7 @@
 /**
  * Interface 2D posée sur la scène 3D. La racine laisse passer les touchers ; seuls les contrôles,
  * les feuilles, le plan et les fenêtres les reçoivent. Disposition : le jeu en haut (objectif, messages
- * « que faire », plan, carnet), les options en bas à droite, l'œuvre retenue en bas au centre.
+ * « que faire », plan, carnet), les options en bas à droite, la paire d'œuvres à relier en bas au centre.
  * Les phrases viennent de `TEXTES_UI` (src/textes.ts) ; ici, seulement la typographie et la mise en forme.
  */
 import '@fontsource-variable/fraunces/opsz.css';
@@ -72,7 +72,17 @@ function textePiste(piste: { salle: Salle; etiquette: { libelle: string }; preci
 
 export const creerInterface: CreerInterface = (conteneur) => {
   // ───────── État et rappels ─────────
-  let retenue: Oeuvre | null = null;
+  /** Les deux cases de la paire à relier, et les œuvres déjà essayées avec la première. */
+  let paire: [Oeuvre | null, Oeuvre | null] = [null, null];
+  let dejaEssayes = new Set<Id>();
+  /** Œuvres connues de l'interface (par le carnet), pour nommer les points du plan. */
+  const oeuvres = new Map<Id, Oeuvre>();
+  let ongletCarnet: 'tout' | 'aRetrouver' | 'collection' = 'tout';
+  /** Élément que le tutoriel fait briller. */
+  let tutoElement: EtapeTutoriel['element'] | null = null;
+  /** Source des vignettes 3D, et leurs adresses déjà calculées. */
+  let sourceVignettes: ((id: Id) => Promise<string>) | null = null;
+  const vignettes = new Map<Id, Promise<string>>();
   let enVisite = false;
   let planCourant: { plan: Readonly<Plan>; salle: string; etats: Readonly<Record<Id, EtatVisuel>> } | null = null;
   /** Fantôme désigné par le dernier indice : il clignote sur le plan jusqu'au lien suivant. */
@@ -84,7 +94,9 @@ export const creerInterface: CreerInterface = (conteneur) => {
   const libelles = new Map<string, string>();
   const rappels = {
     selection: (_id: Id) => {},
-    lacher: () => {},
+    ouvrirCase: (_id: Id) => {},
+    viderCase: (_i: 0 | 1) => {},
+    relierPaire: () => {},
     allerSalle: (_salle: string) => {},
     allerOeuvre: (_id: Id) => {},
     inaugurer: () => {},
@@ -126,6 +138,22 @@ export const creerInterface: CreerInterface = (conteneur) => {
     return libelles.get(id) ?? id.replace(/-/g, ' ');
   }
 
+  /**
+   * La vignette 3D d'une œuvre : un emplacement de taille fixe, rempli quand l'image arrive. `floue` pour un souvenir
+   * pas encore retrouvé, `eteinte` pour une œuvre dans l'ombre.
+   */
+  function vignette(o: Oeuvre, taille: 'petite' | 'moyenne' | 'grande', aspect: 'nette' | 'floue' | 'eteinte' = 'nette'): HTMLElement {
+    const boite = el('span', { class: `ui-vignette ui-vignette-${taille} ui-vignette-${aspect}`, 'aria-hidden': 'true' });
+    if (!sourceVignettes) return boite;
+    let adresse = vignettes.get(o.id);
+    if (!adresse) {
+      adresse = sourceVignettes(o.id);
+      vignettes.set(o.id, adresse);
+    }
+    adresse.then((src) => boite.append(el('img', { src, alt: '', draggable: 'false' }))).catch(() => {});
+    return boite;
+  }
+
   /** Emblème et mot-symbole de Ratiscope ; l'image porte seule le nom pour les lecteurs d'écran. */
   function marque(taille: 'grand' | 'petit'): HTMLElement {
     return el(
@@ -153,7 +181,19 @@ export const creerInterface: CreerInterface = (conteneur) => {
   boutonNom.addEventListener('click', () => rappels.ouvrirPageMusee());
   /** Messages « que faire » : indices, aide, bulle du tutoriel, sous l'objectif. */
   const messages = el('div', { class: 'ui-messages' });
-  const barre = el('header', { class: 'ui-barre' }, progression, bandeau, boutonInaugurer, boutonCreer, messages);
+  /** Les souvenirs flous à retrouver, en haut à gauche : au plus trois, ceux d'ici d'abord. */
+  const listeARetrouver = el('ul', { class: 'ui-a-retrouver-liste' });
+  const boutonToutVoir = bouton('ui-bouton-lien ui-a-retrouver-tout', [T.aRetrouver.toutVoir]);
+  const aRetrouver = el('nav', { class: 'ui-a-retrouver', 'aria-label': T.aRetrouver.titre, hidden: true }, e('p', { class: 'ui-surtitre' }, T.aRetrouver.titre), listeARetrouver, boutonToutVoir);
+  boutonToutVoir.addEventListener('click', () => {
+    ongletCarnet = 'aRetrouver';
+    if (dernierCarnet) ui.majCarnet(...dernierCarnet);
+    ouvrirCarnet();
+  });
+  const barre = el('header', { class: 'ui-barre' }, progression, bandeau, boutonInaugurer, boutonCreer, aRetrouver, messages);
+
+  /** Liseré rouge des erreurs. */
+  const erreur = el('div', { class: 'ui-erreur', 'aria-hidden': 'true' });
 
   // ───────── En bas à droite : options ─────────
   const boutonSon = bouton('ui-bouton-icone ui-bouton-son', [icone('son'), icone('muet')], { 'aria-label': T.options.son, 'aria-pressed': 'true', 'data-infobulle': T.options.son });
@@ -232,18 +272,33 @@ export const creerInterface: CreerInterface = (conteneur) => {
     else boutonMenu.focus({ preventScroll: true });
   });
 
-  // ───────── En bas au centre : l'œuvre retenue ─────────
-  const retenueEmoji = el('span', { class: 'ui-retenue-emoji', 'aria-hidden': 'true' });
-  const retenueTitre = el('span', { class: 'ui-retenue-titre' });
-  const retenueCorps = bouton('ui-retenue-corps', [
-    retenueEmoji,
-    el('span', { class: 'ui-retenue-texte' }, e('span', { class: 'ui-surtitre' }, T.retenue.surtitre), retenueTitre, el('span', { class: 'ui-sr' }, T.retenue.ouvrir)),
-  ]);
-  const retenueLacher = bouton('ui-bouton-icone ui-bouton-nu ui-retenue-lacher', [icone('fermer')]);
-  const blocRetenue = el('div', { class: 'ui-retenue', hidden: true }, retenueCorps, retenueLacher);
-  let minuterieRetenue = 0;
-  retenueCorps.addEventListener('click', () => retenue && rappels.selection(retenue.id));
-  retenueLacher.addEventListener('click', () => rappels.lacher());
+  // ───────── En bas au centre : la paire à relier ─────────
+  const caseVide = e('p', { class: 'ui-paire-vide' }, T.paire.choisir);
+  const cases = [el('div', { class: 'ui-paire-case' }), el('div', { class: 'ui-paire-case' })] as const;
+  const boutonRelierPaire = bouton('ui-bouton ui-bouton-indice ui-paire-relier', [T.paire.relier]);
+  boutonRelierPaire.addEventListener('click', () => rappels.relierPaire());
+  const blocPaire = el(
+    'div',
+    { class: 'ui-paire', role: 'group', 'aria-label': T.paire.groupe, hidden: true },
+    el('div', { class: 'ui-paire-cases' }, cases[0], el('span', { class: 'ui-paire-plus', 'aria-hidden': 'true' }, '+'), cases[1]),
+    boutonRelierPaire,
+  );
+  let minuteriePaire = 0;
+
+  function remplirCase(i: 0 | 1, o: Oeuvre | null): void {
+    const c = cases[i];
+    if (!o) {
+      c.replaceChildren(caseVide);
+      c.classList.add('est-vide');
+      return;
+    }
+    c.classList.remove('est-vide');
+    const ouvrir = bouton('ui-paire-ouvrir', [vignette(o, 'moyenne'), e('span', { class: 'ui-paire-titre' }, o.titre)], { 'aria-label': fr(T.paire.ouvrir(o.titre)) });
+    const vider = bouton('ui-bouton-icone ui-bouton-nu ui-paire-vider', [icone('fermer')], { 'aria-label': fr(T.paire.vider(o.titre)) });
+    ouvrir.addEventListener('click', () => rappels.ouvrirCase(o.id));
+    vider.addEventListener('click', () => rappels.viderCase(i));
+    c.replaceChildren(ouvrir, vider);
+  }
 
   // ───────── Feuilles : fiche (du bas) et carnet (grand panneau à droite) ─────────
   interface Feuille {
@@ -269,6 +324,8 @@ export const creerInterface: CreerInterface = (conteneur) => {
     );
     const f: Feuille = { noeud, corps, titre, surtitre, fermer, ouverte: false, retour: null };
     fermer.addEventListener('click', () => fermerParLeJoueur(f));
+    // Le focus entre à l'ouverture (sur le titre) et Tab tourne dans la feuille ; Échap la ferme.
+    pieger(noeud);
     return f;
   }
 
@@ -305,6 +362,25 @@ export const creerInterface: CreerInterface = (conteneur) => {
   carnet.titre.textContent = T.carnet.titre;
   const fiche = creerFeuille('ui-fiche', 'ui-feuille-fiche', T.fiche.fermer);
   const carnetContenu = el('div', { class: 'ui-carnet-contenu' });
+  /** Onglets du carnet : tout, ce qui reste à retrouver, ou la collection. */
+  const onglets = (['tout', 'aRetrouver', 'collection'] as const).map((cle) => {
+    const b = bouton('ui-onglet-carnet', [T.carnet.onglets[cle]], { role: 'tab', 'aria-selected': String(cle === ongletCarnet), 'aria-controls': 'ui-carnet-contenu', 'data-onglet': cle });
+    b.addEventListener('click', () => {
+      ongletCarnet = cle;
+      if (dernierCarnet) ui.majCarnet(...dernierCarnet);
+      b.focus();
+    });
+    return b;
+  });
+  const barreOnglets = el('div', { class: 'ui-onglets', role: 'tablist', 'aria-label': T.carnet.onglets.groupe }, ...onglets);
+  barreOnglets.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'ArrowRight' && ev.key !== 'ArrowLeft') return;
+    const i = onglets.findIndex((b) => b.dataset.onglet === ongletCarnet);
+    onglets[(i + (ev.key === 'ArrowRight' ? 1 : 2)) % 3]?.click();
+  });
+  carnetContenu.id = 'ui-carnet-contenu';
+  carnetContenu.setAttribute('role', 'tabpanel');
+  carnet.noeud.querySelector('.ui-feuille-tete')?.after(barreOnglets);
   carnet.corps.append(carnetContenu);
   /** Souvenir retrouvé affiché dans la fiche : « Continuer » (ou Échap) appelle cette fonction. */
   let finSouvenir: (() => void) | null = null;
@@ -333,7 +409,26 @@ export const creerInterface: CreerInterface = (conteneur) => {
       rappels.allerOeuvre(id);
       if (!ecranLarge.matches) ouvrirPanneau(false, false);
     },
+    {
+      // Jamais un titre caché : un souvenir flou ou une œuvre dans l'ombre se nomme par son état.
+      nommer: (id, genre) => (genre === 'fantome' ? T.plan.nomFlou : genre === 'ombre' ? T.plan.nomOmbre : (oeuvres.get(id)?.titre ?? T.plan.legende[genre])),
+      montrer: (nom, point) => montrerNomPoint(nom, point),
+    },
   );
+  /** Bulle du nom d'un point du plan, posée au-dessus du point. */
+  const nomPoint = el('p', { class: 'ui-plan-nom', 'aria-hidden': 'true', hidden: true });
+  function montrerNomPoint(nom: string | null, point: SVGElement): void {
+    if (!nom) {
+      nomPoint.hidden = true;
+      return;
+    }
+    nomPoint.textContent = fr(nom);
+    nomPoint.hidden = false;
+    const r = point.getBoundingClientRect();
+    const cadre = panneau.getBoundingClientRect();
+    nomPoint.style.left = `${r.left + r.width / 2 - cadre.left}px`;
+    nomPoint.style.top = `${r.top - cadre.top}px`;
+  }
   const boutonPlan = bouton('ui-miniplan', [miniPlan.svg], {
     'aria-label': T.plan.agrandir,
     'aria-expanded': 'false',
@@ -366,6 +461,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
     e('p', { class: 'ui-panneau-aide' }, T.plan.aide),
     cadrePlan,
     legende(),
+    nomPoint,
   );
 
   let panneauOuvert = false;
@@ -411,6 +507,47 @@ export const creerInterface: CreerInterface = (conteneur) => {
     }
   }
 
+  /** Distance en portes entre la salle courante et chaque salle. */
+  function distancesSalles(): Map<string, number> {
+    const d = new Map<string, number>();
+    if (!planCourant) return d;
+    const voisins = new Map(planCourant.plan.salles.map((s) => [s.id, s.ouvertures.map((o) => o.versSalle)]));
+    const file = [planCourant.salle];
+    d.set(planCourant.salle, 0);
+    while (file.length) {
+      const ici = file.shift()!;
+      for (const v of voisins.get(ici) ?? []) {
+        if (d.has(v)) continue;
+        d.set(v, d.get(ici)! + 1);
+        file.push(v);
+      }
+    }
+    return d;
+  }
+
+  /** La liste « À retrouver » en haut à gauche : trois souvenirs flous au plus, de la salle courante puis des plus proches. */
+  function majARetrouver(): void {
+    const sections = dernierCarnet?.[0] ?? [];
+    const d = distancesSalles();
+    const flous = sections
+      .flatMap((sec) => sec.fantomes.map((o) => ({ o, distance: d.get(sec.salle.id) ?? 99 })))
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, 3);
+    aRetrouver.hidden = enVisite || flous.length === 0;
+    listeARetrouver.replaceChildren(
+      ...flous.map(({ o }) => {
+        const themes = o.etiquettes.map(libelleEtiquette).join(' · ');
+        const b = bouton('ui-a-retrouver-item', [
+          vignette(o, 'petite', 'floue'),
+          el('span', { class: 'ui-a-retrouver-texte', 'aria-hidden': 'true' }, el('span', { class: 'ui-carnet-annee' }, String(o.annee)), el('span', { class: 'ui-carnet-etiquettes' }, themes)),
+          el('span', { class: 'ui-sr' }, fr(T.aRetrouver.souvenir(o.annee, themes))),
+        ]);
+        b.addEventListener('click', () => rappels.allerOeuvre(o.id));
+        return el('li', {}, b);
+      }),
+    );
+  }
+
   // ───────── Annonces ─────────
   const annonces = el('div', { class: 'ui-annonces' });
 
@@ -434,18 +571,44 @@ export const creerInterface: CreerInterface = (conteneur) => {
     }
     annonces.prepend(t);
     [...annonces.children].slice(3).forEach((n) => retirerToast(n as HTMLElement));
-    if (o.duree !== null) window.setTimeout(() => retirerToast(t), o.duree);
+    if (o.duree !== null) minuterAnnonce(t, Math.max(o.duree, 6000 + 60 * (t.textContent ?? '').length));
     return t;
   }
 
-  /** L'annonce s'efface et se replie : les autres glissent au lieu de sauter. */
+  /**
+   * Une annonce qui s'efface seule reste au moins 6 s, plus 60 ms par caractère (WCAG 2.2.1), et se met en pause tant
+   * que la souris la survole, que le focus y est ou qu'un doigt la touche.
+   */
+  function minuterAnnonce(t: HTMLElement, duree: number): void {
+    let reste = duree;
+    let debut = performance.now();
+    let minuterie = window.setTimeout(() => retirerToast(t), reste);
+    const raisons = new Set<string>();
+    const pause = (raison: string) => (): void => {
+      if (!raisons.size) {
+        window.clearTimeout(minuterie);
+        reste = Math.max(1500, reste - (performance.now() - debut));
+      }
+      raisons.add(raison);
+    };
+    const reprise = (raison: string) => (): void => {
+      if (!raisons.delete(raison) || raisons.size) return;
+      debut = performance.now();
+      minuterie = window.setTimeout(() => retirerToast(t), reste);
+    };
+    t.addEventListener('pointerenter', pause('survol'));
+    t.addEventListener('pointerleave', reprise('survol'));
+    t.addEventListener('pointerdown', pause('toucher'));
+    t.addEventListener('pointerup', reprise('toucher'));
+    t.addEventListener('pointercancel', reprise('toucher'));
+    t.addEventListener('focusin', pause('focus'));
+    t.addEventListener('focusout', reprise('focus'));
+  }
+
+  /** L'annonce s'efface en fondu et glisse un peu vers le haut (transform et opacity seulement), puis quitte la page. */
   function retirerToast(t: HTMLElement): void {
     if (t.dataset.sortie) return;
-    t.style.height = `${t.offsetHeight}px`;
-    requestAnimationFrame(() => {
-      t.dataset.sortie = 'oui';
-      t.style.height = '0px';
-    });
+    t.dataset.sortie = 'oui';
     window.setTimeout(() => t.remove(), mouvementReduit() ? 160 : 220);
   }
 
@@ -505,7 +668,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
     const rObjectif = progression.getBoundingClientRect();
     const rDroite = droite.getBoundingClientRect();
     const rOptions = options.getBoundingClientRect();
-    const rRetenue = blocRetenue.hidden ? null : visible(blocRetenue);
+    const rRetenue = blocPaire.hidden ? null : visible(blocPaire);
     const gauche = parseFloat(getComputedStyle(racine).getPropertyValue('--gauche')) || marge;
     const places = [
       { left: gauche, right: (rRetenue?.left ?? rOptions.left) - marge, bas: true },
@@ -572,6 +735,19 @@ export const creerInterface: CreerInterface = (conteneur) => {
     rappels.passerTutoriel();
   });
 
+  /** Le tutoriel fait briller le bouton Carnet, un bouton « Relier » (fiche ou paire) ou la paire. */
+  function briller(element: EtapeTutoriel['element'] | null): void {
+    if (element === tutoElement) return;
+    tutoElement = element;
+    for (const n of racine.querySelectorAll('.ui-brille')) n.classList.remove('ui-brille');
+    if (element === 'carnet') boutonCarnet.classList.add('ui-brille');
+    if (element === 'paire') blocPaire.classList.add('ui-brille');
+    if (element === 'relier') {
+      boutonRelierPaire.classList.add('ui-brille');
+      fiche.corps.querySelector('.ui-fiche-actions .ui-bouton-indice')?.classList.add('ui-brille');
+    }
+  }
+
   // ───────── Fenêtres ─────────
   let nbFenetres = 0;
   function fenetre(classe: string, titre: string): { dialog: HTMLDialogElement; corps: HTMLElement; fermer: () => void } {
@@ -614,6 +790,12 @@ export const creerInterface: CreerInterface = (conteneur) => {
       const premier = focusables[0];
       const dernier = focusables[focusables.length - 1];
       if (!premier || !dernier) return;
+      // Depuis un élément hors de la liste (le titre qui reçoit le focus à l'ouverture), Tab entre dans la boucle.
+      if (!focusables.includes(document.activeElement as HTMLElement)) {
+        ev.preventDefault();
+        (ev.shiftKey ? dernier : premier).focus();
+        return;
+      }
       if (ev.shiftKey && document.activeElement === premier) {
         ev.preventDefault();
         dernier.focus();
@@ -676,17 +858,36 @@ export const creerInterface: CreerInterface = (conteneur) => {
       if (!menu.hidden && !dans(menu, boutonMenu)) ouvrirMenu(false);
       if (panneauOuvert && !dans(panneau, boutonPlan)) ouvrirPanneau(false, false);
       if (carnet.ouverte && !dans(carnet.noeud, boutonCarnet, fiche.noeud, messages)) basculer(carnet, false, false);
-      if (fiche.ouverte && !finSouvenir && !dans(fiche.noeud, carnet.noeud, blocRetenue, messages)) fermerParLeJoueur(fiche);
+      if (fiche.ouverte && !finSouvenir && !dans(fiche.noeud, carnet.noeud, blocPaire, messages, aRetrouver)) fermerParLeJoueur(fiche);
     },
     true,
   );
 
-  racine.append(e('h1', { class: 'ui-sr' }, T.titrePage), barre, droite, blocRetenue, options, panneau, carnet.noeud, fiche.noeud, tuto, direct);
+  racine.append(e('h1', { class: 'ui-sr' }, T.titrePage), barre, droite, blocPaire, options, erreur, panneau, carnet.noeud, fiche.noeud, tuto, direct);
 
   // ───────── Interface2D ─────────
   const ui: Interface2D = {
     definirEtiquettes(etiquettes) {
       etiquettes.forEach((x) => libelles.set(x.id, x.libelle));
+    },
+
+    definirVignettes(source) {
+      sourceVignettes = source;
+      vignettes.clear();
+    },
+
+    /** Liseré rouge et court tremblement de toute la page ; le liseré seul en mouvement réduit. */
+    signalerErreur() {
+      for (const [n, classe] of [
+        [erreur, 'joue'],
+        [document.body, 'ui-tremble'],
+      ] as const) {
+        if (classe === 'ui-tremble' && mouvementReduit()) continue;
+        n.classList.remove(classe);
+        void n.offsetWidth;
+        n.classList.add(classe);
+      }
+      window.setTimeout(() => document.body.classList.remove('ui-tremble'), 300);
     },
 
     intro() {
@@ -698,7 +899,8 @@ export const creerInterface: CreerInterface = (conteneur) => {
         const compteur = el('p', { class: 'ui-intro-compte', 'aria-hidden': 'true' });
         const suivant = bouton('ui-intro-suivant', [el('span', { 'aria-hidden': 'true' }, '→')], { 'aria-label': T.intro.suivant });
         const passer = bouton('ui-intro-passer', [T.intro.passer]);
-        const intro = el('div', { class: `ui-intro titre${reduit ? ' reduit' : ''}`, role: 'presentation' }, titre, date, phrase, compteur, suivant, passer);
+        const intro = el('div', { class: `ui-intro titre${reduit ? ' reduit' : ''}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': T.titrePage }, titre, date, phrase, compteur, suivant, passer);
+        pieger(intro);
         racine.append(intro);
         suivant.focus({ preventScroll: true });
         const minuteries: number[] = [];
@@ -736,7 +938,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
           phrase.classList.add('entre');
           compteur.textContent = fr(T.intro.compte(etape + 1, T.intro.phrases.length));
         };
-        /** Après la carte de titre : le compte à rebours 2046 → 2026, puis la première phrase. */
+        /** Après la carte de titre : le compte à rebours 2046 → 2026, qui attend ensuite la flèche ou un toucher. */
         const dates = (): void => {
           phase = 'dates';
           intro.classList.remove('titre');
@@ -747,7 +949,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
               intro.classList.remove('fondu');
               intro.classList.add('arrivee');
             });
-            plus(2600, phraseSuivante);
             return;
           }
           // L'année remonte le temps, de plus en plus vite puis de plus en plus lentement, et vire du cyan à l'or.
@@ -761,7 +962,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
             });
           }
           plus(t + 60, () => intro.classList.add('arrivee'));
-          plus(t + 1300, phraseSuivante);
         };
         const avancer = (): void => {
           if (phase === 'titre') dates();
@@ -775,7 +975,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
         passer.addEventListener('click', finir);
         intro.addEventListener('keydown', (ev) => {
           if (ev.key === 'Escape') return finir();
-          if (ev.key === 'Tab') return;
+          if (ev.key === 'Tab' || ev.key === 'Shift') return;
           if ((ev.key === 'Enter' || ev.key === ' ') && (ev.target === passer || ev.target === suivant)) return;
           ev.preventDefault();
           avancer();
@@ -783,7 +983,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
       });
     },
 
-    afficherFiche(oeuvre, etat, mots, actions: ActionsFiche) {
+    afficherFiche(oeuvre, etat, mots, actions: ActionsFiche, paireDe) {
       finSouvenir?.();
       ficheId = oeuvre.id;
       fiche.surtitre.hidden = true;
@@ -812,7 +1012,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
         el(
           'div',
           { class: 'ui-fiche-entete' },
-          el('span', { class: 'ui-fiche-emoji', 'aria-hidden': 'true' }, fantome ? '?' : oeuvre.emoji),
+          vignette(oeuvre, 'grande', fantome ? 'floue' : etat === 'ombre' ? 'eteinte' : 'nette'),
           e('p', { class: 'ui-fiche-nature' }, e('span', {}, libelleEtat(oeuvre, etat)), el('span', { class: 'ui-fiche-annee' }, String(oeuvre.annee))),
         ),
       ];
@@ -829,6 +1029,9 @@ export const creerInterface: CreerInterface = (conteneur) => {
       contenu.push(texte);
       if (!fantome && oeuvre.nature === 'souvenir' && etat === 'trouvee') {
         contenu.push(el('figure', { class: 'ui-fiche-recit' }, e('figcaption', { class: 'ui-surtitre' }, T.fiche.recit), e('blockquote', {}, oeuvre.recit)));
+        if (paireDe) {
+          contenu.push(el('p', { class: 'ui-fiche-paire' }, vignette(paireDe[0], 'petite'), vignette(paireDe[1], 'petite'), e('span', {}, T.fiche.retrouveAvec(paireDe[0].titre, paireDe[1].titre))));
+        }
       }
       if (!fantome && etat === 'trouvee') {
         contenu.push(el('ul', { class: 'ui-etiquettes', 'aria-label': T.fiche.etiquettes }, ...oeuvre.etiquettes.map((id) => el('li', {}, libelleEtiquette(id)))));
@@ -849,12 +1052,13 @@ export const creerInterface: CreerInterface = (conteneur) => {
         if (!ecranLarge.matches) basculer(carnet, false, false);
       };
       if (actions.relier) {
-        const b = bouton('ui-bouton ui-bouton-indice', [retenue ? T.fiche.relierA(retenue.titre) : T.fiche.relier]);
+        const premiere = paire[0];
+        const b = bouton(`ui-bouton ui-bouton-indice${tutoElement === 'relier' ? ' ui-brille' : ''}`, [premiere ? T.fiche.relierA(premiere.titre) : T.fiche.relier]);
         b.addEventListener('click', agir(actions.relier));
         rangee.append(b);
       }
       if (actions.retenir) {
-        const b = bouton(`ui-bouton${actions.relier ? '' : ' ui-bouton-indice'}`, [actions.relier ? T.fiche.retenirALaPlace : T.fiche.relier]);
+        const b = bouton(`ui-bouton${actions.relier ? '' : ' ui-bouton-indice'}${!actions.relier && tutoElement === 'relier' ? ' ui-brille' : ''}`, [actions.relier ? T.fiche.retenirALaPlace : T.fiche.relier]);
         b.addEventListener('click', agir(actions.retenir));
         rangee.append(b);
       }
@@ -876,99 +1080,96 @@ export const creerInterface: CreerInterface = (conteneur) => {
 
     majCarnet(sections, idRetenue) {
       dernierCarnet = [sections, idRetenue];
-      const total = sections.reduce((n, s) => n + s.trouvees.length, 0);
+      for (const sec of sections) for (const o of [...sec.fantomes, ...sec.trouvees, ...sec.ombres]) oeuvres.set(o.id, o);
+      const total = sections.reduce((n, sec) => n + sec.trouvees.length, 0);
       nbCarnet.textContent = String(total);
-      // Les étiquettes que portent les fantômes présents ressortent sur les œuvres trouvées : ce sont des pistes.
-      const pistes = new Set(sections.flatMap((s) => s.fantomes.flatMap((f) => f.etiquettes)));
-      const ligneEtiquettes = (o: Oeuvre, surligner: boolean): HTMLElement =>
-        el(
-          'span',
-          { class: 'ui-carnet-etiquettes' },
-          el('span', { class: 'ui-sr' }, T.carnet.etiquettes),
-          ...o.etiquettes.flatMap((id, i) => {
-            const piste = surligner && pistes.has(id);
-            return [...(i > 0 ? [' · '] : []), piste ? el('strong', { class: 'ui-carnet-piste' }, libelleEtiquette(id), el('span', { class: 'ui-sr' }, T.carnet.piste)) : libelleEtiquette(id)];
-          }),
-        );
-      const ligne = (b: HTMLButtonElement, id: Id): HTMLElement => {
-        b.addEventListener('click', () => rappels.selection(id));
+      for (const b of onglets) b.setAttribute('aria-selected', String(b.dataset.onglet === ongletCarnet));
+      const themes = (o: Oeuvre): HTMLElement =>
+        el('span', { class: 'ui-carnet-etiquettes' }, el('span', { class: 'ui-sr' }, T.carnet.etiquettes), o.etiquettes.map(libelleEtiquette).join(' · '));
+      /** Une ligne du carnet : grisée « déjà essayé » si l'œuvre a déjà été reliée à la première de la paire. */
+      const ligne = (classe: string, o: Oeuvre, contenu: Node[], attrs: Record<string, string> = {}): HTMLElement => {
+        const deja = dejaEssayes.has(o.id);
+        const b = bouton(`ui-carnet-item ${classe}${deja ? ' est-deja' : ''}`, [...contenu, ...(deja ? [e('span', { class: 'ui-carnet-deja' }, T.carnet.dejaEssaye)] : [])], attrs);
+        b.addEventListener('click', () => rappels.selection(o.id));
         return el('li', {}, b);
       };
       const ligneFantome = (o: Oeuvre): HTMLElement =>
-        ligne(
-          bouton('ui-carnet-item ui-carnet-item-fantome', [
-            el('span', { class: 'ui-carnet-emoji', 'aria-hidden': 'true' }, '?'),
-            el(
-              'span',
-              { class: 'ui-carnet-texte' },
-              el('span', { class: 'ui-carnet-nom' }, el('span', { class: 'ui-masque', 'aria-hidden': 'true' }, o.titre.split(' ').map(masquer).join(' ')), el('span', { class: 'ui-sr' }, T.carnet.flou)),
-              el('span', { class: 'ui-carnet-annee' }, String(o.annee)),
-              ligneEtiquettes(o, false),
-            ),
-          ]),
-          o.id,
-        );
-      const ligneTrouvee = (o: Oeuvre): HTMLElement => {
+        ligne('ui-carnet-item-fantome', o, [
+          vignette(o, 'petite', 'floue'),
+          el(
+            'span',
+            { class: 'ui-carnet-texte' },
+            el('span', { class: 'ui-carnet-nom' }, el('span', { class: 'ui-masque', 'aria-hidden': 'true' }, o.titre.split(' ').map(masquer).join(' ')), el('span', { class: 'ui-sr' }, T.carnet.flou)),
+            el('span', { class: 'ui-carnet-annee' }, String(o.annee)),
+            themes(o),
+          ),
+        ]);
+      const ligneTrouvee = (o: Oeuvre, paireDe?: [Oeuvre, Oeuvre]): HTMLElement => {
         const estRetenue = o.id === idRetenue;
         return ligne(
-          bouton(
-            `ui-carnet-item ui-carnet-item-${o.nature}${estRetenue ? ' est-retenue' : ''}`,
-            [
-              el('span', { class: 'ui-carnet-emoji', 'aria-hidden': 'true' }, o.emoji),
-              el(
-                'span',
-                { class: 'ui-carnet-texte' },
-                e('span', { class: 'ui-carnet-nom' }, o.titre, ...(estRetenue ? [el('span', { class: 'ui-sr' }, T.carnet.retenue)] : [])),
-                el('span', { class: 'ui-carnet-annee' }, String(o.annee)),
-                ligneEtiquettes(o, true),
-              ),
-            ],
-            estRetenue ? { 'aria-current': 'true' } : {},
-          ),
-          o.id,
-        );
-      };
-      /** Une œuvre dans l'ombre : titre caché, emoji estompé qui scintille lentement, année visible. */
-      const ligneOmbre = (o: Oeuvre): HTMLElement =>
-        ligne(
-          bouton('ui-carnet-item ui-carnet-item-ombre', [
-            el('span', { class: 'ui-carnet-emoji', 'aria-hidden': 'true' }, o.emoji),
+          `ui-carnet-item-${o.nature}${estRetenue ? ' est-retenue' : ''}`,
+          o,
+          [
+            vignette(o, 'petite'),
             el(
               'span',
               { class: 'ui-carnet-texte' },
-              el('span', { class: 'ui-carnet-nom' }, el('span', { 'aria-hidden': 'true' }, fr(T.carnet.ombre)), el('span', { class: 'ui-sr' }, T.carnet.ombreAria)),
+              e('span', { class: 'ui-carnet-nom' }, o.titre, ...(estRetenue ? [el('span', { class: 'ui-sr' }, T.carnet.retenue)] : [])),
               el('span', { class: 'ui-carnet-annee' }, String(o.annee)),
+              ...(paireDe
+                ? [el('span', { class: 'ui-carnet-paire' }, vignette(paireDe[0], 'petite'), vignette(paireDe[1], 'petite'), e('span', {}, T.carnet.retrouveAvec(paireDe[0].titre, paireDe[1].titre)))]
+                : []),
             ),
-          ]),
-          o.id,
+          ],
+          estRetenue ? { 'aria-current': 'true' } : {},
         );
-      const blocs = sections.map((s) => {
-        const id = `ui-carnet-salle-${s.salle.id}`;
-        const ici = planCourant?.salle === s.salle.id;
+      };
+      /** Une œuvre dans l'ombre : titre caché, vignette éteinte qui scintille lentement, année visible. */
+      const ligneOmbre = (o: Oeuvre): HTMLElement =>
+        ligne('ui-carnet-item-ombre', o, [
+          vignette(o, 'petite', 'eteinte'),
+          el(
+            'span',
+            { class: 'ui-carnet-texte' },
+            el('span', { class: 'ui-carnet-nom' }, el('span', { 'aria-hidden': 'true' }, fr(T.carnet.ombre)), el('span', { class: 'ui-sr' }, T.carnet.ombreAria)),
+            el('span', { class: 'ui-carnet-annee' }, String(o.annee)),
+          ),
+        ]);
+      const blocs = sections.flatMap((sec) => {
+        const lignes =
+          ongletCarnet === 'aRetrouver'
+            ? [...sec.fantomes.map(ligneFantome), ...sec.ombres.map(ligneOmbre)]
+            : ongletCarnet === 'collection'
+              ? sec.trouvees.map((o) => ligneTrouvee(o, sec.paires[o.id]))
+              : [...sec.fantomes.map(ligneFantome), ...sec.trouvees.map((o) => ligneTrouvee(o)), ...sec.ombres.map(ligneOmbre)];
+        if (!lignes.length && ongletCarnet !== 'tout') return [];
+        const id = `ui-carnet-salle-${sec.salle.id}`;
+        const ici = planCourant?.salle === sec.salle.id;
         const titre = bouton(
           `ui-carnet-salle${ici ? ' est-courante' : ''}`,
           [
             el(
               'span',
               { class: 'ui-carnet-salle-texte' },
-              e('span', { class: 'ui-carnet-salle-nom' }, s.salle.nom),
-              ...(s.ouvertePar ? [e('span', { class: 'ui-carnet-salle-par' }, T.carnet.ouvertePar(s.ouvertePar.titre))] : []),
+              e('span', { class: 'ui-carnet-salle-nom' }, sec.salle.nom),
+              ...(sec.ouvertePar ? [e('span', { class: 'ui-carnet-salle-par' }, T.carnet.ouvertePar(sec.ouvertePar.titre))] : []),
             ),
             ici ? e('span', { class: 'ui-carnet-ici' }, T.carnet.ici) : el('span', { class: 'ui-carnet-aller' }, icone('aller'), el('span', { class: 'ui-sr' }, T.carnet.yAller)),
           ],
           { id },
         );
         titre.addEventListener('click', () => {
-          rappels.allerSalle(s.salle.id);
+          rappels.allerSalle(sec.salle.id);
           if (!ecranLarge.matches) basculer(carnet, false, false);
         });
-        const lignes = [...s.fantomes.map(ligneFantome), ...s.trouvees.map(ligneTrouvee), ...s.ombres.map(ligneOmbre)];
-        return el(
-          'section',
-          { class: `ui-carnet-section${ici ? ' est-courante' : ''}`, 'aria-labelledby': id },
-          el('h3', { class: 'ui-carnet-salle-titre' }, titre),
-          lignes.length ? el('ul', { class: 'ui-carnet-liste' }, ...lignes) : e('p', { class: 'ui-carnet-vide' }, T.carnet.vide),
-        );
+        return [
+          el(
+            'section',
+            { class: `ui-carnet-section${ici ? ' est-courante' : ''}`, 'aria-labelledby': id },
+            el('h3', { class: 'ui-carnet-salle-titre' }, titre),
+            lignes.length ? el('ul', { class: 'ui-carnet-liste' }, ...lignes) : e('p', { class: 'ui-carnet-vide' }, T.carnet.vide),
+          ),
+        ];
       });
       const actif = document.activeElement;
       const focusAvant = actif instanceof HTMLElement && carnetContenu.contains(actif) ? actif.id || actif.textContent : null;
@@ -977,23 +1178,28 @@ export const creerInterface: CreerInterface = (conteneur) => {
         const meme = [...carnetContenu.querySelectorAll<HTMLElement>('button')].find((n) => n.id === focusAvant || n.textContent === focusAvant);
         meme?.focus({ preventScroll: true });
       }
+      majARetrouver();
     },
 
-    majRetenue(oeuvre) {
-      retenue = oeuvre;
-      window.clearTimeout(minuterieRetenue);
-      if (!oeuvre) {
-        if (blocRetenue.hidden) return;
-        blocRetenue.classList.add('sort');
-        minuterieRetenue = window.setTimeout(() => (blocRetenue.hidden = true), mouvementReduit() ? 160 : 150);
-        return;
+    majPaire(premiere, seconde, essayes) {
+      paire = [premiere, seconde];
+      dejaEssayes = new Set(premiere ? essayes : []);
+      window.clearTimeout(minuteriePaire);
+      if (!premiere && !seconde) {
+        if (!blocPaire.hidden) {
+          blocPaire.classList.add('sort');
+          minuteriePaire = window.setTimeout(() => (blocPaire.hidden = true), mouvementReduit() ? 160 : 150);
+        }
+      } else {
+        blocPaire.classList.remove('sort');
+        blocPaire.hidden = false;
+        remplirCase(0, premiere);
+        remplirCase(1, seconde);
+        boutonRelierPaire.disabled = !(premiere && seconde);
+        if (premiere && seconde) boutonRelierPaire.setAttribute('aria-label', fr(T.paire.relierAria(premiere.titre, seconde.titre)));
+        else boutonRelierPaire.removeAttribute('aria-label');
       }
-      blocRetenue.classList.remove('sort');
-      blocRetenue.hidden = false;
-      blocRetenue.dataset.nature = oeuvre.nature;
-      retenueEmoji.textContent = oeuvre.emoji;
-      retenueTitre.textContent = fr(oeuvre.titre);
-      retenueLacher.setAttribute('aria-label', fr(T.retenue.lacher(oeuvre.titre)));
+      if (dernierCarnet) ui.majCarnet(...dernierCarnet);
     },
 
     annoncer(annonce: Annonce) {
@@ -1019,7 +1225,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
           break;
         }
         case 'decouverte':
-          toast('decouverte', T.annonces.decouverte, [el('span', { class: 'ui-toast-emoji', 'aria-hidden': 'true' }, annonce.oeuvre.emoji), T.annonces.decouverteTexte(annonce.oeuvre.titre)], { duree: 4000 });
+          toast('decouverte', T.annonces.decouverte, [vignette(annonce.oeuvre, 'petite'), T.annonces.decouverteTexte(annonce.oeuvre.titre)], { duree: 4000 });
           dire(T.annonces.decouverteTexte(annonce.oeuvre.titre));
           break;
         case 'info':
@@ -1070,6 +1276,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
       planCourant = { plan, salle: salleCourante, etats };
       majPlans();
       if (changement && dernierCarnet) ui.majCarnet(...dernierCarnet);
+      else majARetrouver();
     },
 
     majPosition(position) {
@@ -1104,6 +1311,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
     },
 
     tutoriel(etape: EtapeTutoriel | null) {
+      briller(etape?.element ?? null);
       if (!etape) {
         tutoBulle.hidden = true;
         tutoAnneau.hidden = true;
@@ -1188,7 +1396,8 @@ export const creerInterface: CreerInterface = (conteneur) => {
       racine.querySelector<HTMLDialogElement>('dialog.ui-fenetre-page[open]')?.close();
       const P = T.pageMusee;
       const { dialog, corps, fermer } = fenetre('ui-fenetre-page', page.nom);
-      dialog.querySelector('.ui-fenetre-titre')?.before(e('p', { class: 'ui-surtitre' }, P.surtitre));
+      dialog.querySelector('.ui-fenetre-titre')?.before(e('p', { class: 'ui-surtitre ui-page-surtitre' }, page.complet ? P.complet : P.surtitre));
+      if (page.complet) dialog.classList.add('est-complet');
       planPage = creerPlan('apercu');
       planPage.maj(page.plan, planCourant?.salle ?? '', page.etats, null);
       const cadre = el('div', { class: 'ui-page-plan' }, planPage.svg);
@@ -1227,10 +1436,10 @@ export const creerInterface: CreerInterface = (conteneur) => {
       dialog.addEventListener('close', () => {
         planPage = null;
       });
-      corps.append(
-        e('h3', { class: 'ui-page-titre' }, P.plan),
-        cadre,
-        legende(),
+      const fondateur = page.fondateur;
+      const colonneTexte = el(
+        'div',
+        { class: 'ui-page-texte' },
         el(
           'dl',
           { class: 'ui-page-chiffres' },
@@ -1238,16 +1447,29 @@ export const creerInterface: CreerInterface = (conteneur) => {
           chiffre(String(page.souvenirsRetrouves.length), P.souvenirs),
           chiffre(String(page.reussitesDecouvertes), P.reussites),
         ),
-        el('ul', { class: 'ui-page-souvenirs' }, ...page.souvenirsRetrouves.map((o) => el('li', {}, el('span', { 'aria-hidden': 'true' }, o.emoji), ' ', fr(o.titre)))),
+        el(
+          'ul',
+          { class: 'ui-page-souvenirs' },
+          ...page.souvenirsRetrouves.map((o) => el('li', {}, vignette(o, 'moyenne'), e('span', { class: 'ui-page-souvenir-titre' }, o.titre))),
+        ),
         e('p', { class: 'ui-page-restants' }, P.restants(page.restants.souvenirs, page.restants.reussites)),
-        e('h3', { class: 'ui-page-titre' }, P.plaque),
-        el('figure', { class: 'ui-plaque' }, e('blockquote', { class: 'ui-plaque-texte' }, page.plaque)),
+        ...(fondateur
+          ? [
+              el(
+                'figure',
+                { class: 'ui-page-fondateur' },
+                el('figcaption', {}, e('span', { class: 'ui-surtitre' }, P.fondateur), el('span', { class: 'ui-page-fondateur-tete' }, vignette(fondateur, 'grande'), e('span', { class: 'ui-page-fondateur-titre' }, fondateur.titre))),
+                ...(fondateur.nature === 'souvenir' ? [e('blockquote', { class: 'ui-souvenir-recit' }, fondateur.recit)] : []),
+              ),
+            ]
+          : []),
         e('label', { class: 'ui-champ-etiquette', for: 'ui-url' }, P.invitation),
         champ,
         actions,
         etat,
-        el('div', { class: 'ui-fenetre-pied' }, continuer),
       );
+      const colonnePlan = el('div', { class: 'ui-page-colonne-plan' }, e('h3', { class: 'ui-page-titre' }, P.plan), cadre, legende());
+      corps.append(el('div', { class: 'ui-page-grille' }, colonneTexte, colonnePlan), el('div', { class: 'ui-fenetre-pied' }, continuer));
       ouvrirFenetre(dialog);
       continuer.focus({ preventScroll: true });
     },
@@ -1265,7 +1487,9 @@ export const creerInterface: CreerInterface = (conteneur) => {
     },
 
     surSelectionCarnet: (r) => void (rappels.selection = r),
-    surLacher: (r) => void (rappels.lacher = r),
+    surOuvrirCase: (r) => void (rappels.ouvrirCase = r),
+    surViderCase: (r) => void (rappels.viderCase = r),
+    surRelierPaire: (r) => void (rappels.relierPaire = r),
     surAllerSalle: (r) => void (rappels.allerSalle = r),
     surAllerOeuvre: (r) => void (rappels.allerOeuvre = r),
     surFeuilleBasse: (r) => void (rappels.feuilleBasse = r),

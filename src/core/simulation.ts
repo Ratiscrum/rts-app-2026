@@ -46,8 +46,12 @@ export function simulerPartie(donnees: JeuDeDonnees, graine: number, options: Op
     if (valides.length && joueur() < partValide) {
       ({ a, b } = choisir(joueur, valides));
     } else {
-      a = choisir(joueur, carnet);
-      b = choisir(joueur, carnet);
+      // Comme l'interface, le joueur évite le plus souvent une paire déjà essayée.
+      let essais = 0;
+      do {
+        a = choisir(joueur, carnet);
+        b = choisir(joueur, carnet);
+      } while (partie.dejaEssaye(a, b) && ++essais < 5);
     }
     const recette = donnees.recettes.find((r) => (r.a === a && r.b === b) || (r.a === b && r.b === a));
     const avant = { etatVisuelDuSouvenir: recette ? partie.etatVisuel(recette.donne) : null };

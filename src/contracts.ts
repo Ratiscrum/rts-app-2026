@@ -387,16 +387,26 @@ export interface SectionCarnet {
   paires: Record<Id, [Oeuvre, Oeuvre]>;
 }
 
-/** Une étape du premier lien guidé. `cible` : où pointer à l'écran (pixels CSS), null pour une bulle sans flèche. */
+/**
+ * Une étape du premier lien guidé. Chaque geste demandé a un repère qui y mène : `cible` (œuvre en 3D), `direction`
+ * (œuvre hors du champ), `ligne` (œuvre du carnet) ou `element` (bouton de l'interface).
+ */
 export interface EtapeTutoriel {
   texte: string;
+  /** Où est l'œuvre à toucher à l'écran (pixels CSS) : un repère y pulse ; la bulle, elle, reste à sa place. */
   cible: { x: number; y: number } | null;
+  /** L'œuvre à toucher est hors du champ : de quel côté tourner (une flèche au bord de l'écran). */
+  direction?: 'gauche' | 'droite';
+  /** Geste à montrer : une main qui glisse de gauche à droite au milieu de l'écran, pour apprendre à regarder autour (fixe en mouvement réduit). */
+  geste?: 'glisser';
+  /** L'œuvre à toucher dans le carnet : le bouton Carnet brille tant qu'il est fermé, puis sa ligne (onglet « Tout voir », ligne amenée à l'écran). */
+  ligne?: Id;
   /** Dernière étape : bouton « Compris » (`surFinTutoriel`). */
   finale: boolean;
   /** Étape qui ne fait qu'expliquer : bouton « Suivant » (`surSuivantTutoriel`). Les autres avancent avec le geste demandé. */
   suivant?: boolean;
   /** Élément de l'interface à faire briller à cette étape (halo qui pulse toutes les 5 s environ). */
-  element?: 'carnet' | 'relier' | 'paire' | 'a-retrouver';
+  element?: 'carnet' | 'relier' | 'paire' | 'a-retrouver' | 'fermer';
 }
 
 export interface Interface2D {
@@ -417,9 +427,9 @@ export interface Interface2D {
   /** Carnet rangé par salle, dans l'ordre d'ouverture ; toucher le titre d'une section appelle `surAllerSalle`. */
   majCarnet(sections: SectionCarnet[], retenue: Id | null): void;
   /**
-   * La paire en bas de l'écran, compacte : la vignette et le titre de la première œuvre, puis « + » et la seconde quand il y en a
-   * une (sa fiche est ouverte). Sans seconde, rien d'autre. Pas de bouton : on relie depuis la fiche. Rien quand les deux sont
-   * vides. Jamais « A + B » écrit : on nomme les œuvres. `dejaEssayes` : œuvres déjà essayées avec la première (grisées dans le carnet).
+   * La paire en bas de l'écran, compacte : la vignette et le titre de la première œuvre, « + », puis la seconde quand il y en a
+   * une (sa fiche est ouverte) ; sans seconde, un cadre de vignette vide, sans texte. Pas de bouton : on relie depuis la fiche.
+   * Rien quand les deux sont vides. Jamais « A + B » écrit : on nomme les œuvres. `dejaEssayes` : œuvres déjà essayées avec la première (grisées dans le carnet).
    */
   majPaire(premiere: Oeuvre | null, seconde: Oeuvre | null, dejaEssayes: Id[]): void;
   /** Un indice reste affiché jusqu'à l'annonce suivante d'un lien ; il fait clignoter son fantôme sur le plan. */
@@ -429,10 +439,10 @@ export interface Interface2D {
   /** Position et cap du joueur sur le plan (voir `Scene3D.surDeplacement`). */
   majPosition(position: { x: number; z: number; cap: number }): void;
   /**
-   * En haut à gauche. Avant l'inauguration : l'objectif (« 3 / 5 souvenirs »). Ensuite : le nom du musée, un bouton qui
-   * appelle `surOuvrirPageMusee`.
+   * En haut à gauche. Avant l'inauguration : l'objectif (« 3 / 4 souvenirs »), sans bouton : la fenêtre d'inauguration
+   * s'ouvre d'elle-même. Ensuite : le nom du musée, un bouton qui appelle `surOuvrirPageMusee`.
    */
-  majProgression(retrouves: number, peutInaugurer: boolean, nomMusee: string | null): void;
+  majProgression(retrouves: number, nomMusee: string | null): void;
   /** Souvenir retrouvé, montré sur l'œuvre : « Souvenir retrouvé » et récit dans la fiche ; résolue sur « Continuer ». */
   afficherSouvenirRetrouve(souvenir: Oeuvre): Promise<void>;
   /** Temps de visite affiché dans la barre haute. */
@@ -457,7 +467,6 @@ export interface Interface2D {
   surAllerOeuvre(rappel: (id: Id) => void): void;
   /** Part basse de l'écran (0 à 1) couverte par une feuille (fiche, souvenir retrouvé), à chaque ouverture, fermeture ou redimensionnement. */
   surFeuilleBasse(rappel: (fraction: number) => void): void;
-  surInaugurer(rappel: () => void): void;
   surCreerMonMusee(rappel: () => void): void;
   /** Le joueur confirme vouloir recommencer une partie (la confirmation se fait dans l'interface). */
   surRecommencer(rappel: () => void): void;

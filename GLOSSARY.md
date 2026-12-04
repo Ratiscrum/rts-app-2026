@@ -58,8 +58,8 @@ Une œuvre qui raconte un fait réel survenu entre 2006 et 2026.
 _Avoid_: œuvre réelle, ingrédient
 
 **Souvenir** :
-Une œuvre qui raconte une avancée imaginée entre 2027 et 2046, vue dans le monde de 2046.
-_Avoid_: invention, création, souvenir du futur
+Une œuvre qui raconte une avancée imaginée entre 2027 et 2046, vue dans le monde de 2046 : un souvenir du futur, que le joueur se rappelle en reliant deux réussites.
+_Avoid_: invention, création
 
 **Fantôme** :
 Un souvenir pas encore retrouvé : présent dans une salle, mais flou. Pour le joueur : « souvenir flou ».

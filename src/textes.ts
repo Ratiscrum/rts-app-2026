@@ -8,7 +8,7 @@ import { SOUVENIRS_POUR_INAUGURER } from './contracts';
 
 /** Textes du déroulé, utilisés par `src/main.ts`. */
 export const TEXTES_JEU = {
-  aidePremierLien: 'Touchez une œuvre, puis « Relier ». Touchez une autre œuvre, puis « Relier à… ». Si elles vont ensemble, un souvenir revient.',
+  aidePremierLien: 'Pour retrouver un souvenir flou du futur, reliez deux réussites d’aujourd’hui qui vont ensemble : touchez-en une, puis « Relier », puis l’autre, puis « Relier à… ».',
   unInstant: 'Un instant, un souvenir revient.',
   dejaRetrouve: (titre: string) => `Ces deux œuvres mènent à un souvenir déjà retrouvé : « ${titre} ».`,
   refus: {
@@ -24,15 +24,19 @@ export const TEXTES_JEU = {
   invitationIllisible: 'Cette invitation ne s’ouvre pas : le lien est peut-être incomplet. Voici votre propre musée.',
   nomParDefaut: 'Musée sans nom',
   tutoriel: {
-    fantome: `Voici un souvenir flou de 2046. Retrouvez ${SOUVENIRS_POUR_INAUGURER} souvenirs pour ouvrir votre musée aux Nuitudiants. Touchez celui-ci pour commencer.`,
-    etiquettes: (premiere: string) => `Ses thèmes disent quoi relier. Fermez cette fiche, puis touchez ${premiere} : cette réussite partage un de ces thèmes.`,
-    retenir: 'Touchez « Relier » pour prendre cette œuvre avec vous.',
-    carnet: (titre: string) => `Votre carnet garde toutes les œuvres que vous trouvez. Ouvrez-le et touchez ${titre}.`,
-    relierA: 'Touchez « Relier à… » : si les deux œuvres vont ensemble, un souvenir revient.',
-    premiere: (titre: string) => `Touchez ${titre}, puis « Relier ».`,
+    fantome: 'Voici un souvenir flou du futur, vu en 2046. Touchez-le pour lire ses thèmes.',
+    etiquettes: (premiere: string) => `Deux réussites d’aujourd’hui de ces thèmes le font revenir. Fermez la fiche et touchez ${premiere}.`,
+    retenir: 'C’est une réussite d’aujourd’hui, bien réelle. Touchez « Relier » pour la garder en main.',
+    carnet: (titre: string) => `Il faut une deuxième réussite qui va avec. Ouvrez le carnet et touchez ${titre}.`,
+    relierA: 'Ces deux réussites vont ensemble. Touchez « Relier à… » pour faire revenir le souvenir.',
+    premiere: (titre: string) => `Touchez ${titre}, qui brille : une réussite d’aujourd’hui.`,
     regarderAutour: 'Glissez pour regarder autour de vous.',
-    fin: 'Votre premier souvenir est revenu, et une salle s’ouvre avec lui.',
-    aRetrouver: 'Voici les souvenirs flous qui restent à retrouver. Touchez-en un pour lire ses thèmes.',
+    regarder: {
+      doigt: 'Regardez autour de vous : faites glisser votre doigt sur l’écran.',
+      souris: 'Regardez autour de vous : faites glisser la souris, ou utilisez les flèches du clavier.',
+    },
+    fin: 'Ces deux réussites d’aujourd’hui ont fait revenir un souvenir du futur. Une salle s’ouvre avec lui.',
+    aRetrouver: `Voici les souvenirs flous qui restent. Avec ${SOUVENIRS_POUR_INAUGURER} souvenirs revenus, vous ouvrez votre musée. Touchez-en un pour lire ses thèmes.`,
   },
 } as const;
 
@@ -53,8 +57,8 @@ export const TEXTES_UI = {
   intro: {
     phrases: [
       'Cette nuit, vous avez voyagé jusqu’en 2046. Vous y avez vu des inventions qui changent la vie.',
-      'Vous voici de retour en 2026. Vos souvenirs de ce futur sont flous.',
-      `Bâtissez un musée pour les montrer aux Nuitudiants. Retrouvez ${SOUVENIRS_POUR_INAUGURER} souvenirs, puis ouvrez-le.`,
+      'De retour en 2026, vos souvenirs de ce futur sont flous.',
+      'Vous bâtissez un musée pour montrer aux Nuitudiants ce que vous avez vu.',
     ],
     dateFutur: '4 décembre 2046',
     datePresent: '3 décembre 2026',
@@ -67,8 +71,6 @@ export const TEXTES_UI = {
     compte: 'souvenirs',
     aria: (n: number, total: number) => `Objectif : ${n} souvenir${n > 1 ? 's' : ''} retrouvé${n > 1 ? 's' : ''} sur ${total}. Ensuite, inaugurez votre musée pour les Nuitudiants`,
     nomAria: (nom: string) => `${nom} : ouvrir la page du musée`,
-    inaugurer: 'Inaugurer',
-    peutInaugurer: 'Vous pouvez inaugurer votre musée et l’ouvrir aux Nuitudiants.',
     batir: 'Bâtir votre musée',
     visite: 'Vous visitez',
     visiteAnnonce: (nom: string) => `Vous visitez « ${nom} ».`,
@@ -101,6 +103,8 @@ export const TEXTES_UI = {
     donnees: 'Aucune donnée ne quitte votre appareil. Votre partie reste dans ce navigateur. L’invitation contient tout le musée.',
     credits: 'Crédits',
     licences: 'Polices Fraunces et Atkinson Hyperlegible (SIL Open Font License) ; three.js (licence MIT).',
+    equipe: 'L’équipe Ratiscrum',
+    equipeAdresse: 'https://ratiscrum.fr',
   },
   recommencer: {
     titre: 'Recommencer une partie ?',
@@ -112,6 +116,7 @@ export const TEXTES_UI = {
   continuer: 'Continuer',
   paire: {
     groupe: 'Les deux œuvres à relier',
+    choisir: 'Choisissez une deuxième œuvre',
     ouvrir: (titre: string) => `Ouvrir la fiche de « ${titre} »`,
     vider: (titre: string) => `Retirer « ${titre} »`,
   },
@@ -197,6 +202,7 @@ export const TEXTES_UI = {
     compris: 'Compris',
     suivant: 'Suivant',
     passer: 'Passer le tutoriel',
+    passerCourt: 'Passer',
     confirmerTitre: 'Passer le tutoriel ?',
     confirmerTexte: 'Vous pourrez le revoir quand vous voulez, depuis le menu.',
     confirmerValider: 'Passer',

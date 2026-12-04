@@ -14,7 +14,8 @@ await serveur.listen();
 const base = serveur.resolvedUrls?.local[0];
 const navigateur = await chromium.launch();
 const formats = {
-  mobile: { ...devices['iPhone 13'], viewport: { width: 360, height: 740 }, deviceScaleFactor: 2 },
+  mobile: { ...devices['iPhone 13'], viewport: { width: 360, height: 640 }, deviceScaleFactor: 2 },
+  p390: { ...devices['iPhone 13'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 },
   paysage: { ...devices['iPhone 13 landscape'], deviceScaleFactor: 1 },
   desktop: { viewport: { width: 1280, height: 800 } },
 };

@@ -96,13 +96,16 @@ try {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.waitForTimeout(3000);
   await capture(page, 'salle-nee');
-  // Fin du tutoriel : « Suivant » sur les bulles qui expliquent, puis « Compris ».
+  // Fin du tutoriel : « Suivant » sur les bulles qui expliquent, jusqu'à « Compris » (la bulle peut arriver un peu après).
   const bulle = page.locator('.ui-tuto-bulle');
-  for (let i = 0; i < 6 && (await bulle.getByRole('button', { name: 'Suivant' }).isVisible()); i++) {
-    await bulle.getByRole('button', { name: 'Suivant' }).click();
-    await page.waitForTimeout(300);
+  for (let i = 0; i < 20; i++) {
+    if (await bulle.getByRole('button', { name: 'Compris' }).isVisible()) {
+      await bulle.getByRole('button', { name: 'Compris' }).click();
+      break;
+    }
+    if (await bulle.getByRole('button', { name: 'Suivant' }).isVisible()) await bulle.getByRole('button', { name: 'Suivant' }).click();
+    await page.waitForTimeout(400);
   }
-  if (await bulle.getByRole('button', { name: 'Compris' }).isVisible()) await bulle.getByRole('button', { name: 'Compris' }).click();
   const sauvegarde = await page.evaluate((cle) => JSON.parse(localStorage.getItem(cle) ?? 'null'), CLE);
   if (sauvegarde?.retrouves?.length !== 1) throw new Error(`Sauvegarde inattendue : ${JSON.stringify(sauvegarde?.retrouves)}`);
   if (!(sauvegarde.duree > 0)) throw new Error(`Temps de visite non compté : ${sauvegarde.duree}`);
@@ -138,9 +141,9 @@ try {
   const page2 = await contexte2.newPage();
   surveiller(page2, 'inauguration');
   await page2.goto(base, { waitUntil: 'load' });
-  await page2.waitForTimeout(4000);
+  // Avec 4 souvenirs ou plus et sans nom, la fenêtre d'inauguration s'ouvre d'elle-même.
+  await page2.getByLabel('Nom du musée').waitFor({ timeout: 15000 });
   await capture(page2, 'cinq-souvenirs');
-  await page2.getByRole('button', { name: /^Inaugurer/ }).first().click();
   await page2.getByLabel('Nom du musée').fill('Le musée de la 20e Nuit');
   await page2.getByRole('dialog').getByRole('button', { name: 'Inaugurer' }).click();
   const champ = page2.getByLabel('Invitation à partager');

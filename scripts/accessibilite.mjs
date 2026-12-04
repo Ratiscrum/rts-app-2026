@@ -107,13 +107,16 @@ try {
   await analyser(page, 'souvenir retrouvé (récit)');
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.waitForTimeout(3000);
-  // Fin du tutoriel : « Suivant » sur les bulles qui expliquent, puis « Compris ».
+  // Fin du tutoriel : « Suivant » sur les bulles qui expliquent, jusqu'à « Compris » (la bulle peut arriver un peu après).
   const bulle = page.locator('.ui-tuto-bulle');
-  for (let i = 0; i < 6 && (await bulle.getByRole('button', { name: 'Suivant' }).isVisible()); i++) {
-    await bulle.getByRole('button', { name: 'Suivant' }).click();
-    await page.waitForTimeout(300);
+  for (let i = 0; i < 20; i++) {
+    if (await bulle.getByRole('button', { name: 'Compris' }).isVisible()) {
+      await bulle.getByRole('button', { name: 'Compris' }).click();
+      break;
+    }
+    if (await bulle.getByRole('button', { name: 'Suivant' }).isVisible()) await bulle.getByRole('button', { name: 'Suivant' }).click();
+    await page.waitForTimeout(400);
   }
-  if (await bulle.getByRole('button', { name: 'Compris' }).isVisible()) await bulle.getByRole('button', { name: 'Compris' }).click();
   await choisir(page, liens.rate[0]);
   await page.getByRole('button', { name: 'Relier', exact: true }).click();
   await relierAvec(page, liens.rate[1]);
@@ -148,11 +151,10 @@ try {
   const page2 = await contexte2.newPage();
   page2.on('pageerror', (e) => erreurs.push(e.message));
   await page2.goto(base, { waitUntil: 'load' });
-  await page2.waitForTimeout(4000);
-  await analyser(page2, 'cinq souvenirs (bouton Inaugurer)');
-  await page2.getByRole('button', { name: /^Inaugurer/ }).first().click();
+  // Avec 4 souvenirs ou plus et sans nom, la fenêtre d'inauguration s'ouvre d'elle-même.
+  await page2.getByLabel('Nom du musée').waitFor({ timeout: 15000 });
   await page2.waitForTimeout(400);
-  await analyser(page2, 'fenêtre du nom');
+  await analyser(page2, 'fenêtre du nom (ouverte d’elle-même)');
   await page2.getByLabel('Nom du musée').fill('Le musée de la 20e Nuit');
   await page2.getByRole('dialog').getByRole('button', { name: 'Inaugurer' }).click();
   const champ = page2.getByLabel('Invitation à partager');
@@ -172,7 +174,7 @@ try {
   await contexte3.close();
 
   // États difficiles à atteindre dans le jeu : la page de démo de l'interface les montre, en 360 px puis sur ordinateur.
-  const etatsDemo = ['fiche-fantome', 'fiche-souvenir', 'carnet', 'carnet-retrouver', 'paire', 'paire-vide', 'plan', 'tutoriel', 'tutoriel-suivant', 'tutoriel-fin', 'retrouve', 'salle', 'annonces', 'intro-phrase', 'page'];
+  const etatsDemo = ['fiche-fantome', 'fiche-souvenir', 'carnet', 'carnet-retrouver', 'paire', 'paire-vide', 'plan', 'tutoriel', 'tutoriel-suivant', 'tutoriel-fin', 'geste', 'repere-cible', 'repere-direction', 'repere-ligne-ouvert', 'repere-fermer', 'retrouve', 'salle', 'annonces', 'intro-phrase', 'page'];
   for (const [format, options] of [['360 px', { ...mobile, viewport: { width: 360, height: 740 } }], ['ordinateur', { viewport: { width: 1280, height: 800 } }]]) {
     const contexte4 = await navigateur.newContext(options);
     for (const etatDemo of format === 'ordinateur' ? ['base', 'plan', 'carnet', 'paire', 'fiche-reussite', 'page'] : etatsDemo) {

@@ -80,8 +80,8 @@ export const creerInterface: CreerInterface = (conteneur) => {
   let ongletCarnet: 'tout' | 'aRetrouver' = 'tout';
   /** Élément que le tutoriel fait briller. */
   let tutoElement: EtapeTutoriel['element'] | null = null;
-  /** Le tutoriel occupe le haut à gauche : la liste « À retrouver » s'y efface. */
-  let tutoMasqueListe = false;
+  /** L'étape du tutoriel montre la liste « À retrouver » (avec un halo). */
+  let tutoListe = false;
   /** Source des vignettes 3D, et leurs adresses déjà calculées. */
   let sourceVignettes: ((id: Id) => Promise<string>) | null = null;
   const vignettes = new Map<string, Promise<string>>();
@@ -101,7 +101,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
     viderCase: (_i: 0 | 1) => {},
     allerSalle: (_salle: string) => {},
     allerOeuvre: (_id: Id) => {},
-    inaugurer: () => {},
     creer: () => {},
     recommencer: () => {},
     fermetureFiche: (_id: Id) => {},
@@ -145,7 +144,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
    * La vignette 3D d'une œuvre : un emplacement de taille fixe, rempli quand l'image arrive. `floue` pour un souvenir
    * pas encore retrouvé, `eteinte` pour une œuvre dans l'ombre.
    */
-  function vignette(o: Oeuvre, taille: 'petite' | 'moyenne' | 'carnet' | 'grande', aspect: 'nette' | 'floue' | 'eteinte' = 'nette'): HTMLElement {
+  function vignette(o: Oeuvre, taille: 'petite' | 'paire' | 'moyenne' | 'carnet' | 'grande', aspect: 'nette' | 'floue' | 'eteinte' = 'nette'): HTMLElement {
     const boite = el('span', { class: `ui-vignette ui-vignette-${taille} ui-vignette-${aspect}`, 'aria-hidden': 'true' });
     if (!sourceVignettes) return boite;
     // La clé tient compte de l'état : un fantôme retrouvé redemande sa vignette au lieu de garder l'image floue.
@@ -153,7 +152,14 @@ export const creerInterface: CreerInterface = (conteneur) => {
     const prete = vignettesPretes.get(cle);
     if (prete) {
       // Déjà vue : affichée tout de suite, sans fondu (le carnet se redessine souvent).
-      boite.append(el('img', { src: prete, alt: '', draggable: 'false' }));
+      const img = el('img', { src: prete, alt: '', draggable: 'false' });
+      // Une adresse libérée par la scène (blob: d'un ancien état) n'est jamais réutilisée : on la redemande.
+      img.addEventListener('error', () => {
+        vignettesPretes.delete(cle);
+        vignettes.delete(cle);
+        img.remove();
+      });
+      boite.append(img);
       return boite;
     }
     let adresse = vignettes.get(cle);
@@ -190,9 +196,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
   const temps = el('span', { class: 'ui-temps' });
   const progression = el('div', { class: 'ui-progression' }, objectif, boutonNom, temps);
   const bandeau = el('div', { class: 'ui-bandeau', hidden: true });
-  const boutonInaugurer = bouton('ui-bouton ui-bouton-or', [T.objectif.inaugurer], { hidden: true });
   const boutonCreer = bouton('ui-bouton ui-bouton-or', [T.objectif.batir], { hidden: true });
-  boutonInaugurer.addEventListener('click', () => rappels.inaugurer());
   boutonCreer.addEventListener('click', () => rappels.creer());
   boutonNom.addEventListener('click', () => rappels.ouvrirPageMusee());
   /** Messages « que faire » : indices, aide, bulle du tutoriel, sous l'objectif. */
@@ -200,13 +204,14 @@ export const creerInterface: CreerInterface = (conteneur) => {
   /** Les souvenirs flous à retrouver, en haut à gauche : au plus trois, ceux d'ici d'abord. */
   const listeARetrouver = el('ul', { class: 'ui-a-retrouver-liste' });
   const boutonToutVoir = bouton('ui-bouton-lien ui-a-retrouver-tout', [T.aRetrouver.toutVoir]);
-  const aRetrouver = el('nav', { class: 'ui-a-retrouver', 'aria-label': T.aRetrouver.titre, hidden: true }, e('p', { class: 'ui-surtitre' }, T.aRetrouver.titre), listeARetrouver, boutonToutVoir);
+  const aRetrouver = el('nav', { class: 'ui-a-retrouver', 'aria-label': T.aRetrouver.titre, hidden: true }, listeARetrouver, boutonToutVoir);
   boutonToutVoir.addEventListener('click', () => {
     ongletCarnet = 'aRetrouver';
     if (dernierCarnet) ui.majCarnet(...dernierCarnet);
     ouvrirCarnet();
   });
-  const barre = el('header', { class: 'ui-barre' }, progression, bandeau, boutonInaugurer, boutonCreer, aRetrouver, messages);
+  // Le haut à gauche s'empile dans le flux : rien ne se chevauche quand un bloc passe sur deux lignes.
+  const barre = el('header', { class: 'ui-barre' }, progression, bandeau, boutonCreer, aRetrouver, messages);
 
   /** Liseré rouge des erreurs. */
   const erreur = el('div', { class: 'ui-erreur', 'aria-hidden': 'true' });
@@ -279,6 +284,11 @@ export const creerInterface: CreerInterface = (conteneur) => {
       e('p', {}, T.aPropos.donnees),
       e('h3', { class: 'ui-apropos-sous-titre' }, T.aPropos.credits),
       e('p', { class: 'ui-fenetre-texte' }, T.aPropos.licences),
+      el(
+        'p',
+        { class: 'ui-sources' },
+        el('a', { href: T.aPropos.equipeAdresse, target: '_blank', rel: 'noopener' }, fr(T.aPropos.equipe), icone('externe'), el('span', { class: 'ui-sr' }, T.fiche.nouvelOnglet)),
+      ),
     ]);
   });
   itemRecommencer.addEventListener('click', async () => {
@@ -294,15 +304,19 @@ export const creerInterface: CreerInterface = (conteneur) => {
   const plusPaire = el('span', { class: 'ui-paire-plus', 'aria-hidden': 'true' }, '+');
   const blocPaire = el('div', { class: 'ui-paire', role: 'group', 'aria-label': T.paire.groupe, hidden: true }, el('div', { class: 'ui-paire-cases' }, cases[0], plusPaire, cases[1]));
 
-  function remplirCase(i: 0 | 1, o: Oeuvre | null): void {
+  /** `attente` : la seconde case n'a pas encore d'œuvre, un cadre de vignette vide l'annonce (sans texte visible). */
+  function remplirCase(i: 0 | 1, o: Oeuvre | null, attente = false): void {
     const c = cases[i];
-    c.hidden = !o;
-    if (i === 1) plusPaire.hidden = !o;
+    c.hidden = !o && !attente;
+    if (i === 1) plusPaire.hidden = c.hidden;
     if (!o) {
-      c.replaceChildren();
+      // Le cadre qui attend la seconde œuvre : pointillés qui respirent et « ? » au centre, sans phrase visible.
+      c.replaceChildren(
+        ...(attente ? [el('span', { class: 'ui-vignette ui-vignette-paire ui-paire-attente', role: 'img', 'aria-label': fr(T.paire.choisir) }, el('span', { 'aria-hidden': 'true' }, '?'))] : []),
+      );
       return;
     }
-    const ouvrir = bouton('ui-paire-ouvrir', [vignette(o, 'moyenne'), e('span', { class: 'ui-paire-titre' }, o.titre)], { 'aria-label': fr(T.paire.ouvrir(o.titre)) });
+    const ouvrir = bouton('ui-paire-ouvrir', [vignette(o, 'paire'), e('span', { class: 'ui-paire-titre' }, o.titre)], { 'aria-label': fr(T.paire.ouvrir(o.titre)) });
     const vider = bouton('ui-bouton-icone ui-bouton-nu ui-paire-vider', [icone('fermer')], { 'aria-label': fr(T.paire.vider(o.titre)) });
     ouvrir.addEventListener('click', () => rappels.ouvrirCase(o.id));
     vider.addEventListener('click', () => rappels.viderCase(i));
@@ -354,7 +368,23 @@ export const creerInterface: CreerInterface = (conteneur) => {
     } else if (f.noeud.contains(document.activeElement)) {
       (f.retour?.isConnected ? f.retour : boutonCarnet).focus({ preventScroll: true });
     }
-    if (f === fiche) signalerFeuilleBasse();
+    if (f === fiche) {
+      signalerFeuilleBasse();
+      placerBulleTuto();
+    }
+    if (tutoElement || tutoLigne) briller(tutoElement ?? null);
+  }
+
+  /**
+   * Téléphone, fiche ouverte : la bulle du tutoriel passe en tête de la fiche, pour ne pas couvrir l'œuvre au-dessus
+   * (portrait) ni rester cachée sous la fiche (paysage) ; elle revient en haut à gauche quand la fiche se ferme.
+   */
+  function placerBulleTuto(): void {
+    // Sur téléphone (portrait ou paysage), la fiche recouvre l'emplacement du haut à gauche : la bulle y entre.
+    const dansFiche = fiche.ouverte && !ecranLarge.matches;
+    if (dansFiche && tutoBulle.parentElement !== fiche.noeud) fiche.noeud.querySelector('.ui-feuille-tete')?.after(tutoBulle);
+    else if (!dansFiche && tutoBulle.parentElement !== messages) messages.prepend(tutoBulle);
+    tutoBulle.classList.toggle('dans-fiche', dansFiche);
   }
 
   function fermerParLeJoueur(f: Feuille): void {
@@ -404,7 +434,10 @@ export const creerInterface: CreerInterface = (conteneur) => {
     rappels.feuilleBasse(arrondie);
   }
   window.addEventListener('resize', signalerFeuilleBasse);
-  feuilleEnBas.addEventListener('change', signalerFeuilleBasse);
+  feuilleEnBas.addEventListener('change', () => {
+    signalerFeuilleBasse();
+    placerBulleTuto();
+  });
 
   // ───────── En haut à droite : plan et bouton du carnet ─────────
   const miniPlan = creerPlan('mini');
@@ -482,6 +515,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
     boutonPlan.setAttribute('aria-expanded', String(ouvrir));
     if (ouvrir) {
       basculer(carnet, false, false);
+      requestAnimationFrame(agrandirPlan);
       if (focus) panneauTitre.focus({ preventScroll: true });
     } else if (panneau.contains(document.activeElement)) {
       boutonPlan.focus({ preventScroll: true });
@@ -510,10 +544,28 @@ export const creerInterface: CreerInterface = (conteneur) => {
     miniPlan.maj(planCourant.plan, planCourant.salle, planCourant.etats, clignote);
     grandPlan.maj(planCourant.plan, planCourant.salle, planCourant.etats, clignote);
     cadrePlan.style.setProperty('--ratio-plan', String(grandPlan.ratio));
+    if (panneauOuvert) requestAnimationFrame(agrandirPlan);
     if (planPage) {
       planPage.maj(planCourant.plan, planCourant.salle, planCourant.etats, null);
       planPage.svg.parentElement?.style.setProperty('--ratio-plan', String(planPage.ratio));
     }
+  }
+
+  /**
+   * Chaque point du grand plan garde 44 px d'écran pour lui : si deux points sont plus proches à cette échelle, le plan
+   * s'agrandit dans son cadre, qui défile.
+   */
+  function agrandirPlan(): void {
+    grandPlan.svg.style.width = '';
+    grandPlan.svg.style.height = '';
+    cadrePlan.classList.remove('defile');
+    const echelle = grandPlan.echelle();
+    if (!echelle || !Number.isFinite(grandPlan.ecartMin)) return;
+    const facteur = 44 / (grandPlan.ecartMin * echelle);
+    if (facteur <= 1) return;
+    cadrePlan.classList.add('defile');
+    grandPlan.svg.style.width = `${Math.ceil(cadrePlan.clientWidth * facteur)}px`;
+    grandPlan.svg.style.height = `${Math.ceil(cadrePlan.clientHeight * facteur)}px`;
   }
 
   /** Distance en portes entre la salle courante et chaque salle. */
@@ -542,13 +594,13 @@ export const creerInterface: CreerInterface = (conteneur) => {
       .flatMap((sec) => sec.fantomes.map((o) => ({ o, distance: d.get(sec.salle.id) ?? 99 })))
       .sort((a, b) => a.distance - b.distance)
       .slice(0, 3);
-    aRetrouver.hidden = enVisite || tutoMasqueListe || flous.length === 0;
+    aRetrouverVide = flous.length === 0;
+    majEmplacement();
     listeARetrouver.replaceChildren(
       ...flous.map(({ o }) => {
         const themes = o.etiquettes.map(libelleEtiquette).join(' · ');
         const b = bouton('ui-a-retrouver-item', [
-          vignette(o, 'petite', 'floue'),
-          el('span', { class: 'ui-a-retrouver-texte', 'aria-hidden': 'true' }, el('span', { class: 'ui-carnet-annee' }, String(o.annee)), el('span', { class: 'ui-carnet-etiquettes' }, themes)),
+          vignette(o, 'moyenne', 'floue'),
           el('span', { class: 'ui-sr' }, fr(T.aRetrouver.souvenir(o.annee, themes))),
         ]);
         b.addEventListener('click', () => rappels.allerOeuvre(o.id));
@@ -558,7 +610,21 @@ export const creerInterface: CreerInterface = (conteneur) => {
   }
 
   // ───────── Annonces ─────────
+  /** Consignes (une à la fois, dans l'emplacement du haut) et notifications qui partent seules (à part, jamais sur la paire). */
   const annonces = el('div', { class: 'ui-annonces' });
+  const notifs = el('div', { class: 'ui-notifs' });
+  let aRetrouverVide = true;
+
+  /**
+   * Un seul emplacement en haut à gauche, par priorité : la bulle du tutoriel, sinon la consigne en cours, sinon la liste
+   * « À retrouver » (que le tutoriel peut aussi montrer avec un halo).
+   */
+  function majEmplacement(): void {
+    const tuto = !tutoBulle.hidden;
+    const consigne = !!annonces.querySelector('.est-consigne:not([data-sortie])');
+    annonces.hidden = tuto;
+    aRetrouver.hidden = enVisite || aRetrouverVide || (tuto ? !tutoListe : consigne);
+  }
 
   interface OptionsAnnonce {
     duree: number | null;
@@ -589,8 +655,12 @@ export const creerInterface: CreerInterface = (conteneur) => {
       fermer.addEventListener('click', () => retirerToast(t));
       t.append(fermer);
     }
-    annonces.prepend(t);
-    [...annonces.children].slice(3).forEach((n) => retirerToast(n as HTMLElement));
+    if (o.consigne) annonces.prepend(t);
+    else {
+      notifs.prepend(t);
+      [...notifs.children].slice(2).forEach((n) => retirerToast(n as HTMLElement));
+    }
+    majEmplacement();
     if (o.duree !== null) minuterAnnonce(t, Math.max(o.duree, 6000 + 60 * (t.textContent ?? '').length));
     return t;
   }
@@ -629,6 +699,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
   function retirerToast(t: HTMLElement): void {
     if (t.dataset.sortie) return;
     t.dataset.sortie = 'oui';
+    majEmplacement();
     window.setTimeout(() => t.remove(), mouvementReduit() ? 160 : 220);
   }
 
@@ -637,136 +708,91 @@ export const creerInterface: CreerInterface = (conteneur) => {
     clignote = null;
   }
 
-  // ───────── Tutoriel : bulle dans les messages, anneau sur la cible ─────────
+  // ───────── Tutoriel : une bulle compacte en haut à gauche ─────────
   const tutoTexte = el('p', { class: 'ui-tuto-texte' });
   const tutoCompris = bouton('ui-bouton ui-bouton-or', [T.tutoriel.compris]);
-  const tutoPasser = bouton('ui-bouton ui-bouton-lien ui-tuto-passer', [T.tutoriel.passer]);
+  const tutoPasser = bouton('ui-bouton ui-bouton-lien ui-tuto-passer', [T.tutoriel.passerCourt], { 'aria-label': T.tutoriel.passer });
   const tutoSuivant = bouton('ui-bouton ui-bouton-or', [T.tutoriel.suivant]);
   tutoSuivant.addEventListener('click', () => rappels.suivantTutoriel());
   const tutoActions = el('div', { class: 'ui-tuto-actions' }, tutoSuivant, tutoCompris, tutoPasser);
   const tutoBulle = el('div', { class: 'ui-tuto-bulle', hidden: true }, e('span', { class: 'ui-surtitre' }, T.tutoriel.surtitre), tutoTexte, tutoActions);
-  const tutoAnneau = el('div', { class: 'ui-tuto-anneau', 'aria-hidden': 'true', hidden: true });
-  const tuto = el('div', { class: 'ui-tuto' }, tutoAnneau);
-  messages.append(tutoBulle, annonces);
+  // Le halo 3D de la scène montre la cible : plus d'anneau ni de flèche dans l'interface.
+  messages.append(tutoBulle, annonces, notifs);
   let tutoCle = '';
-  let tutoPlace = '';
-  /** Rectangle de la bulle à sa place du haut, mesuré quand elle y est (le texte ou la taille de l'écran l'invalident). */
-  let rectHaut: DOMRect | null = null;
-  window.addEventListener('resize', () => (rectHaut = null));
-
-  /** Distance entre un point et un rectangle (0 s'il est dedans). */
-  function distance(r: DOMRect, x: number, y: number): number {
-    const dx = Math.max(r.left - x, 0, x - r.right);
-    const dy = Math.max(r.top - y, 0, y - r.bottom);
-    return Math.hypot(dx, dy);
-  }
-
-  /**
-   * La bulle ne recouvre jamais sa cible : si l'anneau (28 px de rayon, plus 24 px de marge) touche sa place du haut,
-   * elle descend au-dessus de l'œuvre retenue. Elle ne remonte que quand l'anneau s'en éloigne nettement (hystérésis).
-   */
-  const paysage = window.matchMedia('(orientation: landscape) and (max-height: 520px)');
-  /** En paysage : la place choisie (0 en bas à gauche, 1 en haut au milieu) ; -1 tant qu'aucune n'est posée. */
-  let placePaysage = -1;
-  paysage.addEventListener('change', () => {
-    placePaysage = -1;
-    tutoBulle.classList.remove('paysage');
-    tutoBulle.removeAttribute('style');
-  });
-
-  function croise(a: DOMRect, b: DOMRect): boolean {
-    return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-  }
-
-  /**
-   * Téléphone en paysage : la bulle se pose en bas à gauche (largeur limitée par l'œuvre retenue ou les options), ou,
-   * si la cible s'y trouve, en haut entre l'objectif et le plan. Elle ne recouvre ni sa cible ni un contrôle.
-   */
-  function placerBullePaysage(x: number, y: number): void {
-    const H = window.innerHeight;
-    const marge = 12;
-    const visible = (n: HTMLElement): DOMRect | null => (n.offsetParent || getComputedStyle(n).position === 'fixed' ? n.getBoundingClientRect() : null);
-    const rObjectif = progression.getBoundingClientRect();
-    const rDroite = droite.getBoundingClientRect();
-    const rOptions = options.getBoundingClientRect();
-    const rRetenue = blocPaire.hidden ? null : visible(blocPaire);
-    const gauche = parseFloat(getComputedStyle(racine).getPropertyValue('--gauche')) || marge;
-    const places = [
-      { left: gauche, right: (rRetenue?.left ?? rOptions.left) - marge, bas: true },
-      { left: rObjectif.right + marge, right: rDroite.left - marge, bas: false },
-    ];
-    const poser = (i: number): DOMRect => {
-      const p = places[i]!;
-      tutoBulle.classList.add('paysage');
-      tutoBulle.style.left = `${p.left}px`;
-      tutoBulle.style.width = `${Math.max(200, Math.min(380, p.right - p.left))}px`;
-      tutoBulle.style.top = p.bas ? 'auto' : `${rObjectif.top}px`;
-      tutoBulle.style.bottom = p.bas ? `${H - rOptions.bottom}px` : 'auto';
-      return tutoBulle.getBoundingClientRect();
-    };
-    const obstacles = [rObjectif, rDroite, rOptions, ...(rRetenue ? [rRetenue] : [])];
-    const libre = (r: DOMRect, margeCible: number): boolean => distance(r, x, y) >= 28 + margeCible && !obstacles.some((o) => croise(r, o));
-    // La place actuelle reste tant qu'elle est libre ; la place préférée ne revient que nettement libre (hystérésis).
-    if (placePaysage >= 0) {
-      const actuelle = poser(placePaysage);
-      if (placePaysage === 0 ? libre(actuelle, 24) : !libre(poser(0), 64) && libre(poser(placePaysage), 24)) {
-        poser(placePaysage);
-        return;
-      }
-    }
-    let choix = places.findIndex((_, i) => libre(poser(i), 24));
-    if (choix < 0) choix = 0;
-    poser(choix);
-    if (choix !== placePaysage) {
-      placePaysage = choix;
-      tutoBulle.classList.remove('entre');
-      void tutoBulle.offsetWidth;
-      tutoBulle.classList.add('entre');
-    }
-  }
-
-  function placerBulle(x: number, y: number): void {
-    if (paysage.matches) return placerBullePaysage(x, y);
-    const enBas = tutoBulle.classList.contains('en-bas');
-    if (!enBas) rectHaut = tutoBulle.getBoundingClientRect();
-    if (!rectHaut) return;
-    const d = distance(rectHaut, x, y);
-    const descendre = !enBas && d < 28 + 24;
-    const remonter = enBas && d > 28 + 64;
-    if (descendre || remonter) {
-      tutoBulle.classList.toggle('en-bas', descendre);
-      tutoBulle.classList.remove('a-gauche', 'a-droite', 'entre');
-      void tutoBulle.offsetWidth;
-      tutoBulle.classList.add('entre');
-    }
-    // En bas aussi, la bulle s'écarte de la cible : elle passe du côté opposé quand l'écran est assez large.
-    if (!tutoBulle.classList.contains('en-bas') || tutoBulle.classList.contains('a-gauche') || tutoBulle.classList.contains('a-droite')) return;
-    if (distance(tutoBulle.getBoundingClientRect(), x, y) < 28 + 24) tutoBulle.classList.add(x < window.innerWidth / 2 ? 'a-droite' : 'a-gauche');
-  }
   tutoCompris.addEventListener('click', () => {
     tutoBulle.hidden = true;
-    tutoAnneau.hidden = true;
+    majEmplacement();
     rappels.finTutoriel();
   });
   tutoPasser.addEventListener('click', async () => {
     const ok = await confirmer(T.tutoriel.confirmerTitre, T.tutoriel.confirmerTexte, T.tutoriel.confirmerValider, false);
     if (!ok) return;
     tutoBulle.hidden = true;
-    tutoAnneau.hidden = true;
+    majEmplacement();
     rappels.passerTutoriel();
   });
 
-  /** Le tutoriel fait briller le bouton Carnet, un bouton « Relier » (fiche ou paire) ou la paire. */
+  /**
+   * Repères du tutoriel : chaque geste demandé a quelque chose qui y mène. Un bouton qui brille (Carnet, « Relier », la
+   * paire, la liste « À retrouver », la croix de la fiche), la ligne d'une œuvre dans le carnet, un repère qui pulse sur
+   * l'œuvre en 3D, ou une flèche au bord de l'écran quand l'œuvre est hors du champ.
+   */
+  const tutoRepere = el('div', { class: 'ui-tuto-repere', 'aria-hidden': 'true', hidden: true });
+  const tutoFleche = el('div', { class: 'ui-tuto-fleche', 'aria-hidden': 'true', hidden: true }, icone('aller'));
+  /** Geste « glisser » : un doigt qui glisse de gauche à droite au milieu de l'écran, avec sa trace ; il laisse passer les touchers. */
+  const tutoGeste = el('div', { class: 'ui-tuto-geste', 'aria-hidden': 'true', hidden: true }, el('span', { class: 'ui-tuto-geste-trace' }), el('span', { class: 'ui-tuto-geste-doigt' }));
+  const calqueTuto = el('div', { class: 'ui-tuto' }, tutoRepere, tutoFleche, tutoGeste);
+  let tutoLigne: Id | null = null;
+  let cleReperes = '';
+  let placeRepere = '';
+
   function briller(element: EtapeTutoriel['element'] | null): void {
-    if (element === tutoElement) return;
     tutoElement = element;
+    const cle = `${element}|${tutoLigne}|${carnet.ouverte}|${fiche.ouverte}`;
+    if (cle === cleReperes) return;
+    cleReperes = cle;
     for (const n of racine.querySelectorAll('.ui-brille')) n.classList.remove('ui-brille');
     if (element === 'carnet') boutonCarnet.classList.add('ui-brille');
     if (element === 'paire') blocPaire.classList.add('ui-brille');
     if (element === 'a-retrouver') aRetrouver.classList.add('ui-brille');
-    if (element === 'relier') {
-      fiche.corps.querySelector('.ui-fiche-actions .ui-bouton-indice')?.classList.add('ui-brille');
+    if (element === 'fermer') fiche.fermer.classList.add('ui-brille');
+    if (element === 'relier') fiche.corps.querySelector('.ui-fiche-actions .ui-bouton-indice')?.classList.add('ui-brille');
+    if (tutoLigne) brillerLigne();
+  }
+
+  /** L'œuvre à toucher dans le carnet : le bouton Carnet brille tant qu'il est fermé, puis sa ligne, amenée à l'écran. */
+  function brillerLigne(): void {
+    if (!tutoLigne) return;
+    if (!carnet.ouverte) {
+      boutonCarnet.classList.add('ui-brille');
+      return;
     }
+    if (ongletCarnet !== 'tout' && dernierCarnet) {
+      ongletCarnet = 'tout';
+      ui.majCarnet(...dernierCarnet);
+      return;
+    }
+    const ligne = carnetContenu.querySelector<HTMLElement>(`.ui-carnet-item[data-id="${CSS.escape(tutoLigne)}"]`);
+    if (!ligne) return;
+    ligne.classList.add('ui-brille');
+    ligne.scrollIntoView({ block: 'nearest', behavior: mouvementReduit() ? 'auto' : 'smooth' });
+  }
+
+  /** Repère qui pulse sur l'œuvre en 3D, ou flèche au bord de l'écran ; mis à jour seulement quand il bouge. */
+  function placerReperes(etape: EtapeTutoriel | null): void {
+    const cible = etape?.cible ?? null;
+    tutoRepere.hidden = !cible;
+    if (cible) {
+      const place = `${Math.round(cible.x)},${Math.round(cible.y)}`;
+      if (place !== placeRepere) {
+        placeRepere = place;
+        tutoRepere.style.transform = `translate3d(${Math.round(cible.x)}px, ${Math.round(cible.y)}px, 0)`;
+      }
+    }
+    tutoGeste.hidden = etape?.geste !== 'glisser';
+    const direction = cible ? undefined : etape?.direction;
+    tutoFleche.hidden = !direction;
+    if (direction) tutoFleche.dataset.cote = direction;
   }
 
   // ───────── Fenêtres ─────────
@@ -884,7 +910,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
     true,
   );
 
-  racine.append(e('h1', { class: 'ui-sr' }, T.titrePage), barre, droite, blocPaire, options, erreur, panneau, carnet.noeud, fiche.noeud, tuto, direct);
+  racine.append(e('h1', { class: 'ui-sr' }, T.titrePage), barre, droite, blocPaire, options, erreur, panneau, carnet.noeud, fiche.noeud, direct, calqueTuto);
 
   // ───────── Interface2D ─────────
   const ui: Interface2D = {
@@ -902,14 +928,14 @@ export const creerInterface: CreerInterface = (conteneur) => {
     signalerErreur() {
       for (const [n, classe] of [
         [erreur, 'joue'],
-        [document.body, 'ui-tremble'],
+        [racine, 'ui-tremble'],
       ] as const) {
         if (classe === 'ui-tremble' && mouvementReduit()) continue;
         n.classList.remove(classe);
         void n.offsetWidth;
         n.classList.add(classe);
       }
-      window.setTimeout(() => document.body.classList.remove('ui-tremble'), 300);
+      window.setTimeout(() => racine.classList.remove('ui-tremble'), 300);
     },
 
     intro() {
@@ -1123,8 +1149,12 @@ export const creerInterface: CreerInterface = (conteneur) => {
       /** Une ligne du carnet : grisée « déjà essayé » si l'œuvre a déjà été reliée à la première de la paire. */
       const ligne = (classe: string, o: Oeuvre, contenu: Node[], attrs: Record<string, string> = {}, aDroite: Node | null = null): HTMLElement => {
         const deja = dejaEssayes.has(o.id);
-        const b = bouton(`ui-carnet-item ${classe}${deja ? ' est-deja' : ''}`, [...contenu, ...(deja ? [e('span', { class: 'ui-carnet-deja' }, T.carnet.dejaEssaye)] : [])], attrs);
-        b.addEventListener('click', () => rappels.selection(o.id));
+        const b = bouton(`ui-carnet-item ${classe}${deja ? ' est-deja' : ''}`, [...contenu, ...(deja ? [e('span', { class: 'ui-carnet-deja' }, T.carnet.dejaEssaye)] : [])], { ...attrs, 'data-id': o.id });
+        b.addEventListener('click', () => {
+          // Sur téléphone, le carnet se ferme pour que l'œuvre se voie en 3D au-dessus de sa fiche (le panneau d'ordinateur reste).
+          if (!ecranLarge.matches) basculer(carnet, false, false);
+          rappels.selection(o.id);
+        });
         return el('li', { class: aDroite ? 'ui-carnet-ligne avec-paire' : 'ui-carnet-ligne' }, b, aDroite);
       };
       const ligneFantome = (o: Oeuvre): HTMLElement =>
@@ -1220,6 +1250,9 @@ export const creerInterface: CreerInterface = (conteneur) => {
         meme?.focus({ preventScroll: true });
       }
       majARetrouver();
+      // Le carnet se redessine : les repères du tutoriel se reposent sur les nouveaux éléments.
+      cleReperes = '';
+      briller(tutoElement ?? null);
     },
 
     majPaire(premiere, seconde, essayes) {
@@ -1228,7 +1261,8 @@ export const creerInterface: CreerInterface = (conteneur) => {
       // Vide : la barre disparaît tout de suite.
       blocPaire.hidden = !premiere && !seconde;
       remplirCase(0, premiere ?? seconde);
-      remplirCase(1, premiere ? seconde : null);
+      // Jamais une œuvre seule : avec une seule œuvre, « + » et le cadre qui attend la seconde.
+      remplirCase(1, premiere ? seconde : null, !premiere !== !seconde);
       if (dernierCarnet) ui.majCarnet(...dernierCarnet);
     },
 
@@ -1315,7 +1349,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
       planPage?.position(position);
     },
 
-    majProgression(retrouves, peutInaugurer, nomMusee) {
+    majProgression(retrouves, nomMusee) {
       if (nomMusee !== null) {
         objectif.hidden = true;
         boutonNom.hidden = false;
@@ -1329,10 +1363,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
         objectif.setAttribute('aria-label', T.objectif.aria(n, SOUVENIRS_POUR_INAUGURER));
         jauge.style.transform = `scaleX(${n / SOUVENIRS_POUR_INAUGURER})`;
       }
-      const visible = peutInaugurer && nomMusee === null && !enVisite;
-      const apparait = visible && boutonInaugurer.hidden;
-      boutonInaugurer.hidden = !visible;
-      if (apparait) dire(T.objectif.peutInaugurer);
     },
 
     majTemps(secondes) {
@@ -1341,51 +1371,33 @@ export const creerInterface: CreerInterface = (conteneur) => {
     },
 
     tutoriel(etape: EtapeTutoriel | null) {
+      tutoLigne = etape?.ligne ?? null;
       briller(etape?.element ?? null);
-      // Une seule consigne en haut à gauche : la liste « À retrouver » se retire, sauf si l'étape la montre.
-      const masquerListe = !!etape && etape.element !== 'a-retrouver';
-      if (masquerListe !== tutoMasqueListe) {
-        tutoMasqueListe = masquerListe;
-        majARetrouver();
-      }
+      placerReperes(etape);
+      tutoListe = etape?.element === 'a-retrouver';
       if (!etape) {
-        tutoBulle.hidden = true;
-        tutoAnneau.hidden = true;
+        if (!tutoBulle.hidden) {
+          tutoBulle.hidden = true;
+          majEmplacement();
+        }
         tutoCle = '';
         return;
       }
-      tutoBulle.hidden = false;
       const cle = `${etape.texte}|${etape.finale}|${etape.suivant ?? false}`;
-      if (cle !== tutoCle) {
-        tutoCle = cle;
-        tutoTexte.textContent = fr(etape.texte);
-        tutoCompris.hidden = !etape.finale;
-        tutoSuivant.hidden = etape.finale || !etape.suivant;
-        tutoPasser.hidden = etape.finale;
-        tutoBulle.classList.remove('entre', 'en-bas');
-        void tutoBulle.offsetWidth;
-        tutoBulle.classList.add('entre');
-        rectHaut = null;
-        tutoPlace = '';
-        placePaysage = -1;
-        dire(etape.texte);
-        if (etape.finale) tutoCompris.focus({ preventScroll: true });
-        else if (etape.suivant) tutoSuivant.focus({ preventScroll: true });
-      }
-      // Seul l'anneau suit la cible, et seulement quand elle a bougé d'au moins un pixel.
-      const cible = etape.cible;
-      tutoAnneau.hidden = !cible;
-      if (!cible) {
-        if (tutoBulle.classList.contains('en-bas')) tutoBulle.classList.remove('en-bas');
-        return;
-      }
-      const x = Math.round(cible.x);
-      const y = Math.round(cible.y);
-      const place = `${x},${y}`;
-      if (place === tutoPlace) return;
-      tutoPlace = place;
-      tutoAnneau.style.transform = `translate3d(${x}px, ${y}px, 0)`;
-      placerBulle(x, y);
+      if (cle === tutoCle && !tutoBulle.hidden) return;
+      tutoBulle.hidden = false;
+      tutoCle = cle;
+      tutoTexte.textContent = fr(etape.texte);
+      tutoCompris.hidden = !etape.finale;
+      tutoSuivant.hidden = etape.finale || !etape.suivant;
+      tutoPasser.hidden = etape.finale;
+      tutoBulle.classList.remove('entre');
+      void tutoBulle.offsetWidth;
+      tutoBulle.classList.add('entre');
+      majEmplacement();
+      dire(etape.texte);
+      if (etape.finale) tutoCompris.focus({ preventScroll: true });
+      else if (etape.suivant) tutoSuivant.focus({ preventScroll: true });
     },
 
     definirSon(actif) {
@@ -1535,7 +1547,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
       progression.hidden = true;
       bandeau.hidden = false;
       bandeau.replaceChildren(e('span', { class: 'ui-surtitre' }, T.objectif.visite), e('span', { class: 'ui-bandeau-nom' }, `« ${nomMusee} »`));
-      boutonInaugurer.hidden = true;
       boutonCreer.hidden = false;
       itemRecommencer.hidden = true;
       itemRevoir.hidden = true;
@@ -1548,7 +1559,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
     surAllerSalle: (r) => void (rappels.allerSalle = r),
     surAllerOeuvre: (r) => void (rappels.allerOeuvre = r),
     surFeuilleBasse: (r) => void (rappels.feuilleBasse = r),
-    surInaugurer: (r) => void (rappels.inaugurer = r),
     surCreerMonMusee: (r) => void (rappels.creer = r),
     surRecommencer: (r) => void (rappels.recommencer = r),
     surFermetureFiche: (r) => void (rappels.fermetureFiche = r),
@@ -1560,7 +1570,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
     surSon: (r) => void (rappels.son = r),
   };
 
-  ui.majProgression(0, false, null);
+  ui.majProgression(0, null);
   ui.majCarnet([], null);
   ui.definirSon(true);
   return ui;

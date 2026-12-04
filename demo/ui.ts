@@ -1,7 +1,8 @@
 /**
  * Démo de l'interface 2D sur un faux musée. `?etat=` ouvre directement un état pour les captures :
  * intro, intro-phrase, carnet, carnet-retrouver, paire, tutoriel-suivant, consigne, paire-vide, plan, fiche-reussite, fiche-souvenir, fiche-fantome, retrouve, indice, annonces,
- * tutoriel, tutoriel-fin, nom, page, visite, confirmation, aide, apropos.
+ * tutoriel, tutoriel-fin, repere-cible, repere-direction, repere-ligne, repere-ligne-ouvert, repere-carnet, repere-relier,
+ * repere-fermer, repere-a-retrouver, geste, nom, page, visite, confirmation, aide, apropos.
  */
 import { creerInterface } from '../src/ui';
 import { TEXTES_JEU } from '../src/textes';
@@ -142,7 +143,22 @@ async function annonceRetrouve(): Promise<void> {
   await ui.afficherSouvenirRetrouve(oeuvreExemple('traducteur-universel'));
   noter('afficherSouvenirRetrouve → Continuer');
   ui.annoncer({ genre: 'salle', salle: PLAN.salles[1]!, ouvertePar: oeuvreExemple('traducteur-universel') });
-  ui.majProgression(retrouves, retrouves >= 5, nomMusee);
+  ui.majProgression(retrouves, nomMusee);
+  if (retrouves >= 4 && !nomMusee) void inaugurer();
+}
+
+/** Une étape du tutoriel pour chaque repère : œuvre en 3D, œuvre hors du champ, ligne du carnet, ou bouton qui brille. */
+function repere(genre: 'cible' | 'direction' | 'ligne' | 'carnet' | 'relier' | 'fermer' | 'a-retrouver'): void {
+  cancelAnimationFrame(suivi);
+  const socle = document.querySelector<HTMLElement>('.socle span')!.getBoundingClientRect();
+  ui.tutoriel({
+    texte: TEXTES_JEU.tutoriel.premiere('le smartphone'),
+    cible: genre === 'cible' ? { x: socle.left + socle.width / 2, y: socle.top + socle.height / 2 } : null,
+    finale: false,
+    ...(genre === 'direction' ? { direction: 'droite' as const } : {}),
+    ...(genre === 'ligne' ? { ligne: 'solaire-bon-marche' } : {}),
+    ...(genre === 'carnet' || genre === 'relier' || genre === 'fermer' || genre === 'a-retrouver' ? { element: genre } : {}),
+  });
 }
 
 /** Piste de précision 1, 2 ou 3 ; `garder` ajoute « Gardez … : ». */
@@ -184,15 +200,15 @@ ui.surAllerSalle((s) => {
   ui.majPosition({ x: ((Math.min(...xs) + Math.max(...xs) + 1) / 2) * 6, z: ((Math.min(...zs) + Math.max(...zs) + 1) / 2) * 6, cap: 0 });
   majTout();
 });
-ui.surInaugurer(async () => {
-  noter('surInaugurer');
+/** Comme dans le jeu : à 4 souvenirs, la fenêtre d'inauguration s'ouvre d'elle-même. */
+async function inaugurer(): Promise<void> {
   const nom = await ui.demanderNom();
   noter(`demanderNom → ${nom === null ? 'null' : `« ${nom} »`}`);
   if (!nom) return;
   nomMusee = nom;
-  ui.majProgression(retrouves, true, nomMusee);
+  ui.majProgression(retrouves, nomMusee);
   pageMusee();
-});
+}
 ui.surCreerMonMusee(() => noter('surCreerMonMusee'));
 ui.surRecommencer(() => noter('surRecommencer'));
 ui.surFermetureFiche((id) => noter(`surFermetureFiche → ${id}`));
@@ -220,7 +236,7 @@ function pageMusee(nom = nomMusee ?? 'Le musée de la Nuit'): void {
   });
 }
 
-ui.majProgression(retrouves, false, null);
+ui.majProgression(retrouves, null);
 ui.majTemps(432);
 majTout();
 ui.majPosition({ x: 6, z: 8, cap: Math.PI });
@@ -261,8 +277,8 @@ groupe('Déroulé', [
   ['Tutoriel', () => tutoriel(false)],
   ['Tutoriel (fin)', () => (cancelAnimationFrame(suivi), tutoriel(true))],
   ['Promenade', promener],
-  ['5 souvenirs', () => ((retrouves = 5), ui.majProgression(5, true, null))],
-  ['Inauguré (8)', () => ((nomMusee = 'Le musée de la Nuit'), (retrouves = 8), ui.majProgression(8, true, nomMusee))],
+  ['4 souvenirs', () => ((retrouves = 4), ui.majProgression(4, null), void inaugurer())],
+  ['Inauguré (8)', () => ((nomMusee = 'Le musée de la Nuit'), (retrouves = 8), ui.majProgression(8, nomMusee))],
   ['modeVisite()', () => ui.modeVisite('Le musée de la Nuit')],
 ]);
 groupe('Cartel', [
@@ -349,7 +365,7 @@ switch (etatDemande) {
     break;
   case 'salle':
     ui.annoncer({ genre: 'salle', salle: PLAN.salles[1]!, ouvertePar: oeuvreExemple('traducteur-universel') });
-    ui.majProgression(8, true, 'Le musée de la Nuit');
+    ui.majProgression(8, 'Le musée de la Nuit');
     break;
   case 'indice':
   case 'annonces':
@@ -357,13 +373,33 @@ switch (etatDemande) {
     ui.annoncer({ genre: 'info', texte: 'Touchez une œuvre pour la retenir, puis une autre pour les relier.', persistante: true });
     if (etatDemande === 'annonces') ui.annoncer({ genre: 'decouverte', oeuvre: oeuvreExemple('accord-de-paris') });
     annonceIndice(etatDemande === 'indice' ? 3 : 1, etatDemande === 'indice');
-    ui.majProgression(5, true, null);
+    ui.majProgression(5, null);
     break;
   case 'tutoriel':
     tutoriel(false);
     break;
   case 'tutoriel-fin':
     tutoriel(true);
+    break;
+  case 'repere-cible':
+  case 'repere-direction':
+  case 'repere-ligne':
+  case 'repere-carnet':
+  case 'geste':
+    ui.tutoriel({ texte: 'Regardez autour de vous : faites glisser votre doigt sur l’écran.', cible: null, finale: false, geste: 'glisser' });
+    break;
+  case 'repere-a-retrouver':
+    repere(etatDemande.slice('repere-'.length) as 'cible');
+    break;
+  case 'repere-ligne-ouvert':
+    repere('ligne');
+    cliquer('.ui-bouton-carnet');
+    break;
+  case 'repere-relier':
+  case 'repere-fermer':
+    retenir('smartphone');
+    fiche('ia-generative');
+    repere(etatDemande === 'repere-relier' ? 'relier' : 'fermer');
     break;
   case 'nom':
     void ui.demanderNom();

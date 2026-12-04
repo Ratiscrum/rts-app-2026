@@ -1,6 +1,5 @@
 import './style.css';
 import type { ActionsFiche, EtapeTutoriel, EtatVisuel, Id, Oeuvre, PageMusee, Partie, Plan, SectionCarnet } from './contracts';
-import { SOUVENIRS_POUR_INAUGURER } from './contracts';
 import { lireInvitation, nouvellePartie, reprendrePartie } from './core';
 import { DONNEES } from './data';
 import { chargerSauvegarde, ecrirePreference, effacerSauvegarde, lirePreference, sauvegarder } from './sauvegarde';
@@ -15,6 +14,8 @@ const DELAI_AVANT_GUIDE = 60;
 const RATES_AVANT_GUIDE = 3;
 /** Millisecondes pendant lesquelles l'œuvre du tutoriel doit rester dans le champ, ou hors champ, avant que le texte change. */
 const DELAI_HORS_CHAMP = 800;
+/** Angle (radians) dont le joueur doit tourner la tête pour que le tutoriel passe à l'étape suivante. */
+const ANGLE_POUR_AVOIR_TOURNE = Math.PI / 4;
 /** Préférence : la graine de la partie dont le joueur a passé le tutoriel. */
 const TUTORIEL_PASSE = 'tutoriel-passe';
 
@@ -66,6 +67,10 @@ function ouvrirPartie(): { partie: Partie; visite: boolean; invitationIllisible:
 function sansFragment(): string {
   return `${location.origin}${location.pathname}${location.search}`;
 }
+
+/** Adresse publique du jeu : une invitation y mène, d'où qu'elle soit créée (sauf en développement, pour tester en local). */
+const ADRESSE_PUBLIQUE = 'https://ratiscope.ratiscrum.fr/';
+const adresseDInvitation = (): string => (import.meta.env.DEV ? sansFragment() : ADRESSE_PUBLIQUE);
 
 async function demarrer(): Promise<void> {
   const racine = document.querySelector<HTMLDivElement>('#app');
@@ -139,6 +144,7 @@ async function demarrer(): Promise<void> {
   let sansLienSignale: Id | null = null;
   /** Salle née du dernier souvenir, scellée jusqu'au bris de son sceau : elle n'existe pas encore pour le joueur. */
   let salleScellee: string | null = null;
+  let positionJoueur = { x: 0, z: 0, cap: 0 };
   /** Souvenir qui revient : sa vignette nette attend que la scène l'ait matérialisé. */
   let retour: { id: Id; fini: Promise<void>; finir: () => void } | null = null;
 
@@ -177,7 +183,7 @@ async function demarrer(): Promise<void> {
     });
   };
 
-  const majProgression = () => ui.majProgression(partie.etat().retrouves.length, !visite && partie.peutInaugurer(), partie.etat().nom);
+  const majProgression = () => ui.majProgression(partie.etat().retrouves.length, partie.etat().nom);
 
   const rafraichir = () => {
     ui.majCarnet(sections(), retenue);
@@ -244,7 +250,7 @@ async function demarrer(): Promise<void> {
       reussitesDecouvertes: decouvertes,
       restants: { souvenirs: souvenirs - etat.retrouves.length, reussites: reussites - decouvertes },
       plaque: partie.plaque(),
-      invitation: `${sansFragment()}#${fragment}`,
+      invitation: `${adresseDInvitation()}#${fragment}`,
       fondateur: etat.retrouves[0] ? oeuvre(etat.retrouves[0].souvenir) : null,
       complet: etat.retrouves.length === souvenirs,
     };
@@ -343,7 +349,8 @@ async function demarrer(): Promise<void> {
     }
     // L'inauguration se propose d'elle-même une fois la porte ouverte ; le dernier souvenir ouvre la page « Musée complet ».
     const etat = partie.etat();
-    if (!visite && etat.nom === null && etat.retrouves.length === SOUVENIRS_POUR_INAUGURER) await inaugurer();
+    // Fermée sans nom, la fenêtre revient au souvenir suivant : il n'y a pas de bouton « Inaugurer ».
+    if (!visite && etat.nom === null && partie.peutInaugurer()) await inaugurer();
     else if (!visite && etat.nom !== null && pageDuMusee()?.complet) ouvrirPageDuMusee();
   }
 
@@ -431,13 +438,17 @@ async function demarrer(): Promise<void> {
   });
   scene.surApproche(decouvrir);
   scene.surChangementDeSalle(() => rafraichir());
-  scene.surDeplacement((position) => ui.majPosition(position));
+  scene.surDeplacement((position) => {
+    positionJoueur = position;
+    // Un quart de tour suffit à montrer que le joueur sait regarder autour.
+    if (tutorielEnCours && !aTourne && Math.abs(Math.atan2(Math.sin(position.cap - capDepart), Math.cos(position.cap - capDepart))) > ANGLE_POUR_AVOIR_TOURNE) aTourne = true;
+    ui.majPosition(position);
+  });
   // Une fiche ouverte en bas : la scène recentre l'œuvre dans la part visible au-dessus.
   ui.surFeuilleBasse((fraction) => scene.reserverBas(Math.min(0.7, fraction)));
   ui.surAllerSalle((id) => {
     if (id !== salleScellee) void scene.entrerDans(id);
   });
-  ui.surInaugurer(() => void inaugurer());
   ui.surOuvrirPageMusee(ouvrirPageDuMusee);
   ui.surCreerMonMusee(() => {
     location.assign(sansFragment());
@@ -477,6 +488,14 @@ async function demarrer(): Promise<void> {
   // La caméra ne tourne jamais seule : si l'œuvre à toucher est hors champ, on invite à regarder autour.
   // L'invitation ne change qu'après un état stable, sinon la bulle se réannonce à chaque passage du bord de l'écran.
   let horsChamp = { id: null as Id | null, valeur: false, depuis: 0 };
+  /** Côté vers lequel tourner pour voir l'œuvre : le cap regarde vers (sin cap, cos cap), et tourner à gauche l'augmente. */
+  const cote = (id: Id): 'gauche' | 'droite' => {
+    const socle = partie.plan().salles.flatMap((s) => s.socles).find((x) => x.oeuvre === id);
+    if (!socle) return 'droite';
+    const vise = Math.atan2(socle.position[0] - positionJoueur.x, socle.position[2] - positionJoueur.z);
+    const ecart = Math.atan2(Math.sin(vise - positionJoueur.cap), Math.cos(vise - positionJoueur.cap));
+    return ecart > 0 ? 'gauche' : 'droite';
+  };
   const vers = (id: Id, texte: string): EtapeTutoriel => {
     const cible = scene.positionEcran(id);
     const maintenant = performance.now();
@@ -484,7 +503,9 @@ async function demarrer(): Promise<void> {
     else if ((cible === null) === horsChamp.valeur) horsChamp.depuis = 0;
     else if (!horsChamp.depuis) horsChamp.depuis = maintenant;
     else if (maintenant - horsChamp.depuis > DELAI_HORS_CHAMP) horsChamp = { id, valeur: cible === null, depuis: 0 };
-    return { texte: horsChamp.valeur ? `${texte} ${t.regarderAutour}` : texte, cible, finale: false };
+    const etape: EtapeTutoriel = { texte: horsChamp.valeur ? `${texte} ${t.regarderAutour}` : texte, cible, finale: false };
+    if (!cible) etape.direction = cote(id);
+    return etape;
   };
   const etapeTutoriel = (): EtapeTutoriel | null => {
     if (occupe) return null;
@@ -494,23 +515,30 @@ async function demarrer(): Promise<void> {
     }
     if (ficheOuverte === hall.fantome) {
       fantomeVu = true;
-      return { texte: t.etiquettes(titreCourt(premiere)), cible: null, finale: false };
+      return { texte: t.etiquettes(titreCourt(premiere)), cible: null, finale: false, element: 'fermer' };
     }
     if (retenue) {
       const autre = retenue === premiere ? secondeDuHall : premiere;
       // La seconde œuvre se choisit dans le carnet, pour le faire connaître.
-      return ficheOuverte === autre ? { texte: t.relierA, cible: null, finale: false, element: 'relier' } : { texte: t.carnet(titreCourt(autre)), cible: null, finale: false, element: 'carnet' };
+      return ficheOuverte === autre ? { texte: t.relierA, cible: null, finale: false, element: 'relier' } : { texte: t.carnet(titreCourt(autre)), cible: null, finale: false, ligne: autre };
     }
     if (ficheOuverte) return { texte: t.retenir, cible: null, finale: false, element: 'relier' };
+    // D'abord apprendre à regarder autour : la caméra ne tourne jamais seule.
+    if (!fantomeVu && !aTourne) {
+      return { texte: matchMedia('(pointer: coarse)').matches ? t.regarder.doigt : t.regarder.souris, cible: null, finale: false, geste: 'glisser' };
+    }
     if (!fantomeVu) return vers(hall.fantome, t.fantome);
     return vers(premiere, t.premiere(titreCourt(premiere)));
   };
   /** L'œuvre que l'étape demande de toucher, pour son halo en 3D ; aucune pour la seconde, qu'on choisit dans le carnet. */
   const oeuvreDeLEtape = (): Id | null => {
-    if (occupe || partie.etat().retrouves.length > 0 || ficheOuverte || retenue) return null;
+    if (occupe || partie.etat().retrouves.length > 0 || ficheOuverte || retenue || (!fantomeVu && !aTourne)) return null;
     return fantomeVu ? premiere : hall.fantome;
   };
   let finLue = false;
+  /** Le joueur a tourné la tête au moins une fois depuis le début du tutoriel : il sait regarder autour. */
+  let aTourne = false;
+  let capDepart = 0;
   let haloCourant: Id | null = null;
   const animerTutoriel = () => {
     if (!tutorielEnCours) return;
@@ -528,6 +556,8 @@ async function demarrer(): Promise<void> {
   const lancerTutoriel = () => {
     fantomeVu = false;
     finLue = false;
+    aTourne = false;
+    capDepart = positionJoueur.cap;
     tutorielEnCours = true;
     animerTutoriel();
   };
@@ -557,6 +587,8 @@ async function demarrer(): Promise<void> {
   // Une partie déjà commencée, ou dont le tutoriel a été passé, reprend sans l'intro.
   if (partie.etat().retrouves.length > 0 || lirePreference(TUTORIEL_PASSE) === String(partie.etat().graine)) {
     signalerInvitationIllisible();
+    // Une partie reprise avec assez de souvenirs mais sans nom repropose l'inauguration.
+    if (partie.etat().nom === null && partie.peutInaugurer()) await inaugurer();
     return;
   }
   await ui.intro();

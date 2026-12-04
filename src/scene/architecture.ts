@@ -50,9 +50,9 @@ export interface Architecture {
   groupe: THREE.Group;
   sol: THREE.Mesh;
   murs: THREE.Mesh;
-  /** Zones invisibles des repères au sol : anneaux (genre 'pv') et flèches de porte (genre 'porte'). */
+  /** Zones invisibles des anneaux au sol devant les œuvres (genre 'pv'). */
   reperes: THREE.Mesh[];
-  /** Anneaux au sol, un par point de vue (hors seuils de porte), dans l'ordre de `idsAnneaux`. */
+  /** Anneaux au sol, un par point de vue devant une œuvre, dans l'ordre de `idsAnneaux`. */
   anneaux: THREE.InstancedMesh;
   idsAnneaux: string[];
   positionsAnneaux: THREE.Vector3[];
@@ -362,8 +362,8 @@ export function construireArchitecture(
   const poussiere = new THREE.Points(geoPoussiere, mats.poussiere);
   poussiere.frustumCulled = false;
 
-  // Repères façon Street View : un anneau par point de vue, une flèche au sol devant chaque porte.
-  const pvs = salle.pointsDeVue.filter((p) => !p.versSalle);
+  // Repères au sol : un anneau devant chaque œuvre, rien d'autre (le reste du sol se touche librement).
+  const pvs = salle.pointsDeVue.filter((p) => p.socle);
   const anneaux = new THREE.InstancedMesh(mats.geo.anneauSol, mats.repere, Math.max(1, pvs.length));
   anneaux.count = pvs.length;
   anneaux.frustumCulled = false;
@@ -377,23 +377,8 @@ export function construireArchitecture(
     zone.userData = { genre: 'pv', id: pvs[i]!.id, repere: 'anneau' };
     reperes.push(zone);
   });
-  const fleches = new THREE.InstancedMesh(mats.geo.fleche, mats.repere, Math.max(1, portes.length));
-  fleches.count = portes.length;
-  fleches.frustumCulled = false;
-  const q = new THREE.Quaternion();
-  const axe = new THREE.Vector3(0, 1, 0);
-  portes.forEach((p, i) => {
-    const angle = Math.atan2(-p.nx, -p.nz);
-    const pos = new THREE.Vector3(p.cx - p.nx * 1.4, 0.016, p.cz - p.nz * 1.4);
-    fleches.setMatrixAt(i, m.compose(pos, q.setFromAxisAngle(axe, angle), new THREE.Vector3(1, 1, 1)));
-    const zone = new THREE.Mesh(mats.geo.zoneRepere, mats.invisible);
-    zone.position.set(pos.x, 0, pos.z);
-    zone.rotation.y = angle;
-    zone.userData = { genre: 'porte', cle: p.cle, repere: 'fleche' };
-    reperes.push(zone);
-  });
 
-  groupe.add(sol, mMurs, mLiseres, nom, poussiere, anneaux, fleches, ...reperes);
+  groupe.add(sol, mMurs, mLiseres, nom, poussiere, anneaux, ...reperes);
   groupe.traverse((o) => {
     o.updateMatrix();
     o.matrixAutoUpdate = false;
@@ -416,7 +401,6 @@ export function construireArchitecture(
       texNom.dispose();
       geoPoussiere.dispose();
       anneaux.dispose();
-      fleches.dispose();
     },
   };
 }

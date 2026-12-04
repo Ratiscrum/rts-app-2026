@@ -13,6 +13,12 @@ import { PALETTE } from '../src/palette';
 import { creerScene } from '../src/scene';
 
 const params = new URLSearchParams(location.search);
+// ?lent : le temps de la scène passe dix fois moins vite, pour capturer une transition en plein milieu.
+if (params.has('lent')) {
+  const vrai = performance.now.bind(performance);
+  const depart = vrai();
+  performance.now = () => depart + (vrai() - depart) / 10;
+}
 const mobile = params.has('mobile') || matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
 const mouvementReduit = params.has('reduit') || matchMedia('(prefers-reduced-motion: reduce)').matches;
 

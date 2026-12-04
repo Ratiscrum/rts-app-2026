@@ -255,19 +255,6 @@ export function mergeIndexees(geos: THREE.BufferGeometry[]): THREE.BufferGeometr
   return sortie;
 }
 
-/** Chevron plat posé au sol, pointé vers -z. */
-function chevron(): THREE.BufferGeometry {
-  const f = new THREE.Shape();
-  f.moveTo(0, 0.32);
-  f.lineTo(0.42, -0.06);
-  f.lineTo(0.42, -0.22);
-  f.lineTo(0, 0.16);
-  f.lineTo(-0.42, -0.22);
-  f.lineTo(-0.42, -0.06);
-  f.closePath();
-  return new THREE.ShapeGeometry(f).rotateX(-Math.PI / 2);
-}
-
 export interface Materiaux {
   temps: Uniforme<number>;
   echelle: Uniforme<number>;
@@ -299,7 +286,6 @@ export interface Materiaux {
     cartel: THREE.PlaneGeometry;
     anneau: THREE.TorusGeometry;
     anneauSol: THREE.BufferGeometry;
-    fleche: THREE.BufferGeometry;
     zoneRepere: THREE.BoxGeometry;
     panneau: THREE.PlaneGeometry;
   };
@@ -367,7 +353,6 @@ export function creerMateriaux(anisotropie: number): Materiaux {
       cartel: new THREE.PlaneGeometry(0.66, 0.33),
       anneau: new THREE.TorusGeometry(0.72, 0.02, 6, 64).rotateX(Math.PI / 2),
       anneauSol: new THREE.RingGeometry(0.3, 0.37, 40).rotateX(-Math.PI / 2),
-      fleche: chevron(),
       zoneRepere: new THREE.BoxGeometry(1.2, 0.2, 1.2).translate(0, 0.1, 0),
       panneau: new THREE.PlaneGeometry(1.6, 0.4),
     },

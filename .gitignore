@@ -7,3 +7,6 @@ playwright-report/
 .vercel
 *.zip
 .env*
+
+# Copies de travail des agents
+.claude/worktrees/

@@ -1502,6 +1502,38 @@ export const creerInterface: CreerInterface = (conteneur) => {
         planPage = null;
       });
       const fondateur = page.fondateur;
+      // Accordéon : chaque souvenir se déplie pour lire son récit, un seul ouvert à la fois, le premier ouvert d'emblée.
+      const ordre = [...(fondateur && page.souvenirsRetrouves.some((o) => o.id === fondateur.id) ? [fondateur] : []), ...page.souvenirsRetrouves.filter((o) => o.id !== fondateur?.id)];
+      const plis: { bouton: HTMLButtonElement; recit: HTMLElement }[] = [];
+      const deplier = (ouvert: number | null): void =>
+        plis.forEach(({ bouton: b, recit }, k) => {
+          b.setAttribute('aria-expanded', String(k === ouvert));
+          recit.dataset.ouvert = k === ouvert ? 'oui' : 'non';
+          recit.inert = k !== ouvert;
+        });
+      const listeSouvenirs = el(
+        'ul',
+        { class: 'ui-page-souvenirs' },
+        ...ordre.map((o, k) => {
+          const idRecit = `ui-page-recit-${k}`;
+          const b = bouton('ui-page-souvenir', [
+            vignette(o, 'moyenne'),
+            el(
+              'span',
+              { class: 'ui-page-souvenir-texte' },
+              ...(o.id === fondateur?.id ? [e('span', { class: 'ui-surtitre' }, P.fondateur)] : []),
+              e('span', { class: 'ui-page-souvenir-titre' }, o.titre),
+              el('span', { class: 'ui-carnet-annee' }, String(o.annee)),
+            ),
+            icone('aller'),
+          ], { 'aria-controls': idRecit });
+          const recit = el('div', { class: 'ui-page-recit', id: idRecit }, el('div', {}, ...(o.nature === 'souvenir' ? [e('blockquote', { class: 'ui-souvenir-recit' }, o.recit)] : [])));
+          b.addEventListener('click', () => deplier(b.getAttribute('aria-expanded') === 'true' ? null : k));
+          plis.push({ bouton: b, recit });
+          return el('li', {}, b, recit);
+        }),
+      );
+      deplier(plis.length ? 0 : null);
       const colonneTexte = el(
         'div',
         { class: 'ui-page-texte' },
@@ -1517,34 +1549,9 @@ export const creerInterface: CreerInterface = (conteneur) => {
         champ,
         actions,
         etat,
-        // Dernier bloc : une ligne par souvenir retrouvé (il peut y en avoir 46), le premier en tête avec son récit.
+        // Dernier bloc : une ligne par souvenir retrouvé (il peut y en avoir 46), le premier en tête.
         e('h3', { class: 'ui-page-titre' }, P.souvenirs),
-        el(
-          'ul',
-          { class: 'ui-page-souvenirs' },
-          ...(fondateur
-            ? [
-                el(
-                  'li',
-                  { class: 'ui-page-fondateur' },
-                  vignette(fondateur, 'moyenne'),
-                  el(
-                    'span',
-                    { class: 'ui-page-souvenir-texte' },
-                    e('span', { class: 'ui-surtitre' }, P.fondateur),
-                    e('span', { class: 'ui-page-souvenir-titre' }, fondateur.titre),
-                    el('span', { class: 'ui-carnet-annee' }, String(fondateur.annee)),
-                    ...(fondateur.nature === 'souvenir' ? [e('blockquote', { class: 'ui-souvenir-recit' }, fondateur.recit)] : []),
-                  ),
-                ),
-              ]
-            : []),
-          ...page.souvenirsRetrouves
-            .filter((o) => o.id !== fondateur?.id)
-            .map((o) =>
-              el('li', {}, vignette(o, 'moyenne'), el('span', { class: 'ui-page-souvenir-texte' }, e('span', { class: 'ui-page-souvenir-titre' }, o.titre), el('span', { class: 'ui-carnet-annee' }, String(o.annee)))),
-            ),
-        ),
+        listeSouvenirs,
       );
       const colonnePlan = el('div', { class: 'ui-page-colonne-plan' }, e('h3', { class: 'ui-page-titre' }, P.plan), cadre, legende());
       corps.append(el('div', { class: 'ui-page-grille' }, colonneTexte, colonnePlan));

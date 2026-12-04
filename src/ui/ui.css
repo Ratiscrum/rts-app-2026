@@ -2530,14 +2530,6 @@ canvas:focus-visible {
   padding: 4px 10px 4px 4px;
 }
 
-/* Le premier souvenir, en tête de la liste, avec son récit. */
-.ui-page-souvenirs li.ui-page-fondateur {
-  align-items: flex-start;
-}
-
-.ui-page-fondateur .ui-souvenir-recit {
-  margin-top: 8px;
-}
 
 @media (prefers-reduced-motion: reduce) {
   .ui-carnet-item-ombre .ui-vignette {
@@ -3560,4 +3552,82 @@ canvas:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Page du musée : titre centré ; chaque souvenir se déplie en accordéon pour lire son récit. */
+.ui-fenetre-page > .ui-fenetre-titre,
+.ui-fenetre-page > .ui-page-surtitre {
+  width: 100%;
+  padding-inline: 0;
+  text-align: center;
+}
+
+.ui-page-souvenirs li,
+.ui-page-souvenirs li[class] {
+  display: block;
+  padding: 0;
+}
+
+.ui-page-souvenir {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 56px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--texte);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ui-page-souvenir .ui-page-souvenir-texte {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+
+.ui-page-souvenir > .ui-icone {
+  flex: none;
+  color: var(--texteDoux);
+  transition: rotate 220ms var(--sortie);
+}
+
+.ui-page-souvenir[aria-expanded='true'] > .ui-icone {
+  rotate: 90deg;
+}
+
+@media (hover: hover) {
+  .ui-page-souvenir:hover {
+    background: var(--teinte);
+  }
+}
+
+.ui-page-recit {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 220ms var(--sortie);
+}
+
+.ui-page-recit[data-ouvert='oui'] {
+  grid-template-rows: 1fr;
+}
+
+.ui-page-recit > div {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.ui-page-recit .ui-souvenir-recit {
+  margin: 0;
+  padding: 2px 8px 14px 62px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-page-recit,
+  .ui-page-souvenir > .ui-icone {
+    transition: none;
+  }
 }

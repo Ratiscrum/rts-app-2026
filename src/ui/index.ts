@@ -193,7 +193,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
   const objectif = el('div', { class: 'ui-objectif', role: 'group' }, compte, blocJauge);
   const boutonNom = bouton('ui-nom-musee', []);
   boutonNom.hidden = true;
-  const progression = el('div', { class: 'ui-progression' }, objectif, boutonNom);
+  const progression = el('div', { class: 'ui-progression' }, boutonNom, objectif);
   const bandeau = el('div', { class: 'ui-bandeau', hidden: true });
   const boutonCreer = bouton('ui-bouton ui-bouton-or', [T.objectif.batir], { hidden: true });
   boutonCreer.addEventListener('click', () => rappels.creer());

@@ -339,12 +339,6 @@ canvas:focus-visible {
   transition: transform 600ms var(--sortie);
 }
 
-.ui-temps {
-  color: var(--texteDoux);
-  font: var(--t-meta) var(--police-titre);
-  font-variant-numeric: tabular-nums lining-nums;
-}
-
 .ui-bandeau {
   display: flex;
   flex-direction: column;
@@ -2738,7 +2732,7 @@ canvas:focus-visible {
 
 /* ───────── V7 : un téléphone jouable (la scène d'abord) ───────── */
 
-/* Progression : une puce de 44 px de haut, compte et temps sur une ligne ; la jauge en filet sous le compte. */
+/* Progression : une puce de 44 px de haut, le compte sur une ligne ; la jauge en filet sous le compte. */
 .ui-progression {
   position: relative;
   flex-direction: row;
@@ -2764,11 +2758,6 @@ canvas:focus-visible {
 
 .ui-compte strong {
   font-size: 20px;
-}
-
-.ui-temps {
-  font-size: var(--t-texte);
-  white-space: nowrap;
 }
 
 .ui-nom-musee {
@@ -3223,5 +3212,324 @@ canvas:focus-visible {
 
   .ui-tuto-geste-doigt {
     left: 100%;
+  }
+}
+
+/* ───────── Tutoriel sur téléphone : une bulle compacte (texte seul, croix dans le coin) ───────── */
+
+.ui-tuto-passer .ui-icone {
+  display: none;
+}
+
+@media (max-width: 899px), (orientation: landscape) and (max-height: 520px) {
+  /* Le texte coule autour de la croix et « Suivant » se range au bout de la dernière ligne. */
+  .ui-tuto-bulle,
+  .ui-tuto-bulle.dans-fiche {
+    position: relative;
+    display: block;
+    padding: 6px 4px 6px 10px;
+  }
+
+  .ui-tuto-bulle::before {
+    content: '';
+    float: right;
+    width: 34px;
+    height: 34px;
+  }
+
+  .ui-tuto-bulle > .ui-surtitre {
+    display: none;
+  }
+
+  .ui-tuto-bulle .ui-tuto-texte {
+    display: inline;
+    margin: 0;
+    line-height: 1.3;
+  }
+
+  .ui-tuto-bulle .ui-tuto-actions {
+    display: inline-flex;
+    gap: 6px;
+    margin: 0 0 0 8px;
+    vertical-align: middle;
+  }
+
+  .ui-tuto-bulle .ui-tuto-actions .ui-bouton-or {
+    min-height: 40px;
+    padding: 0 12px;
+  }
+
+  .ui-tuto-bulle .ui-tuto-passer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 44px;
+    min-height: 44px;
+    height: 44px;
+    margin: 0;
+    padding: 0;
+    color: var(--texteDoux);
+    text-decoration: none;
+  }
+
+  .ui-tuto-bulle .ui-tuto-passer .ui-icone {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+
+  .ui-tuto-bulle .ui-tuto-passer-texte {
+    display: none;
+  }
+}
+
+/* ───────── Carnet : l'œuvre retenue en or, fixe ; la ligne visée par le tutoriel en cyan, sans déborder ───────── */
+.ui-carnet-item.est-retenue {
+  box-shadow: inset 0 0 0 2px var(--reussite);
+}
+
+.ui-carnet-item.ui-brille {
+  animation: ui-ligne-visee 2.4s ease-in-out infinite;
+}
+
+.ui-carnet-item.ui-brille::before {
+  inset: 0;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px var(--souvenir);
+  animation: none;
+  opacity: 1;
+}
+
+@keyframes ui-ligne-visee {
+  0%,
+  100% {
+    background-color: color-mix(in srgb, var(--souvenir) 6%, transparent);
+  }
+  50% {
+    background-color: color-mix(in srgb, var(--souvenir) 20%, transparent);
+  }
+}
+
+.ui-tuto-ici {
+  flex: none;
+  margin-left: auto;
+  color: var(--souvenir);
+  font-size: var(--t-note);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-carnet-item.ui-brille {
+    animation: none;
+    background-color: color-mix(in srgb, var(--souvenir) 14%, transparent);
+  }
+}
+
+/* Sur ordinateur, le titre d'une case de la paire n'est coupé que si la place manque. */
+@media (min-width: 900px) {
+  .ui-paire,
+  .ui-paire[class] {
+    max-width: min(calc(100% - 2 * (var(--droite) + 160px)), 760px);
+  }
+
+  .ui-paire .ui-paire-case {
+    flex: 0 1 auto;
+  }
+}
+
+/* Retirer une œuvre : une pastille dans le coin haut droit de sa case, rien entre les cases et le « + ».
+   Sa zone de 44 px déborde au-dessus de la paire pour ne mordre que le coin de la case. */
+.ui-paire .ui-paire-case {
+  position: relative;
+}
+
+.ui-paire .ui-paire-vider {
+  position: absolute;
+  top: -32px;
+  right: -12px;
+  z-index: 1;
+  display: grid;
+  place-items: end center;
+  width: 44px;
+  min-height: 44px;
+  height: 44px;
+  border: 0;
+  background: transparent;
+  color: var(--texteDoux);
+}
+
+.ui-paire .ui-paire-vider .ui-icone {
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  padding: 4px;
+  border: 1px solid var(--filet-fort);
+  border-radius: 50%;
+  background: var(--panneau-plein);
+}
+
+.ui-paire .ui-paire-vider:active {
+  scale: none;
+}
+
+.ui-paire .ui-paire-vider:active .ui-icone {
+  background: var(--teinte);
+}
+
+@media (hover: hover) {
+  .ui-paire .ui-paire-vider {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+  }
+
+  .ui-paire .ui-paire-case:is(:hover, :focus-within) .ui-paire-vider {
+    opacity: 1;
+  }
+
+  .ui-paire .ui-paire-vider:hover .ui-icone {
+    color: var(--texte);
+    border-color: var(--texteDoux);
+  }
+}
+
+/* ───────── « À retrouver » : un libellé, puis une ligne par souvenir flou avec ses thèmes ───────── */
+.ui-a-retrouver,
+.ui-a-retrouver[class] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  max-width: 340px;
+  padding: 4px 6px 0;
+}
+
+.ui-a-retrouver-titre {
+  padding: 2px 4px 0;
+  color: var(--texteDoux);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.ui-a-retrouver-liste,
+.ui-a-retrouver-liste[class] {
+  flex-direction: column;
+  gap: 0;
+}
+
+.ui-a-retrouver-item,
+.ui-a-retrouver-item[class] {
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 2px 4px;
+}
+
+.ui-a-retrouver-themes {
+  overflow: hidden;
+  min-width: 0;
+  color: var(--texte);
+  font-size: var(--t-texte);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ui-a-retrouver-tout,
+.ui-a-retrouver-tout[class] {
+  align-self: flex-start;
+  min-height: 44px;
+  font-size: var(--t-texte);
+}
+
+/* Téléphone en portrait : deux souvenirs au plus. */
+@media (max-width: 899px) and (orientation: portrait) {
+  .ui-a-retrouver-liste > li:nth-child(n + 3) {
+    display: none;
+  }
+}
+
+/* ───────── Page du musée : « Continuer la visite » fixé en bas ; en deux colonnes, seul le texte défile ───────── */
+.ui-fenetre.ui-fenetre-page[open] {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.ui-fenetre-page > .ui-fenetre-corps {
+  flex: 1 0 auto;
+}
+
+/* En bas du flux et collé au bas de l'écran : il reste visible et ne recouvre jamais la fin de la liste. */
+.ui-page-pied {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * max(20px, env(safe-area-inset-right))) 0 calc(-1 * max(20px, env(safe-area-inset-left)));
+  padding: 16px max(20px, env(safe-area-inset-right)) calc(var(--bas) + 12px) max(20px, env(safe-area-inset-left));
+  background: linear-gradient(to bottom, transparent, var(--nuit) 16px);
+}
+
+@media (min-width: 900px), (orientation: landscape) and (max-height: 520px) {
+  .ui-fenetre.ui-fenetre-page[open] {
+    overflow: hidden;
+  }
+
+  .ui-fenetre-page > .ui-fenetre-corps {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .ui-page-grille,
+  .ui-page-grille[class] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: stretch;
+    height: 100%;
+  }
+
+  .ui-page-texte {
+    min-height: 0;
+    padding-right: 8px;
+    padding-bottom: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ui-page-colonne-plan,
+  .ui-page-colonne-plan[class] {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .ui-page-colonne-plan .ui-page-titre {
+    margin-top: 0;
+  }
+
+  .ui-page-plan,
+  .ui-page-plan[class] {
+    flex: 0 1 auto;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 100%;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .ui-fenetre.ui-fenetre-page {
+    padding-top: calc(var(--haut) + 4px);
+  }
+
+  .ui-fenetre-page > .ui-fenetre-titre {
+    font-size: var(--t-titre-2);
+  }
+
+  .ui-page-pied {
+    padding-top: 8px;
   }
 }

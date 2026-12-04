@@ -1,4 +1,9 @@
+import { TAILLE_CELLULE } from '../contracts';
 import type { Cellule, Direction } from '../contracts';
+
+const T = TAILLE_CELLULE;
+/** Distance entre un socle posé contre un mur et ce mur. */
+const MUR = 1.6;
 
 /** Porte possible d'un type de salle : milieu du bord `direction` de la cellule locale `cellule`. */
 export interface PortePossible {
@@ -73,14 +78,14 @@ const HALL: TypeSalle = {
   profondeur: 2,
   portes: PORTES_2X2,
   emplacements: [
-    face(6, 1.6, 's'),
-    face(1.6, 6, 'e'),
-    face(10.4, 6, 'o'),
-    face(6, 10.4, 'n'),
-    vers(3.2, 3.2, 6, 6),
-    vers(8.8, 3.2, 6, 6),
-    vers(8.8, 8.8, 6, 6),
-    vers(3.2, 8.8, 6, 6),
+    face(T, MUR, 's'),
+    face(MUR, T, 'e'),
+    face(2 * T - MUR, T, 'o'),
+    face(T, 2 * T - MUR, 'n'),
+    vers(0.55 * T, 0.55 * T, T, T),
+    vers(1.45 * T, 0.55 * T, T, T),
+    vers(1.45 * T, 1.45 * T, T, T),
+    vers(0.55 * T, 1.45 * T, T, T),
   ],
   poids: 0,
 };
@@ -92,12 +97,12 @@ const PETITE_SALLE: TypeSalle = {
   profondeur: 1,
   portes: [porte(0, 0, 'n'), porte(1, 0, 'e'), porte(1, 0, 's'), porte(0, 0, 'o')],
   emplacements: [
-    face(7, 1.3, 's'),
-    face(5, 4.7, 'n'),
-    vers(1.3, 1.3, 6, 3),
-    vers(10.7, 4.7, 6, 3),
-    vers(10.7, 1.3, 6, 3),
-    vers(1.3, 4.7, 6, 3),
+    face(1.15 * T, MUR, 's'),
+    face(0.85 * T, T - MUR, 'n'),
+    vers(MUR, MUR, T, T / 2),
+    vers(2 * T - MUR, T - MUR, T, T / 2),
+    vers(2 * T - MUR, MUR, T, T / 2),
+    vers(MUR, T - MUR, T, T / 2),
   ],
   poids: 3,
 };
@@ -114,12 +119,12 @@ const GRAND_HALL: TypeSalle = {
     porte(0, 1, 'o'), porte(0, 0, 'o'),
   ],
   emplacements: [
-    face(6, 1.5, 's'),
-    face(12, 10.5, 'n'),
-    face(16.5, 6, 'o'),
-    face(1.5, 6, 'e'),
-    face(12, 1.5, 's'),
-    face(6, 10.5, 'n'),
+    face(T, MUR, 's'),
+    face(2 * T, 2 * T - MUR, 'n'),
+    face(3 * T - MUR, T, 'o'),
+    face(MUR, T, 'e'),
+    face(2 * T, MUR, 's'),
+    face(T, 2 * T - MUR, 'n'),
   ],
   poids: 2,
 };
@@ -131,14 +136,15 @@ const ROTONDE: TypeSalle = {
   profondeur: 2,
   portes: PORTES_2X2,
   emplacements: [
-    surCercle(6, 4.2, 0),
-    surCercle(6, 4.2, Math.PI / 2),
-    surCercle(6, 4.2, Math.PI),
-    surCercle(6, 4.2, -Math.PI / 2),
-    surCercle(6, 3.9, Math.PI / 4),
-    surCercle(6, 3.9, (5 * Math.PI) / 4),
-    surCercle(6, 3.9, (3 * Math.PI) / 4),
-    surCercle(6, 3.9, -Math.PI / 4),
+    surCercle(T, T - 1.8, 0),
+    surCercle(T, T - 1.8, Math.PI / 2),
+    surCercle(T, T - 1.8, Math.PI),
+    surCercle(T, T - 1.8, -Math.PI / 2),
+    // Les socles des diagonales sont dans l'axe des portes : un peu plus loin du mur, ils laissent le seuil dégagé.
+    surCercle(T, T - 2.3, Math.PI / 4),
+    surCercle(T, T - 2.3, (5 * Math.PI) / 4),
+    surCercle(T, T - 2.3, (3 * Math.PI) / 4),
+    surCercle(T, T - 2.3, -Math.PI / 4),
   ],
   poids: 2,
 };
@@ -150,14 +156,14 @@ const COULOIR: TypeSalle = {
   profondeur: 3,
   portes: [porte(0, 0, 'n'), porte(0, 1, 'e'), porte(0, 2, 's'), porte(0, 1, 'o')],
   emplacements: [
-    face(1.3, 3.5, 'e'),
-    face(4.7, 6.5, 'o'),
-    face(1.3, 11.5, 'e'),
-    face(4.7, 14.5, 'o'),
-    face(4.7, 3.5, 'o'),
-    face(1.3, 14.5, 'e'),
-    face(1.3, 6.5, 'e'),
-    face(4.7, 11.5, 'o'),
+    face(MUR, 0.6 * T, 'e'),
+    face(T - MUR, 1.1 * T, 'o'),
+    face(MUR, 1.9 * T, 'e'),
+    face(T - MUR, 2.4 * T, 'o'),
+    face(T - MUR, 0.6 * T, 'o'),
+    face(MUR, 2.4 * T, 'e'),
+    face(MUR, 1.1 * T, 'e'),
+    face(T - MUR, 1.9 * T, 'o'),
   ],
   poids: 2,
 };

@@ -186,15 +186,14 @@ export const creerInterface: CreerInterface = (conteneur) => {
     );
   }
 
-  // ───────── En haut à gauche : objectif (ou nom du musée), temps, messages ─────────
+  // ───────── En haut à gauche : objectif (ou nom du musée), messages ─────────
   const compte = el('span', { class: 'ui-compte' });
   const jauge = el('span', { class: 'ui-jauge-remplie' });
   const blocJauge = el('span', { class: 'ui-jauge', 'aria-hidden': 'true' }, jauge);
   const objectif = el('div', { class: 'ui-objectif', role: 'group' }, compte, blocJauge);
   const boutonNom = bouton('ui-nom-musee', []);
   boutonNom.hidden = true;
-  const temps = el('span', { class: 'ui-temps' });
-  const progression = el('div', { class: 'ui-progression' }, objectif, boutonNom, temps);
+  const progression = el('div', { class: 'ui-progression' }, objectif, boutonNom);
   const bandeau = el('div', { class: 'ui-bandeau', hidden: true });
   const boutonCreer = bouton('ui-bouton ui-bouton-or', [T.objectif.batir], { hidden: true });
   boutonCreer.addEventListener('click', () => rappels.creer());
@@ -204,7 +203,13 @@ export const creerInterface: CreerInterface = (conteneur) => {
   /** Les souvenirs flous à retrouver, en haut à gauche : au plus trois, ceux d'ici d'abord. */
   const listeARetrouver = el('ul', { class: 'ui-a-retrouver-liste' });
   const boutonToutVoir = bouton('ui-bouton-lien ui-a-retrouver-tout', [T.aRetrouver.toutVoir]);
-  const aRetrouver = el('nav', { class: 'ui-a-retrouver', 'aria-label': T.aRetrouver.titre, hidden: true }, listeARetrouver, boutonToutVoir);
+  const aRetrouver = el(
+    'nav',
+    { class: 'ui-a-retrouver', 'aria-label': T.aRetrouver.titre, hidden: true },
+    e('span', { class: 'ui-a-retrouver-titre', 'aria-hidden': 'true' }, T.aRetrouver.titre),
+    listeARetrouver,
+    boutonToutVoir,
+  );
   boutonToutVoir.addEventListener('click', () => {
     ongletCarnet = 'aRetrouver';
     if (dernierCarnet) ui.majCarnet(...dernierCarnet);
@@ -586,9 +591,13 @@ export const creerInterface: CreerInterface = (conteneur) => {
     return d;
   }
 
-  /** La liste « À retrouver » en haut à gauche : trois souvenirs flous au plus, de la salle courante puis des plus proches. */
+  /**
+   * La liste « À retrouver » en haut à gauche : trois souvenirs flous au plus (deux au téléphone en portrait), de la salle
+   * courante puis des plus proches, chacun avec ses thèmes ; ceux qu'il partage avec l'œuvre retenue passent en bleu.
+   */
   function majARetrouver(): void {
-    const sections = dernierCarnet?.[0] ?? [];
+    const [sections = [], idRetenue = null] = dernierCarnet ?? [];
+    const themesRetenue = new Set(idRetenue ? (oeuvres.get(idRetenue)?.etiquettes ?? []) : []);
     const d = distancesSalles();
     const flous = sections
       .flatMap((sec) => sec.fantomes.map((o) => ({ o, distance: d.get(sec.salle.id) ?? 99 })))
@@ -598,9 +607,14 @@ export const creerInterface: CreerInterface = (conteneur) => {
     majEmplacement();
     listeARetrouver.replaceChildren(
       ...flous.map(({ o }) => {
-        const themes = o.etiquettes.map(libelleEtiquette).join(' · ');
+        const themes = o.etiquettes.map((id) => libelleEtiquette(id) + (themesRetenue.has(id) ? T.carnet.themeCommun : '')).join(', ');
+        const visibles = o.etiquettes.flatMap((id, i) => {
+          const libelle = libelleEtiquette(id);
+          return [...(i > 0 ? [' · '] : []), themesRetenue.has(id) ? el('span', { class: 'ui-theme-commun' }, libelle) : libelle];
+        });
         const b = bouton('ui-a-retrouver-item', [
-          vignette(o, 'moyenne', 'floue'),
+          vignette(o, 'petite', 'floue'),
+          el('span', { class: 'ui-a-retrouver-themes', 'aria-hidden': 'true' }, ...visibles),
           el('span', { class: 'ui-sr' }, fr(T.aRetrouver.souvenir(o.annee, themes))),
         ]);
         b.addEventListener('click', () => rappels.allerOeuvre(o.id));
@@ -711,7 +725,8 @@ export const creerInterface: CreerInterface = (conteneur) => {
   // ───────── Tutoriel : une bulle compacte en haut à gauche ─────────
   const tutoTexte = el('p', { class: 'ui-tuto-texte' });
   const tutoCompris = bouton('ui-bouton ui-bouton-or', [T.tutoriel.compris]);
-  const tutoPasser = bouton('ui-bouton ui-bouton-lien ui-tuto-passer', [T.tutoriel.passerCourt], { 'aria-label': T.tutoriel.passer });
+  // « Passer » : un lien sur ordinateur, une petite croix dans le coin de la bulle sur téléphone ; toujours avec confirmation.
+  const tutoPasser = bouton('ui-bouton ui-bouton-lien ui-tuto-passer', [icone('fermer'), el('span', { class: 'ui-tuto-passer-texte' }, T.tutoriel.passerCourt)], { 'aria-label': T.tutoriel.passer });
   const tutoSuivant = bouton('ui-bouton ui-bouton-or', [T.tutoriel.suivant]);
   tutoSuivant.addEventListener('click', () => rappels.suivantTutoriel());
   const tutoActions = el('div', { class: 'ui-tuto-actions' }, tutoSuivant, tutoCompris, tutoPasser);
@@ -752,6 +767,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
     if (cle === cleReperes) return;
     cleReperes = cle;
     for (const n of racine.querySelectorAll('.ui-brille')) n.classList.remove('ui-brille');
+    for (const n of racine.querySelectorAll('.ui-tuto-ici')) n.remove();
     if (element === 'carnet') boutonCarnet.classList.add('ui-brille');
     if (element === 'paire') blocPaire.classList.add('ui-brille');
     if (element === 'a-retrouver') aRetrouver.classList.add('ui-brille');
@@ -775,6 +791,7 @@ export const creerInterface: CreerInterface = (conteneur) => {
     const ligne = carnetContenu.querySelector<HTMLElement>(`.ui-carnet-item[data-id="${CSS.escape(tutoLigne)}"]`);
     if (!ligne) return;
     ligne.classList.add('ui-brille');
+    if (!ligne.querySelector('.ui-tuto-ici')) ligne.append(el('span', { class: 'ui-tuto-ici', 'aria-hidden': 'true' }, `← ${T.tutoriel.ici}`));
     ligne.scrollIntoView({ block: 'nearest', behavior: mouvementReduit() ? 'auto' : 'smooth' });
   }
 
@@ -1365,11 +1382,6 @@ export const creerInterface: CreerInterface = (conteneur) => {
       }
     },
 
-    majTemps(secondes) {
-      const texte = formaterDuree(secondes);
-      if (temps.textContent !== texte) temps.textContent = texte;
-    },
-
     tutoriel(etape: EtapeTutoriel | null) {
       tutoLigne = etape?.ligne ?? null;
       briller(etape?.element ?? null);
@@ -1537,7 +1549,9 @@ export const creerInterface: CreerInterface = (conteneur) => {
         ),
       );
       const colonnePlan = el('div', { class: 'ui-page-colonne-plan' }, e('h3', { class: 'ui-page-titre' }, P.plan), cadre, legende());
-      corps.append(el('div', { class: 'ui-page-grille' }, colonneTexte, colonnePlan), el('div', { class: 'ui-fenetre-pied' }, continuer));
+      corps.append(el('div', { class: 'ui-page-grille' }, colonneTexte, colonnePlan));
+      // « Continuer la visite » reste en bas de l'écran, hors de ce qui défile.
+      dialog.append(el('div', { class: 'ui-fenetre-pied ui-page-pied' }, continuer));
       ouvrirFenetre(dialog);
       continuer.focus({ preventScroll: true });
     },

@@ -203,6 +203,7 @@ export const TEXTES_UI = {
     suivant: 'Suivant',
     passer: 'Passer le tutoriel',
     passerCourt: 'Passer',
+    ici: 'touchez ici',
     confirmerTitre: 'Passer le tutoriel ?',
     confirmerTexte: 'Vous pourrez le revoir quand vous voulez, depuis le menu.',
     confirmerValider: 'Passer',

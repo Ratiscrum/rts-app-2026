@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { aleatoire, choisir, deriver } from '../aleatoire';
-import type { Direction, Hall, Plan } from '../contracts';
-import { contientPoint, nouveauPlan, RECUL_SEUIL, RECUL_SOCLE, TYPES_SALLE } from './index';
+import { TAILLE_CELLULE } from '../contracts';
+import type { Cellule, Direction, Hall, Plan } from '../contracts';
+import { contientPoint, milieuPorte, nouveauPlan, RECUL_SOCLE, seuilPorte, TYPES_SALLE } from './index';
 import type { OeuvreAPlacer, PlanEnCours } from './index';
 import { defautsDuPlan } from './verifier';
 
@@ -17,14 +18,15 @@ describe('types de salles', () => {
 
   for (const type of TYPES_SALLE) {
     describe(type.id, () => {
-      const L = type.largeur * 6;
-      const P = type.profondeur * 6;
-      const portes = type.portes.map((p) => {
-        const [vx, vz] = VECTEUR[p.direction];
-        const mx = (p.cellule.x + 0.5 + vx / 2) * 6;
-        const mz = (p.cellule.z + 0.5 + vz / 2) * 6;
-        return { ...p, milieu: [mx, mz], seuil: [mx - vx * RECUL_SEUIL, mz - vz * RECUL_SEUIL] };
-      });
+      const L = type.largeur * TAILLE_CELLULE;
+      const P = type.profondeur * TAILLE_CELLULE;
+      const cellules: Cellule[] = [];
+      for (let z = 0; z < type.profondeur; z++) for (let x = 0; x < type.largeur; x++) cellules.push({ x, z });
+      const portes = type.portes.map((p) => ({
+        ...p,
+        milieu: milieuPorte(p.cellule, p.direction),
+        seuil: seuilPorte({ forme: type.forme, cellules }, p.cellule, p.direction),
+      }));
       const dedans = (x: number, z: number, marge: number): boolean =>
         type.forme === 'rotonde' ? Math.hypot(x - L / 2, z - P / 2) <= L / 2 - marge : x >= marge && x <= L - marge && z >= marge && z <= P - marge;
 
@@ -149,9 +151,7 @@ describe('emboîtement', () => {
     const plan = batir(7, 10);
     for (const s of plan.salles.slice(1)) {
       const entree = s.ouvertures.find((o) => o.versSalle === s.parent)!;
-      const [vx, vz] = VECTEUR[entree.direction];
-      const mx = (entree.cellule.x + 0.5 + vx / 2) * 6;
-      const mz = (entree.cellule.z + 0.5 + vz / 2) * 6;
+      const [mx, mz] = milieuPorte(entree.cellule, entree.direction);
       const distances = s.socles.map((so) => Math.hypot(so.position[0] - mx, so.position[2] - mz));
       expect(distances[0]).toBe(Math.max(...distances));
     }

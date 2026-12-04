@@ -335,6 +335,7 @@ void (async () => {
     await new Promise((r) => setTimeout(r, delai));
     if (e.startsWith('centre-')) void scene.allerA(`${e.slice(7)}:centre`);
     else if (e.startsWith('pv-')) void scene.allerA(e.slice(3));
+    else if (e.startsWith('recul-')) void scene.prendreDuRecul(e.slice(6));
     else if (e.startsWith('toucher-')) {
       const [x, y] = e.slice(8).split('-').map(Number);
       geste(x ?? 0.5, y ?? 0.5);

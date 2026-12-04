@@ -174,7 +174,7 @@ try {
   await contexte3.close();
 
   // États difficiles à atteindre dans le jeu : la page de démo de l'interface les montre, en 360 px puis sur ordinateur.
-  const etatsDemo = ['fiche-fantome', 'fiche-souvenir', 'carnet', 'carnet-retrouver', 'paire', 'paire-vide', 'plan', 'tutoriel', 'tutoriel-suivant', 'tutoriel-fin', 'geste', 'repere-cible', 'repere-direction', 'repere-ligne-ouvert', 'repere-fermer', 'retrouve', 'salle', 'annonces', 'intro-phrase', 'page'];
+  const etatsDemo = ['fiche-fantome', 'fiche-souvenir', 'carnet', 'carnet-retrouver', 'paire', 'paire-vide', 'plan', 'tutoriel', 'tutoriel-suivant', 'tutoriel-fin', 'geste', 'repere-cible', 'repere-direction', 'repere-ligne-ouvert', 'repere-ligne-voisine', 'repere-fermer', 'retrouve', 'salle', 'annonces', 'intro-phrase', 'page'];
   for (const [format, options] of [['360 px', { ...mobile, viewport: { width: 360, height: 740 } }], ['ordinateur', { viewport: { width: 1280, height: 800 } }]]) {
     const contexte4 = await navigateur.newContext(options);
     for (const etatDemo of format === 'ordinateur' ? ['base', 'plan', 'carnet', 'paire', 'fiche-reussite', 'page'] : etatsDemo) {

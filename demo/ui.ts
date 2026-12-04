@@ -1,8 +1,8 @@
 /**
  * Démo de l'interface 2D sur un faux musée. `?etat=` ouvre directement un état pour les captures :
  * intro, intro-phrase, carnet, carnet-retrouver, paire, tutoriel-suivant, consigne, paire-vide, plan, fiche-reussite, fiche-souvenir, fiche-fantome, retrouve, indice, annonces,
- * tutoriel, tutoriel-fin, repere-cible, repere-direction, repere-ligne, repere-ligne-ouvert, repere-carnet, repere-relier,
- * repere-fermer, repere-a-retrouver, geste, nom, page, visite, confirmation, aide, apropos.
+ * tutoriel, tutoriel-fin, repere-cible, repere-direction, repere-ligne, repere-ligne-ouvert, repere-ligne-voisine, repere-carnet, repere-relier,
+ * repere-fermer, repere-a-retrouver, geste, nom, page, page-4, page-20, visite, confirmation, aide, apropos.
  */
 import { creerInterface } from '../src/ui';
 import { TEXTES_JEU } from '../src/textes';
@@ -220,13 +220,15 @@ ui.surSon((actif) => noter(`surSon → ${actif}`));
 ui.surAllerOeuvre((id) => (noter(`surAllerOeuvre → ${id}`), fiche(id)));
 ui.surFeuilleBasse((f) => noter(`surFeuilleBasse → ${f}`));
 
-function pageMusee(nom = nomMusee ?? 'Le musée de la Nuit'): void {
+/** `nb` souvenirs retrouvés (pris en boucle dans les exemples) pour voir une liste courte ou longue. */
+function pageMusee(nom = nomMusee ?? 'Le musée de la Nuit', nb = 1): void {
+  const souvenirs = [...DONNEES_EXEMPLE.oeuvres, ...FICTIFS].filter((o) => o.nature === 'souvenir');
   ui.afficherPageMusee({
     nom,
     plan: PLAN,
     etats: etats(),
     duree: 432,
-    souvenirsRetrouves: [oeuvreExemple('traducteur-universel')],
+    souvenirsRetrouves: nb === 1 ? [oeuvreExemple('traducteur-universel')] : Array.from({ length: nb }, (_, i) => souvenirs[i % souvenirs.length]!),
     fondateur: oeuvreExemple('traducteur-universel'),
     complet: false,
     reussitesDecouvertes: 3,
@@ -237,7 +239,6 @@ function pageMusee(nom = nomMusee ?? 'Le musée de la Nuit'): void {
 }
 
 ui.majProgression(retrouves, null);
-ui.majTemps(432);
 majTout();
 ui.majPosition({ x: 6, z: 8, cap: Math.PI });
 document.querySelector('#scene')!.addEventListener('click', () => noter('toucher la scène (passe à travers l’interface)'));
@@ -250,7 +251,6 @@ function promener(): void {
   promenade = window.setInterval(() => {
     t += 0.1;
     ui.majPosition({ x: 6 + Math.cos(t / 2) * 3, z: 6 + Math.sin(t / 2) * 3, cap: -t / 2 });
-    ui.majTemps(432 + Math.floor(t));
   }, 100);
 }
 
@@ -395,6 +395,14 @@ switch (etatDemande) {
     repere('ligne');
     cliquer('.ui-bouton-carnet');
     break;
+  case 'repere-ligne-voisine': {
+    // L'œuvre retenue juste au-dessus de la ligne visée : les deux repères doivent se distinguer.
+    cliquer('.ui-bouton-carnet');
+    const voisine = document.querySelector<HTMLElement>('.ui-carnet-item[data-id="solaire-bon-marche"]')?.closest('li')?.previousElementSibling?.querySelector<HTMLElement>('.ui-carnet-item');
+    if (voisine?.dataset.id) retenir(voisine.dataset.id);
+    repere('ligne');
+    break;
+  }
   case 'repere-relier':
   case 'repere-fermer':
     retenir('smartphone');
@@ -406,6 +414,10 @@ switch (etatDemande) {
     break;
   case 'page':
     pageMusee();
+    break;
+  case 'page-4':
+  case 'page-20':
+    pageMusee(undefined, Number(etatDemande.slice('page-'.length)));
     break;
   case 'visite':
     ui.modeVisite('Le musée de la Nuit de l’Info');

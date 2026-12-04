@@ -373,7 +373,7 @@ async function demarrer(): Promise<void> {
           ui.fermerFiche();
           ficheOuverte = null;
           rafraichir();
-          void scene.revenirAuCentre(null);
+          void scene.prendreDuRecul(id);
         };
       }
     }
@@ -408,12 +408,12 @@ async function demarrer(): Promise<void> {
   scene.surSelection(ouvrir);
   ui.surSelectionCarnet((id) => void allerEtOuvrir(id));
   ui.surAllerOeuvre((id) => void allerEtOuvrir(id));
-  ui.surFermetureFiche(() => {
+  ui.surFermetureFiche((id) => {
     ficheOuverte = null;
     // La seconde œuvre n'est dans la paire que le temps de sa fiche.
     seconde = null;
     rafraichir();
-    void scene.revenirAuCentre(null);
+    void scene.prendreDuRecul(id);
   });
   ui.surOuvrirCase((id) => void allerEtOuvrir(id));
   ui.surViderCase((indexCase) => {
@@ -426,11 +426,12 @@ async function demarrer(): Promise<void> {
       return;
     }
     // Vider la seconde, c'est refermer sa fiche.
+    const fermee = ficheOuverte;
     seconde = null;
     ui.fermerFiche();
     ficheOuverte = null;
     rafraichir();
-    void scene.revenirAuCentre(null);
+    if (fermee) void scene.prendreDuRecul(fermee);
   });
   ui.definirVignettes(async (id) => {
     if (retour?.id === id) await retour.fini;
@@ -461,14 +462,12 @@ async function demarrer(): Promise<void> {
   addEventListener('hashchange', () => location.reload());
 
   // ───────── Temps de visite (page visible, sauvegardé toutes les 10 s) et surveillance du blocage ─────────
-  ui.majTemps(partie.etat().duree);
   if (!visite) {
     let secondes = 0;
     setInterval(() => {
       if (document.visibilityState !== 'visible') return;
       partie.compterTemps(1);
       secondesSansAvancee++;
-      ui.majTemps(partie.etat().duree);
       if (++secondes % 10 === 0) enregistrer();
       if (secondes % 5 === 0) verifierSiBloque();
     }, 1000);

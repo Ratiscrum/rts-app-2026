@@ -74,7 +74,7 @@ export interface JeuDeDonnees {
 
 // ───────────────────────────── Plan du musée ─────────────────────────────
 
-export const TAILLE_CELLULE = 6;
+export const TAILLE_CELLULE = 7.5;
 export const HAUTEUR_PLAFOND = 4.5;
 export const HAUTEUR_YEUX = 1.6;
 
@@ -328,6 +328,12 @@ export interface Scene3D {
   /** Retour au point de vue central de la salle courante, regard tourné vers `regarder` s'il est dans cette salle. */
   revenirAuCentre(regarder: Id | null): Promise<void>; // null : garde la direction du regard (la caméra ne tourne jamais seule)
   /**
+   * Après la fiche d'une œuvre : la caméra recule face à elle, dans l'axe où elle fait face, à distance confortable pour la
+   * voir en entier, sans jamais finir contre un mur ni sur le côté (au plus près de cet axe si la salle est étroite) ; elle la
+   * regarde toujours. Sans effet si l'œuvre n'est pas dans la salle courante.
+   */
+  prendreDuRecul(id: Id): Promise<void>;
+  /**
    * Une feuille couvre la part basse de l'écran (0 à 0,7 de sa hauteur) : la scène recentre son image dans la part
    * visible au-dessus, sans bouger la caméra, pour que l'œuvre reste en vue. 0 rend tout l'écran.
    */
@@ -445,8 +451,6 @@ export interface Interface2D {
   majProgression(retrouves: number, nomMusee: string | null): void;
   /** Souvenir retrouvé, montré sur l'œuvre : « Souvenir retrouvé » et récit dans la fiche ; résolue sur « Continuer ». */
   afficherSouvenirRetrouve(souvenir: Oeuvre): Promise<void>;
-  /** Temps de visite affiché dans la barre haute. */
-  majTemps(secondes: number): void;
   /** Bulle du premier lien guidé, fixe en bas de l'écran ; seul l'anneau suit `cible`. null la retire. Appelée à chaque image. */
   tutoriel(etape: EtapeTutoriel | null): void;
   /** État du bouton son. */

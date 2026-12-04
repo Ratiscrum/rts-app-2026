@@ -1599,6 +1599,55 @@ export const creerScene: CreerScene = (conteneur, options) => {
     return promesse;
   }
 
+  /**
+   * Recul face à une œuvre : dans l'axe où elle fait face, à la distance qui la cadre en entier, à 1,2 m au moins des murs.
+   * Si l'axe ne laisse pas cette marge (salle étroite, rotonde), on s'en écarte le moins possible. Aucune distance n'y
+   * suppose une taille de cellule : la recherche est bornée par l'emprise de la salle.
+   */
+  function prendreDuRecul(id: Id): Promise<void> {
+    const exp = expositions.get(id);
+    const ici = transition ? transition.pv.salle : courante;
+    const r = exp ? salles.get(exp.salle) : undefined;
+    if (!exp || !r || exp.salle !== ici || detruit) return Promise.resolve();
+    const socle = exp.groupe.position;
+    const axe = new THREE.Vector2(Math.sin(exp.socle.orientation), Math.cos(exp.socle.orientation));
+    const cote = new THREE.Vector2(-axe.y, axe.x);
+    const demiV = THREE.MathUtils.degToRad(fovBase / 2);
+    const demiH = Math.atan(Math.tan(demiV) * camera.aspect);
+    const voulue = Math.max(1.0 / Math.tan(demiH * 0.8), 1.4 / Math.tan(demiV * 0.85), 2.2);
+    const e = empriseDe(r.salle);
+    const etendue = Math.max(e.x1 - e.x0, e.z1 - e.z0);
+    const pas = 0.15;
+    let choisi: THREE.Vector2 | null = null;
+    // Marge confortable d'abord, puis réduite si la salle est vraiment exiguë.
+    for (const marge of [1.2, 0.8]) {
+      for (let l = 0; l <= etendue / 2 && !choisi; l += pas) {
+        for (const signe of l === 0 ? [1] : [1, -1]) {
+          for (let d = voulue; d >= 1.4 && !choisi; d -= pas) {
+            const x = socle.x + axe.x * d + cote.x * l * signe;
+            const z = socle.z + axe.y * d + cote.y * l * signe;
+            if (dansSalle(x, z, r.salle.id, marge + EPAISSEUR)) choisi = new THREE.Vector2(x, z);
+          }
+          if (choisi) break;
+        }
+      }
+      if (choisi) break;
+    }
+    if (!choisi) {
+      const centre = trouverPv(centreDe(r.salle.id) ?? '');
+      if (!centre) return Promise.resolve();
+      choisi = new THREE.Vector2(centre.position[0], centre.position[2]);
+    }
+    const pos = new THREE.Vector3(choisi.x, HAUTEUR_YEUX, choisi.y);
+    const cible = socle.clone().setY(HAUTEUR_SOCLE + 0.45);
+    const pv = pvSynthetique(`${r.salle.id}:recul:${id}`, r.salle.id, pos);
+    return deplacer(pv, () => ({
+      pos,
+      lacet: Math.atan2(-(cible.x - pos.x), -(cible.z - pos.z)),
+      tangage: THREE.MathUtils.clamp(Math.atan2(cible.y - pos.y, Math.hypot(cible.x - pos.x, cible.z - pos.z)), -TANGAGE_MAX, TANGAGE_MAX),
+    }));
+  }
+
   // ─────────────── Contrat ───────────────
   function vider(): void {
     if (transition) finirTransition();
@@ -1681,6 +1730,7 @@ export const creerScene: CreerScene = (conteneur, options) => {
 
     montrerNouvelleSalle,
     entrerDans,
+    prendreDuRecul,
     vignette,
 
     mettreEnValeur(id) {

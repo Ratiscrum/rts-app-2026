@@ -113,10 +113,29 @@ export function centreSalle(salle: Salle): [number, number] {
   return [((x0 + x1) / 2) * T, ((z0 + z1) / 2) * T];
 }
 
-function boite(salle: Salle): { x0: number; z0: number; x1: number; z1: number } {
+function boite(salle: Pick<Salle, 'cellules'>): { x0: number; z0: number; x1: number; z1: number } {
   const xs = salle.cellules.map((c) => c.x);
   const zs = salle.cellules.map((c) => c.z);
   return { x0: Math.min(...xs), z0: Math.min(...zs), x1: Math.max(...xs) + 1, z1: Math.max(...zs) + 1 };
+}
+
+/**
+ * Point de vue sur le seuil d'une porte, côté salle, à `RECUL_SEUIL` de l'entrée. Une porte de rotonde ouvre
+ * sur un couloir d'accès qui va du bord de la cellule au cercle : le recul se compte depuis l'entrée du cercle.
+ */
+export function seuilPorte(salle: Pick<Salle, 'forme' | 'cellules'>, cellule: Cellule, direction: Direction): [number, number] {
+  const [mx, mz] = milieuPorte(cellule, direction);
+  const [vx, vz] = VECTEUR[direction];
+  let recul = RECUL_SEUIL;
+  if (salle.forme === 'rotonde') {
+    const { x0, z0, x1, z1 } = boite(salle);
+    const ox = mx - ((x0 + x1) / 2) * T;
+    const oz = mz - ((z0 + z1) / 2) * T;
+    const rayon = (Math.min(x1 - x0, z1 - z0) * T) / 2;
+    const b = ox * vx + oz * vz;
+    recul += b - Math.sqrt(b * b - ox * ox - oz * oz + rayon * rayon);
+  }
+  return [mx - vx * recul, mz - vz * recul];
 }
 
 /** Le point (x, z) est dans la salle, à `marge` mètres au moins de ses murs. */
@@ -165,13 +184,14 @@ function pointDeVueSocle(salle: string, index: number, socle: Socle, f: [number,
   };
 }
 
-function pointDeVueSeuil(salle: string, cellule: Cellule, direction: Direction, versSalle: string): PointDeVue {
+function pointDeVueSeuil(salle: Pick<Salle, 'id' | 'forme' | 'cellules'>, cellule: Cellule, direction: Direction, versSalle: string): PointDeVue {
   const [mx, mz] = milieuPorte(cellule, direction);
   const [vx, vz] = VECTEUR[direction];
+  const [sx, sz] = seuilPorte(salle, cellule, direction);
   return {
-    id: `${salle}:porte:${versSalle}`,
-    salle,
-    position: [mx - vx * RECUL_SEUIL, HAUTEUR_YEUX, mz - vz * RECUL_SEUIL],
+    id: `${salle.id}:porte:${versSalle}`,
+    salle: salle.id,
+    position: [sx, HAUTEUR_YEUX, sz],
     regard: [mx + vx * 3, HAUTEUR_YEUX, mz + vz * 3],
     versSalle,
   };
@@ -217,7 +237,7 @@ function batir(id: string, pose: Pose, champs: Pick<Salle, 'nom' | 'souvenir' | 
     { id: `${id}:centre`, salle: id, position: [cx, HAUTEUR_YEUX, cz], regard: [cx + rx * T, HAUTEUR_YEUX, cz + rz * T] },
     ...socles.map((s, i) => pointDeVueSocle(id, i, s, faces[i] as [number, number])),
   ];
-  if (entree) pointsDeVue.push(pointDeVueSeuil(id, entree.cellule, entree.direction, entree.versSalle));
+  if (entree) pointsDeVue.push(pointDeVueSeuil({ id, forme: pose.oriente.type.forme, cellules: cellulesMonde(pose) }, entree.cellule, entree.direction, entree.versSalle));
   return {
     id,
     type: pose.oriente.type.id,
@@ -323,7 +343,7 @@ export function nouveauPlan(hall: Hall): PlanEnCours {
         );
         const parent = parId.get(c.parent) as Salle;
         parent.ouvertures.push({ cellule: { ...c.portParent.cellule }, direction: c.portParent.direction, versSalle: id });
-        parent.pointsDeVue.push(pointDeVueSeuil(parent.id, c.portParent.cellule, c.portParent.direction, id));
+        parent.pointsDeVue.push(pointDeVueSeuil(parent, c.portParent.cellule, c.portParent.direction, id));
         plan.salles.push(salle);
         poses.set(id, c.pose);
         parId.set(id, salle);
